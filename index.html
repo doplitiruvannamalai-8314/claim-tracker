@@ -10100,44 +10100,96 @@ function parseAndInsertBankRefundDetails(rawText) {
   const remarksInput = $('modalAdminRemarks');
   if (!remarksInput || !String(rawText || '').trim()) return false;
 
-  const lines = String(rawText).replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean);
+  const lines = String(rawText).replace(/\r/g, '').split('\n');
   const splitRow = line => line.includes('\t')
     ? line.split('\t').map(value => value.trim())
     : line.split(/\s{2,}/).map(value => value.trim());
   const normalizeHeader = value => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const nonEmptyLines = lines.map(line => line.trim()).filter(Boolean);
+  const normalizedHeaders = [
+    'refundrequestno', 'refundamount', 'refundtype', 'whereitstands',
+    'bankreference', 'datesentbybank'
+  ];
   const headerIndex = lines.findIndex(line => {
     const headers = splitRow(line).map(normalizeHeader);
-    return headers.includes('refundstatus') && headers.includes('arrn') &&
-      headers.some(header => header.includes('bankremark')) &&
-      headers.some(header => header.includes('bankrefunddate') || header.includes('refunddate'));
+    return normalizedHeaders.every(header => headers.includes(header));
   });
 
-  let refundStatus = '', arrn = '', bankRemark = '', refundDate = '';
-  if (headerIndex >= 0 && lines[headerIndex + 1]) {
+  let formatted = '';
+  if (headerIndex >= 0) {
     const headers = splitRow(lines[headerIndex]).map(normalizeHeader);
-    const values = splitRow(lines[headerIndex + 1]);
-    const findCell = predicate => {
-      const index = headers.findIndex(predicate);
-      return index >= 0 ? (values[index] || '') : '';
+    const requestLines = lines.slice(headerIndex + 1).filter(line => line.trim());
+    if (!requestLines.length) return false;
+
+    const firstCells = splitRow(requestLines[0]);
+    const cell = (name, cells = firstCells) => {
+      const index = headers.indexOf(name);
+      return index >= 0 ? (cells[index] || '') : '';
     };
-    refundStatus = findCell(header => header === 'refundstatus');
-    arrn = findCell(header => header === 'arrn');
-    bankRemark = findCell(header => header.includes('bankremark'));
-    refundDate = findCell(header => header.includes('bankrefunddate') || header === 'refunddate');
+
+    const requestNo = cell('refundrequestno');
+    const amount = cell('refundamount');
+    const refundType = cell('refundtype');
+    let status = cell('whereitstands');
+    let bankReference = cell('bankreference');
+    let dateSent = cell('datesentbybank');
+
+    // Spreadsheet copies can keep status text on separate lines and put the
+    // reference/date on a later line instead of returning one complete TSV row.
+    const remainder = requestLines.slice(1).map(line => line.trim()).filter(Boolean);
+    const datePattern = /\b(?:\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2})\b/;
+    const statusLines = [];
+    remainder.forEach(line => {
+      const cells = splitRow(line);
+      const lineDate = cells.find(value => datePattern.test(value));
+      const lineReference = cells.find(value => /^[A-Z0-9-]{8,24}$/i.test(value) && !datePattern.test(value));
+      if (!dateSent && lineDate) dateSent = lineDate;
+      if (!bankReference && lineReference) bankReference = lineReference;
+
+      const leftovers = cells.filter(value => value && value !== lineDate && value !== lineReference);
+      if (leftovers.length) statusLines.push(leftovers.join(' '));
+    });
+    if (statusLines.length) status = [status, ...statusLines].filter(Boolean).join(' — ');
+
+    if (![requestNo, amount, refundType, status, bankReference, dateSent].some(value => String(value || '').trim())) return false;
+    formatted = `SBI-DQR Refund Status | Refund Request No.: ${requestNo || '-'} | Refund Amount: ${amount ? `₹${amount}` : '-'} | Refund Type: ${refundType || '-'} | Where it stands: ${status || '-'} | Bank Reference: ${bankReference || '-'} | Date sent by bank: ${dateSent || '-'}`;
   } else {
-    const cells = splitRow(lines[0]);
-    refundStatus = cells[3] || '';
-    arrn = cells[4] || '';
-    bankRemark = cells[5] || '';
-    refundDate = cells[6] || '';
+    // Retain support for the older refund-status / ARRN paste layout.
+    const legacyLines = nonEmptyLines;
+    const legacyHeaderIndex = legacyLines.findIndex(line => {
+      const headers = splitRow(line).map(normalizeHeader);
+      return headers.includes('refundstatus') && headers.includes('arrn') &&
+        headers.some(header => header.includes('bankremark')) &&
+        headers.some(header => header.includes('bankrefunddate') || header.includes('refunddate'));
+    });
+
+    let refundStatus = '', arrn = '', bankRemark = '', refundDate = '';
+    if (legacyHeaderIndex >= 0 && legacyLines[legacyHeaderIndex + 1]) {
+      const headers = splitRow(legacyLines[legacyHeaderIndex]).map(normalizeHeader);
+      const values = splitRow(legacyLines[legacyHeaderIndex + 1]);
+      const findCell = predicate => {
+        const index = headers.findIndex(predicate);
+        return index >= 0 ? (values[index] || '') : '';
+      };
+      refundStatus = findCell(header => header === 'refundstatus');
+      arrn = findCell(header => header === 'arrn');
+      bankRemark = findCell(header => header.includes('bankremark'));
+      refundDate = findCell(header => header.includes('bankrefunddate') || header === 'refunddate');
+    } else {
+      const cells = splitRow(legacyLines[0] || '');
+      refundStatus = cells[3] || '';
+      arrn = cells[4] || '';
+      bankRemark = cells[5] || '';
+      refundDate = cells[6] || '';
+    }
+
+    const isMissing = value => !String(value || '').trim() || /^[-—–]+$/.test(String(value).trim());
+    if (isMissing(refundStatus) && isMissing(arrn) && isMissing(bankRemark) && isMissing(refundDate)) return false;
+    formatted = isMissing(arrn) && isMissing(bankRemark) && isMissing(refundDate)
+      ? `Refund Status: ${refundStatus || '-'}`
+      : `Refund Status: ${refundStatus || '-'} | ARRN: ${arrn || '-'} | Bank Remark: ${bankRemark || '-'} | Bank Refund Date: ${refundDate || '-'}`;
   }
 
-  const isMissing = value => !String(value || '').trim() || /^[-—–]+$/.test(String(value).trim());
-  if (isMissing(refundStatus) && isMissing(arrn) && isMissing(bankRemark) && isMissing(refundDate)) return false;
-
-  const formatted = isMissing(arrn) && isMissing(bankRemark) && isMissing(refundDate)
-    ? `Refund Status: ${refundStatus || '-'}`
-    : `Refund Status: ${refundStatus || '-'} | ARRN: ${arrn || '-'} | Bank Remark: ${bankRemark || '-'} | Bank Refund Date: ${refundDate || '-'}`;
   const existing = remarksInput.value.trim();
   remarksInput.value = existing ? `${existing}\n${formatted}` : formatted;
   remarksInput.focus();
