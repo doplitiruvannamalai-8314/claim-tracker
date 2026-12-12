@@ -1295,6 +1295,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
             <button type="button" id="reconSubBtnComparison" onclick="switchReconSubView('comparison')" class="px-3 py-1 text-xs font-bold rounded bg-postRed-600 text-white shadow-xs cursor-pointer">⚖️ DDO &amp; HOA Reconciliation</button>
             <button type="button" id="reconSubBtnMonthwise" onclick="switchReconSubView('monthwise')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📆 Month-Wise Treasury (+ TE) vs. eLekha</button>
             <button type="button" id="reconSubBtnAcctMonth" onclick="switchReconSubView('acctMonth')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🗓️ Accounting Month Recon (eLekha &amp; Treasury)</button>
+            <button type="button" id="reconSubBtnTeMatrix" onclick="switchReconSubView('teMatrix')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🔄 TE Created vs. Txn Date Consolidation</button>
             <button type="button" id="reconSubBtnDayTreasury" onclick="switchReconSubView('dayTreasury')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🏦 Day-Wise Treasury &amp; TE Listing</button>
             <button type="button" id="reconSubBtnDayElekha" onclick="switchReconSubView('dayElekha')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📒 Day-Wise eLekha Data Listing</button>
             <button type="button" id="reconSubBtnReports" onclick="switchReconSubView('reports')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📊 Reconciliation &amp; Sanction Reports</button>
@@ -1575,6 +1576,74 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                       <tr><td colspan="10" class="p-4 text-center text-slate-400">Import eLekha and Treasury/TE files to view Accounting Month Wise Reconciliation.</td></tr>
                     </tbody>
                   </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 2C: TE CREATED/POSTING DATE VS SRC/TXN DATE CONSOLIDATION (DAY-WISE & MONTH-WISE) -->
+              <div id="reconSubViewTeMatrix" class="recon-sub-view hidden border border-amber-400 rounded-lg overflow-hidden bg-white space-y-3 p-3">
+                <div class="bg-amber-900 text-white px-3 py-2 rounded-lg font-bold text-xs flex justify-between items-center flex-wrap gap-2">
+                  <span>🔄 Transfer Entry (TE) Consolidation: Posting / Created Date vs. Src / Txn Date (Day-Wise &amp; Month-Wise)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('te_matrix')" class="bg-white text-amber-950 hover:bg-amber-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportTeMatrixRecon('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-600 font-semibold">
+                  Consolidates Transfer Entry (TE) amounts across <strong>Posting / Created Date (or Month)</strong> and <strong>Src / Txn Date (or Month)</strong> — e.g., May-2026 transactions created in Sep-2026.
+                </p>
+
+                <!-- MONTH-WISE TE CONSOLIDATION -->
+                <div class="border border-amber-300 rounded-lg overflow-hidden">
+                  <div class="bg-amber-100 px-3 py-1.5 font-bold text-xs text-amber-950 flex justify-between items-center">
+                    <span>1. Month-Wise TE Consolidation (Src/Txn Month &rarr; Created/Posting Month)</span>
+                    <span id="teMonthMatrixCount" class="text-[11px]">0 rows</span>
+                  </div>
+                  <div class="max-h-72 overflow-auto">
+                    <table class="w-full text-left text-[11px] border-collapse min-w-[920px]">
+                      <thead class="sticky top-0 bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
+                        <tr>
+                          <th class="p-1.5">DDO Code &amp; Name</th>
+                          <th class="p-1.5">Src / Txn Month</th>
+                          <th class="p-1.5">Created / Posting Month</th>
+                          <th class="p-1.5">GL Code &amp; Desc</th>
+                          <th class="p-1.5">Mapped HOA</th>
+                          <th class="p-1.5 text-center">TE Count</th>
+                          <th class="p-1.5 text-right">Net TE Amount (₹)</th>
+                          <th class="p-1.5">TE Remarks Summary</th>
+                        </tr>
+                      </thead>
+                      <tbody id="teMonthMatrixBody" class="divide-y divide-slate-100">
+                        <tr><td colspan="8" class="p-3 text-center text-slate-400">Import TE files to view month-wise consolidation.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- DAY-WISE TE CONSOLIDATION -->
+                <div class="border border-amber-300 rounded-lg overflow-hidden">
+                  <div class="bg-amber-100 px-3 py-1.5 font-bold text-xs text-amber-950 flex justify-between items-center">
+                    <span>2. Day-Wise TE Consolidation (Src/Txn Date &rarr; Created/Posting Date)</span>
+                    <span id="teDayMatrixCount" class="text-[11px]">0 rows</span>
+                  </div>
+                  <div class="max-h-80 overflow-auto">
+                    <table class="w-full text-left text-[11px] border-collapse min-w-[960px]">
+                      <thead class="sticky top-0 bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
+                        <tr>
+                          <th class="p-1.5">DDO Code &amp; Name</th>
+                          <th class="p-1.5">Src / Txn Date</th>
+                          <th class="p-1.5">Created / Posting Date</th>
+                          <th class="p-1.5">GL Code &amp; Desc</th>
+                          <th class="p-1.5">Mapped HOA</th>
+                          <th class="p-1.5 text-center">TE Count</th>
+                          <th class="p-1.5 text-right">Net TE Amount (₹)</th>
+                          <th class="p-1.5">TE Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody id="teDayMatrixBody" class="divide-y divide-slate-100">
+                        <tr><td colspan="8" class="p-3 text-center text-slate-400">Import TE files to view day-wise consolidation.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
@@ -5939,6 +6008,8 @@ function switchReconSubView(subKey) {
   const map = {
     comparison: { view: 'reconSubViewComparison', btn: 'reconSubBtnComparison' },
     monthwise: { view: 'reconSubViewMonthwise', btn: 'reconSubBtnMonthwise' },
+    acctMonth: { view: 'reconSubViewAcctMonth', btn: 'reconSubBtnAcctMonth' },
+    teMatrix: { view: 'reconSubViewTeMatrix', btn: 'reconSubBtnTeMatrix' },
     dayTreasury: { view: 'reconSubViewDayTreasury', btn: 'reconSubBtnDayTreasury' },
     dayElekha: { view: 'reconSubViewDayElekha', btn: 'reconSubBtnDayElekha' },
     reports: { view: 'reconSubViewReports', btn: 'reconSubBtnReports' }
@@ -21394,34 +21465,230 @@ function resolveTreasuryDdo(row) {
   return { ddoCode: 'UNMAPPED', ddoName: row.officeName || oid || 'Unmapped Office' };
 }
 
-function suggestTreasuryEntriesForDiff(ddoCode, dateStr, hoa, diff, enrichedTreasury) {
-  if (Math.abs(diff) < 0.01) return [];
-  const absDiff = Math.abs(diff);
-  const pool = enrichedTreasury.filter(r => r._ddoCode === ddoCode && r._normHoa === hoa);
+let reconTeMonthMatrixRows = [];
+let reconTeDayMatrixRows = [];
+
+function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasuryAndTe) {
+  if (Math.abs(rawDiff) < 0.01) return { hints: [], autoTeNullify: null };
+  const absDiff = Math.abs(rawDiff);
+  const ym = (dateStr && dateStr !== 'UNSPECIFIED_DATE' && dateStr.length >= 7) ? dateStr.slice(0, 7) : '';
+
+  // Strictly check TE entries for the same DDO + HOA (matching either Src/Txn Date/Month or Created/Posting Date/Month)
+  const tePool = combinedTreasuryAndTe.filter(r =>
+    r._dataSource === 'TE' &&
+    r._ddoCode === ddoCode &&
+    r._normHoa === hoa
+  );
+
   const hints = [];
+  let matchedTe = null;
 
-  pool.forEach(r => {
-    const amt = Number(r._signedAmt ?? getSignedTreasuryAmount(r)) || 0;
-    if (Math.abs(Math.abs(amt) - absDiff) < 0.01) {
-      hints.push(`[${r._dataSource}] ₹${amt.toFixed(2)} | Post/Crt:${r._postingDate || '-'} | Src/Txn:${r._srcTxnDate || '-'} | Tran:${r.sourceTranId || r.treasuryTranId || '-'}`);
-    } else if (r._srcTxnDate && r._postingDate && r._srcTxnDate !== r._postingDate && (r._postingDate === dateStr || r._srcTxnDate === dateStr)) {
-      hints.push(`[${r._dataSource}] Date diff ₹${amt.toFixed(2)} (Src/Txn ${r._srcTxnDate} → Post/Crt ${r._postingDate})`);
-    }
-  });
-
-  if (!hints.length && pool.length >= 2 && pool.length <= 50) {
-    for (let i = 0; i < pool.length; i++) {
-      for (let j = i + 1; j < pool.length; j++) {
-        const s = (Number(pool[i]._signedAmt) || 0) + (Number(pool[j]._signedAmt) || 0);
-        if (Math.abs(Math.abs(s) - absDiff) < 0.01) {
-          hints.push(`Pair ₹${pool[i]._signedAmt} (${pool[i]._reconDate}) + ₹${pool[j]._signedAmt} (${pool[j]._reconDate})`);
-          break;
-        }
-      }
-      if (hints.length >= 3) break;
+  // 1. Exact date match on TE (Src/Txn Date or Created Date === dateStr)
+  for (const r of tePool) {
+    const amt = Number(r._signedAmt) || 0;
+    const matchesDate = (r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr);
+    if (matchesDate && Math.abs(Math.abs(amt) - absDiff) < 0.01) {
+      matchedTe = r;
+      break;
     }
   }
-  return hints.slice(0, 3);
+
+  // 2. Month match on TE (Src/Txn Month or Created Month === ym)
+  if (!matchedTe && ym) {
+    for (const r of tePool) {
+      const amt = Number(r._signedAmt) || 0;
+      const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
+      const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
+      if ((srcYm === ym || crtYm === ym) && Math.abs(Math.abs(amt) - absDiff) < 0.01) {
+        matchedTe = r;
+        break;
+      }
+    }
+  }
+
+  // 3. Check sum of TE entries in that date or month matching rawDiff
+  let matchedTeGroup = null;
+  if (!matchedTe && ym) {
+    const monthTeEntries = tePool.filter(r => {
+      const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
+      const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
+      return srcYm === ym || crtYm === ym;
+    });
+    if (monthTeEntries.length >= 2) {
+      const grpSum = monthTeEntries.reduce((s, r) => s + (Number(r._signedAmt) || 0), 0);
+      if (Math.abs(Math.abs(grpSum) - absDiff) < 0.01) {
+        matchedTeGroup = monthTeEntries;
+      }
+    }
+  }
+
+  if (matchedTe) {
+    const amt = Number(matchedTe._signedAmt) || 0;
+    const rem = formatTeRemarkWithAmount(matchedTe._displayRemarks || matchedTe.remarks || '', Math.abs(amt));
+    const label = `[Possible TE Match — Auto-Nullified] TE ${matchedTe.transactionId || matchedTe.glCode} | Src/Txn: ${matchedTe._srcTxnDate || '-'} → Post/Crt: ${matchedTe._postingDate || '-'} | ${rem || `₹${amt.toFixed(2)}`}`;
+    hints.push(label);
+    return {
+      hints,
+      autoTeNullify: {
+        amount: rawDiff,
+        voucherNo: matchedTe.transactionId || matchedTe.glCode || 'TE-AUTO',
+        sanctionNote: label
+      }
+    };
+  }
+
+  if (matchedTeGroup) {
+    const ids = matchedTeGroup.map(x => x.transactionId || x.glCode).filter(Boolean).join(', ');
+    const rems = matchedTeGroup.map(x => formatTeRemarkWithAmount(x._displayRemarks || x.remarks || '', Math.abs(Number(x._signedAmt) || 0))).filter(Boolean).join(' ; ');
+    const label = `[Possible TE Group Match — Auto-Nullified] TE [${ids}] (${matchedTeGroup.length} entries in ${ym}) | ${rems || `₹${rawDiff.toFixed(2)}`}`;
+    hints.push(label);
+    return {
+      hints,
+      autoTeNullify: {
+        amount: rawDiff,
+        voucherNo: `TE-GRP-${ym}`,
+        sanctionNote: label
+      }
+    };
+  }
+
+  // Fallback: single exact amount TE entry under same DDO + HOA (without noisy Treasury date-diff hints)
+  for (const r of tePool) {
+    const amt = Number(r._signedAmt) || 0;
+    if (Math.abs(Math.abs(amt) - absDiff) < 0.01) {
+      const rem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', Math.abs(amt));
+      hints.push(`[Possible TE Entry] TE ${r.transactionId || r.glCode} | Src/Txn: ${r._srcTxnDate || '-'} → Post/Crt: ${r._postingDate || '-'} | ${rem}`);
+    }
+  }
+
+  return { hints: hints.slice(0, 3), autoTeNullify: null };
+}
+
+function renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, restrictByHoa, restrictByGl, dateFrom, dateTo) {
+  const teRows = combinedTreasuryAndTe.filter(r => {
+    if (r._dataSource !== 'TE') return false;
+    const glVal = String(r.glCode || '').trim();
+    const dt = r._srcTxnDate || r._postingDate || r._reconDate;
+    return (!restrictByDdo || (selectedReconDdos.size > 0 && selectedReconDdos.has(r._ddoCode))) &&
+      (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
+      (!restrictByGl || (selectedReconGls.size > 0 && (!glVal || selectedReconGls.has(glVal)))) &&
+      (!dateFrom || (dt && dt !== 'UNSPECIFIED_DATE' && dt >= dateFrom)) &&
+      (!dateTo || (dt && dt !== 'UNSPECIFIED_DATE' && dt <= dateTo));
+  });
+
+  const mMap = new Map();
+  const dMap = new Map();
+
+  teRows.forEach(r => {
+    const srcDate = r._srcTxnDate || 'UNSPECIFIED';
+    const crtDate = r._postingDate || 'UNSPECIFIED';
+    const srcMonth = srcDate.length >= 7 && srcDate !== 'UNSPECIFIED' ? srcDate.slice(0, 7) : 'UNSPECIFIED';
+    const crtMonth = crtDate.length >= 7 && crtDate !== 'UNSPECIFIED' ? crtDate.slice(0, 7) : 'UNSPECIFIED';
+    const glLabel = `${r.glCode || '-'} (${r.accountDescription || '-'})`;
+    const amt = Number(r._signedAmt) || 0;
+    const rem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', Math.abs(amt));
+
+    const mKey = `${r._ddoCode}|${srcMonth}|${crtMonth}|${r.glCode}|${r._normHoa}`;
+    if (!mMap.has(mKey)) {
+      mMap.set(mKey, {
+        ddoCode: r._ddoCode,
+        ddoName: r._ddoName,
+        srcMonth,
+        crtMonth,
+        glLabel,
+        hoa: r._normHoa || '-',
+        count: 0,
+        amount: 0,
+        remarksSet: new Set()
+      });
+    }
+    const mItem = mMap.get(mKey);
+    mItem.count++;
+    mItem.amount += amt;
+    if (rem) mItem.remarksSet.add(rem);
+
+    const dKey = `${r._ddoCode}|${srcDate}|${crtDate}|${r.glCode}|${r._normHoa}`;
+    if (!dMap.has(dKey)) {
+      dMap.set(dKey, {
+        ddoCode: r._ddoCode,
+        ddoName: r._ddoName,
+        srcDate,
+        crtDate,
+        glLabel,
+        hoa: r._normHoa || '-',
+        count: 0,
+        amount: 0,
+        remarksSet: new Set()
+      });
+    }
+    const dItem = dMap.get(dKey);
+    dItem.count++;
+    dItem.amount += amt;
+    if (rem) dItem.remarksSet.add(rem);
+  });
+
+  const mRows = [...mMap.values()].map(x => ({ ...x, remarksText: [...x.remarksSet].join(' ; ') }))
+    .sort((a, b) => a.srcMonth.localeCompare(b.srcMonth) || a.crtMonth.localeCompare(b.crtMonth) || a.ddoCode.localeCompare(b.ddoCode));
+  const dRows = [...dMap.values()].map(x => ({ ...x, remarksText: [...x.remarksSet].join(' ; ') }))
+    .sort((a, b) => a.srcDate.localeCompare(b.srcDate) || a.crtDate.localeCompare(b.crtDate) || a.ddoCode.localeCompare(b.ddoCode));
+
+  reconTeMonthMatrixRows = mRows;
+  reconTeDayMatrixRows = dRows;
+
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  if ($('teMonthMatrixCount')) $('teMonthMatrixCount').innerText = `${mRows.length} rows`;
+  const mBody = $('teMonthMatrixBody');
+  if (mBody) {
+    if (!mRows.length) {
+      mBody.innerHTML = '<tr><td colspan="8" class="p-3 text-center text-slate-400">No TE entries found for selected filters.</td></tr>';
+    } else {
+      const totCnt = mRows.reduce((s, r) => s + r.count, 0);
+      const totAmt = mRows.reduce((s, r) => s + r.amount, 0);
+      mBody.innerHTML = mRows.map(r => `<tr class="${r.amount < 0 ? 'bg-rose-50/30' : 'hover:bg-amber-50/40'}">
+        <td class="p-1.5 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+        <td class="p-1.5 font-mono font-bold text-blue-900">${esc(r.srcMonth)}</td>
+        <td class="p-1.5 font-mono font-bold text-amber-900">${esc(r.crtMonth)}</td>
+        <td class="p-1.5">${esc(r.glLabel)}</td>
+        <td class="p-1.5 font-mono">${esc(r.hoa)}</td>
+        <td class="p-1.5 text-center font-mono">${r.count}</td>
+        <td class="p-1.5 text-right font-mono font-bold ${r.amount < 0 ? 'text-rose-700' : 'text-emerald-800'}">${money(r.amount)}</td>
+        <td class="p-1.5">${esc(r.remarksText || '—')}</td>
+      </tr>`).join('') + `<tr class="bg-amber-100 font-bold border-t-2 border-amber-400">
+        <td colspan="5" class="p-1.5 text-right">MONTH-WISE TE CONSOLIDATED TOTAL</td>
+        <td class="p-1.5 text-center font-mono">${totCnt}</td>
+        <td class="p-1.5 text-right font-mono">${money(totAmt)}</td>
+        <td class="p-1.5"></td>
+      </tr>`;
+    }
+  }
+
+  if ($('teDayMatrixCount')) $('teDayMatrixCount').innerText = `${dRows.length} rows`;
+  const dBody = $('teDayMatrixBody');
+  if (dBody) {
+    if (!dRows.length) {
+      dBody.innerHTML = '<tr><td colspan="8" class="p-3 text-center text-slate-400">No TE entries found for selected filters.</td></tr>';
+    } else {
+      const totCnt = dRows.reduce((s, r) => s + r.count, 0);
+      const totAmt = dRows.reduce((s, r) => s + r.amount, 0);
+      dBody.innerHTML = dRows.map(r => `<tr class="${r.amount < 0 ? 'bg-rose-50/30' : 'hover:bg-amber-50/40'}">
+        <td class="p-1.5 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+        <td class="p-1.5 font-mono font-bold text-blue-900">${esc(r.srcDate)}</td>
+        <td class="p-1.5 font-mono font-bold text-amber-900">${esc(r.crtDate)}</td>
+        <td class="p-1.5">${esc(r.glLabel)}</td>
+        <td class="p-1.5 font-mono">${esc(r.hoa)}</td>
+        <td class="p-1.5 text-center font-mono">${r.count}</td>
+        <td class="p-1.5 text-right font-mono font-bold ${r.amount < 0 ? 'text-rose-700' : 'text-emerald-800'}">${money(r.amount)}</td>
+        <td class="p-1.5">${esc(r.remarksText || '—')}</td>
+      </tr>`).join('') + `<tr class="bg-amber-100 font-bold border-t-2 border-amber-400">
+        <td colspan="5" class="p-1.5 text-right">DAY-WISE TE CONSOLIDATED TOTAL</td>
+        <td class="p-1.5 text-center font-mono">${totCnt}</td>
+        <td class="p-1.5 text-right font-mono">${money(totAmt)}</td>
+        <td class="p-1.5"></td>
+      </tr>`;
+    }
+  }
 }
 
 function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
@@ -21793,6 +22060,7 @@ function renderTreasuryElekhaComparison() {
   });
 
   renderDayWiseSeparateTables(reconFilteredTreasuryRows, reconFilteredElekhaRows);
+  renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, restrictByHoa, restrictByGl, dateFrom, dateTo);
 
   const acctFilteredElekha = enrichedElekha.filter(r =>
     Boolean(r._normHoa) &&
@@ -21852,18 +22120,22 @@ function renderTreasuryElekhaComparison() {
 
   let rows = [...map.values()].map(r => {
     const rawDiff = Number((r.treasuryAmount - r.elekhaAmount).toFixed(2));
-    const adj = reconNullifications[r.reconKey] || null;
-    const nullifiedAmt = adj ? Number(adj.amount) || 0 : 0;
+    const teMatchResult = Math.abs(rawDiff) >= 0.01
+      ? suggestAndMatchTeForDiff(r.ddoCode, r.date, r.hoa, rawDiff, combinedTreasuryAndTe)
+      : { hints: [], autoTeNullify: null };
+
+    // Use saved manual nullification if present; otherwise apply automatic TE nullification if matched
+    const manualAdj = reconNullifications[r.reconKey] || null;
+    const effectiveAdj = manualAdj || teMatchResult.autoTeNullify || null;
+    const nullifiedAmt = effectiveAdj ? Number(effectiveAdj.amount) || 0 : 0;
     const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
-    const isManuallyNullified = Boolean(adj) && Math.abs(pendingNetDiff) < 0.01;
+    const isManuallyNullified = Boolean(effectiveAdj) && Math.abs(pendingNetDiff) < 0.01;
     const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
     const srcDatesList = [...r.srcDatesSet].sort();
     const srcDatesText = srcDatesList.join(', ');
     const teRemarksText = [...r.teRemarksSet].join(' | ');
-    const suggestions = (!isManuallyNullified && isPendingRecon)
-      ? suggestTreasuryEntriesForDiff(r.ddoCode, r.date, r.hoa, pendingNetDiff, combinedTreasuryAndTe)
-      : [];
-    return { ...r, rawDiff, adj, nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
+    const suggestions = (!isManuallyNullified && isPendingRecon) ? teMatchResult.hints : [];
+    return { ...r, rawDiff, adj: effectiveAdj, isAutoTeNullified: !manualAdj && Boolean(teMatchResult.autoTeNullify), nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
   });
 
   if (mode === 'diff_only') rows = rows.filter(r => Math.abs(r.rawDiff) >= 0.01);
@@ -22474,6 +22746,73 @@ function openReconPreviewModal(reportType = 'comparison') {
       </table>
       <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
     `;
+  } else if (reportType === 'te_matrix') {
+    const mRows = [...reconTeMonthMatrixRows];
+    const dRows = [...reconTeDayMatrixRows];
+    if (!mRows.length && !dRows.length) return alert('No TE consolidation rows available for preview.');
+    titleEl.innerText = 'TE Consolidation: Created/Posting Date vs. Src/Txn Date — Preview';
+    subEl.innerText = `Month Groups: ${mRows.length} | Day Groups: ${dRows.length} | Generated: ${generatedStr}`;
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">TRANSFER ENTRY (TE) CONSOLIDATION — POSTING/CREATED DATE VS. SRC/TXN DATE</div>
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)}</div>
+      </div>
+      <div style="font-weight:bold; font-size:10pt; margin:6px 0 4px 0;">1. Month-Wise TE Consolidation (Src/Txn Month &rarr; Created/Posting Month)</div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt; margin-bottom:12px;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO Code &amp; Name</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Src/Txn Month</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Created/Post Month</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">GL Code &amp; Desc</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:center;">Count</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Net TE Amount (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${mRows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode)} - ${esc(r.ddoName)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.srcMonth)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.crtMonth)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.glLabel)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.hoa)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:center;">${r.count}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.amount)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.remarksText || '-')}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <div style="font-weight:bold; font-size:10pt; margin:6px 0 4px 0;">2. Day-Wise TE Consolidation (Src/Txn Date &rarr; Created/Posting Date)</div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO Code &amp; Name</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Src/Txn Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Created/Post Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">GL Code &amp; Desc</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:center;">Count</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Net TE Amount (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${dRows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode)} - ${esc(r.ddoName)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.srcDate)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.crtDate)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.glLabel)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.hoa)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:center;">${r.count}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.amount)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.remarksText || '-')}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
   } else if (reportType === 'monthwise') {
     const rows = [...reconMonthWiseViewRows];
     if (!rows.length) return alert('No month-wise records available for preview.');
@@ -22737,6 +23076,7 @@ function printReconPreviewContent() {
 function downloadReconPreviewPdf() {
   const rt = reconPreviewState.reportType;
   if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('pdf');
+  else if (rt === 'te_matrix') exportTeMatrixRecon('pdf');
   else if (rt === 'monthwise') exportMonthWiseRecon('pdf');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'pdf');
   else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'pdf');
@@ -22746,10 +23086,51 @@ function downloadReconPreviewPdf() {
 function downloadReconPreviewExcel() {
   const rt = reconPreviewState.reportType;
   if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('excel');
+  else if (rt === 'te_matrix') exportTeMatrixRecon('excel');
   else if (rt === 'monthwise') exportMonthWiseRecon('excel');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'excel');
   else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'excel');
   else exportDdoWiseRecon(rt === 'sanction' ? 'sanction' : 'current', 'excel');
+}
+
+function exportTeMatrixRecon(format = 'excel') {
+  const mRows = [...reconTeMonthMatrixRows];
+  const dRows = [...reconTeDayMatrixRows];
+  if (!mRows.length && !dRows.length) return alert('No TE consolidation rows to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    const mHeaders = ['DDO Code', 'DDO Name', 'Src/Txn Month', 'Created/Posting Month', 'GL Code & Desc', 'HOA', 'TE Count', 'Net TE Amount (₹)', 'Remarks'];
+    const mData = mRows.map(r => [r.ddoCode, r.ddoName, r.srcMonth, r.crtMonth, r.glLabel, r.hoa, r.count, Number(r.amount.toFixed(2)), r.remarksText || '']);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([mHeaders, ...mData, [], ['*** END OF STATEMENT ***']]), 'TE_MonthWise_Matrix');
+
+    const dHeaders = ['DDO Code', 'DDO Name', 'Src/Txn Date', 'Created/Posting Date', 'GL Code & Desc', 'HOA', 'TE Count', 'Net TE Amount (₹)', 'Remarks'];
+    const dData = dRows.map(r => [r.ddoCode, r.ddoName, r.srcDate, r.crtDate, r.glLabel, r.hoa, r.count, Number(r.amount.toFixed(2)), r.remarksText || '']);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([dHeaders, ...dData, [], ['*** END OF STATEMENT ***']]), 'TE_DayWise_Matrix');
+
+    XLSX.writeFile(wb, `TE_Created_vs_TxnDate_Consolidation_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('TE Consolidation: Posting/Created Date vs. Src/Txn Date (Month-Wise)', m, 26);
+  const mHeaders = ['DDO', 'Src/Txn Month', 'Created Month', 'GL & Desc', 'HOA', 'Cnt', 'Net TE (₹)', 'Remarks'];
+  doc.autoTable({
+    startY: 34, head: [mHeaders],
+    body: mRows.map(r => [`${r.ddoCode} - ${r.ddoName}`, r.srcMonth, r.crtMonth, r.glLabel, r.hoa, String(r.count), r.amount.toFixed(2), r.remarksText || '-']),
+    theme: 'plain', tableWidth: pw - m * 2,
+    styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+    headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+    margin: { top: 24, bottom: 26, left: m, right: m }
+  });
+  const pc = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+  doc.save(`TE_Created_vs_TxnDate_Consolidation_${stamp}.pdf`);
 }
 
 function exportAcctMonthWiseRecon(format = 'excel') {
