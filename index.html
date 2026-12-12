@@ -29,6 +29,34 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style id="portalResolutionResponsiveStyle">
+    html {
+      font-size: 13px;
+    }
+    @media (min-width: 1500px) and (max-width: 1700px) {
+      html {
+        font-size: 13.5px;
+      }
+      .max-w-7xl {
+        max-width: 1540px !important;
+      }
+    }
+    @media (max-width: 1280px) {
+      html {
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 768px) {
+      html {
+        font-size: 11.5px;
+      }
+    }
+    .hidden {
+      display: none !important;
+    }
+  </style>
+
 </head>
 <body class="bg-amber-50/40 text-slate-900 font-sans min-h-screen text-xs flex flex-col justify-between" onclick="closeChannelDropdownIfClickedOutside(event)">
 
@@ -1009,6 +1037,7 @@
   <div class="flex items-center gap-2 border-b border-amber-200 pb-2" role="tablist" aria-label="Monthly report pages">
     <button type="button" id="monthlyBookingTabBtn" onclick="showMonthlyReportPane('booking')" role="tab" aria-selected="true" class="px-3 py-1.5 rounded-lg bg-postRed-600 text-white font-bold">📅 eMO Booking Reports</button>
     <button type="button" id="monthlyReceiptsTabBtn" onclick="showMonthlyReportPane('receipts')" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 font-bold">🧾 Receipts &amp; Payments Analysis</button>
+    <button type="button" id="monthlyReconTabBtn" onclick="showMonthlyReportPane('recon')" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 font-bold">⚖️ Treasury vs. eLekha Reconciliation</button>
   </div>
   <div id="monthlyBookingPane" class="space-y-4">
   <div class="flex justify-between items-center flex-wrap gap-2 border-b pb-2 border-amber-200">
@@ -1253,6 +1282,300 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
     </div>
   </section>
   </div>
+
+  <div id="monthlyReconPane" class="hidden space-y-4">
+    <section id="treasuryElekhaSection" class="border-2 border-postRed-200 rounded-xl overflow-hidden bg-white">
+      <div class="p-3 bg-postRed-50 border-b border-postRed-200 flex justify-between items-center flex-wrap gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury vs. eLekha HOA-Wise Reconciliation (DDO-Wise)</h3>
+          <p class="text-[11px] text-slate-600">Local-first reconciliation by DDO (mapped via Office Master), Posting Date / FromDate, and 13/15-digit Function Head (HOA).</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap text-xs">
+          <input type="file" id="reconTreasuryFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTreasuryFiles(event)">
+          <input type="file" id="reconTreasuryFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTreasuryFiles(event)">
+          <input type="file" id="reconElekhaFilesInput" accept=".xlsx,.xls,.csv" multiple class="hidden" onchange="importReconElekhaFiles(event)">
+          <input type="file" id="reconElekhaFolderInput" accept=".xlsx,.xls,.csv" multiple webkitdirectory directory class="hidden" onchange="importReconElekhaFiles(event)">
+          <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
+          <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
+
+          <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Treasury Files</button>
+          <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
+          <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Transfer Entry (TE) Files</button>
+          <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 TE Folder</button>
+          <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 eLekha Files</button>
+          <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
+        </div>
+      </div>
+
+      <!-- SEPARATE LOCAL & DB CONTROLS FOR TREASURY, TRANSFER ENTRY (TE), AND ELEKHA DATA -->
+      <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+        <div class="bg-white border border-emerald-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-emerald-900 block">Treasury Data Controls</span>
+            <span id="reconTreasuryCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="saveReconTreasuryToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+            <button type="button" onclick="loadReconLocalData('treasury')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+            <button type="button" onclick="loadReconTreasuryFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+            <button type="button" onclick="deleteReconTreasuryFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-amber-300 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-amber-900 block">Transfer Entry (TE) Controls</span>
+            <span id="reconTeCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="saveReconTeToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+            <button type="button" onclick="loadReconLocalData('te')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+            <button type="button" onclick="loadReconTeFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+            <button type="button" onclick="deleteReconTeFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-rose-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-rose-900 block">eLekha Data Controls</span>
+            <span id="reconElekhaCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="saveReconElekhaToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+            <button type="button" onclick="loadReconLocalData('elekha')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+            <button type="button" onclick="loadReconElekhaFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+            <button type="button" onclick="deleteReconElekhaFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 space-y-3">
+        <p id="reconStatusBanner" class="text-[11px] text-slate-600 font-semibold">Both Treasury and eLekha imports are stored locally in IndexedDB and reconciled automatically.</p>
+
+        <!-- FILTERS: DDO, MULTI-FUNCTION HEAD (HOA), DATES, REPORT TYPE -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
+          <div>
+            <label for="teFilterDdo" class="block font-bold text-slate-700 mb-0.5">DDO (Office Master)</label>
+            <select id="teFilterDdo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+              <option value="">All DDOs</option>
+            </select>
+          </div>
+
+          <!-- MULTI-SELECT FUNCTION HEAD / HOA WITH DESCRIPTION -->
+          <div class="lg:col-span-2">
+            <details class="relative rounded border border-slate-300 bg-white">
+              <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                <span id="teHoaMultiSummary">Function Heads / HOAs (All Selected)</span>
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div class="border-t border-slate-200 p-2 space-y-1.5">
+                <input type="search" id="teHoaSearchInput" oninput="filterTeHoaChecklist()" placeholder="Search HOA or Function Head Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                <div class="flex justify-between text-[10px]">
+                  <button type="button" onclick="setAllTeHoas(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                  <button type="button" onclick="setAllTeHoas(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                </div>
+                <div id="teHoaChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                  <p class="text-slate-400">Import Treasury and eLekha data to populate HOAs.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div>
+            <label for="teDateFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
+            <input type="date" id="teDateFrom" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+          </div>
+          <div>
+            <label for="teDateTo" class="block font-bold text-slate-700 mb-0.5">To Date</label>
+            <input type="date" id="teDateTo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+          </div>
+          <div>
+            <label for="teReportMode" class="block font-bold text-postRed-900 mb-0.5">Report / Sanction Scope</label>
+            <select id="teReportMode" onchange="renderTreasuryElekhaComparison()" class="w-full border-2 border-postGold-400 p-1.5 rounded bg-white font-bold">
+              <option value="detailed">Detailed Day-Wise Report</option>
+              <option value="diff_only">Difference-Only Day-Wise Report</option>
+              <option value="nullified_only">Manually Nullified (Sanction Report)</option>
+              <option value="pending_only">Reconciliation Pending (Sanction Report)</option>
+              <option value="nullified_and_pending">Nullified + Reconciliation Pending</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- DDO-WISE EXPORT TOOLBAR (PDF & EXCEL FOR ALL REPORT TYPES) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="teDdoSplitExport" checked class="accent-postRed-600">
+              <span>DDO-Wise Separate Sheets / Pages</span>
+            </label>
+            <select id="tePdfOrientation" class="border border-slate-300 rounded px-2 py-1 bg-white font-semibold">
+              <option value="landscape" selected>A4 Landscape</option>
+              <option value="portrait">A4 Portrait</option>
+            </select>
+            <button type="button" onclick="resetTreasuryElekhaFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2.5 py-1 rounded font-bold cursor-pointer">Reset Filters</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="openReconPreviewModal('comparison')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print Reconciliation</button>
+            <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📆 Month-Wise Comparison</button>
+            <button type="button" onclick="openReconPreviewModal('sanction')" class="bg-rose-800 hover:bg-rose-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview Sanction (Nullified/Pending)</button>
+            <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📋 Day-Wise Treasury Report</button>
+            <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📋 Day-Wise eLekha Report</button>
+            <button type="button" onclick="exportDdoWiseRecon('current', 'excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel (Current)</button>
+            <button type="button" onclick="exportDdoWiseRecon('sanction', 'excel')" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel (Sanction)</button>
+          </div>
+        </div>
+
+        <!-- SUMMARY CARDS -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
+          <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+            <span class="block text-[10px] text-slate-500 font-bold uppercase">Treasury Total (₹)</span>
+            <strong id="teSumTreasury" class="text-sm text-slate-900">₹0.00</strong>
+          </div>
+          <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+            <span class="block text-[10px] text-slate-500 font-bold uppercase">eLekha Total (₹)</span>
+            <strong id="teSumElekha" class="text-sm text-blue-900">₹0.00</strong>
+          </div>
+          <div class="border border-amber-300 rounded-lg p-2 text-center bg-amber-50/40">
+            <span class="block text-[10px] text-amber-800 font-bold uppercase">Raw Difference (₹)</span>
+            <strong id="teSumRawDiff" class="text-sm text-amber-900">₹0.00</strong>
+          </div>
+          <div class="border border-emerald-300 rounded-lg p-2 text-center bg-emerald-50/40">
+            <span class="block text-[10px] text-emerald-800 font-bold uppercase">Manually Nullified (₹)</span>
+            <strong id="teSumAdjusted" class="text-sm text-emerald-900">₹0.00</strong>
+          </div>
+          <div class="border border-rose-300 rounded-lg p-2 text-center bg-rose-50/40">
+            <span class="block text-[10px] text-rose-800 font-bold uppercase">Pending Net Diff (₹)</span>
+            <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
+          </div>
+        </div>
+
+        <!-- COMPARISON TABLE -->
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <div class="bg-postRed-700 text-white px-3 py-2 font-bold text-xs flex justify-between items-center">
+            <span>DDO-Wise &amp; HOA-Wise Reconciliation Table</span>
+            <span id="teRowCountBadge" class="text-[11px] bg-postRed-900 px-2 py-0.5 rounded">0 rows</span>
+          </div>
+          <div class="max-h-[520px] overflow-auto">
+            <table class="w-full text-left text-[11px] border-collapse min-w-[1240px]">
+              <thead class="sticky top-0 z-10 bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
+                <tr>
+                  <th class="p-2">DDO Code &amp; Name</th>
+                  <th class="p-2">Posting / From Date</th>
+                  <th class="p-2">Src / Txn Date(s)</th>
+                  <th class="p-2">Function Head / HOA</th>
+                  <th class="p-2">Function Head Description</th>
+                  <th class="p-2 text-right">Treasury (₹)</th>
+                  <th class="p-2 text-right">eLekha (₹)</th>
+                  <th class="p-2 text-right">Raw Diff (₹)</th>
+                  <th class="p-2 text-right">Nullified (₹)</th>
+                  <th class="p-2 text-right">Pending Net (₹)</th>
+                  <th class="p-2">Possible Treasury Rows / Sanction Note</th>
+                  <th class="p-2 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="teComparisonBody" class="divide-y divide-slate-200">
+                <tr><td colspan="11" class="p-4 text-center text-slate-400">Import Treasury and eLekha files to compare HOA-wise.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MONTH-WISE COMPARISON SECTION (TREASURY + TE vs. eLEKHA) -->
+        <div class="border border-teal-300 rounded-lg overflow-hidden bg-white">
+          <div class="bg-teal-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+            <span>📆 Month-Wise Treasury (+ TE) vs. eLekha Comparison (<span id="teMonthWiseCount">0</span> rows)</span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-white text-teal-900 hover:bg-teal-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
+              <button type="button" onclick="exportMonthWiseRecon('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
+            </div>
+          </div>
+          <div class="max-h-72 overflow-auto">
+            <table class="w-full text-left text-[11px] border-collapse min-w-[980px]">
+              <thead class="sticky top-0 bg-teal-50 text-teal-950 font-bold border-b border-teal-200">
+                <tr>
+                  <th class="p-1.5">Month (YYYY-MM)</th>
+                  <th class="p-1.5">DDO Code &amp; Name</th>
+                  <th class="p-1.5">Function Head / HOA</th>
+                  <th class="p-1.5">Function Head Description</th>
+                  <th class="p-1.5 text-right">Treasury + TE (₹)</th>
+                  <th class="p-1.5 text-right">eLekha (₹)</th>
+                  <th class="p-1.5 text-right">Raw Diff (₹)</th>
+                  <th class="p-1.5 text-right">Nullified (₹)</th>
+                  <th class="p-1.5 text-right">Pending Net Diff (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="teMonthWiseBody" class="divide-y divide-slate-100">
+                <tr><td colspan="9" class="p-3 text-center text-slate-400">Import Treasury, TE, and eLekha data for month-wise comparison.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SEPARATE DAY-WISE TREASURY (+ TE) & DAY-WISE eLEKHA LISTINGS -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 pt-1">
+          <!-- DAY-WISE TREASURY & TE DATA PANEL -->
+          <div class="border border-blue-200 rounded-lg overflow-hidden bg-white">
+            <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+              <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-white text-blue-900 hover:bg-blue-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
+                <button type="button" onclick="exportSeparateDayWiseDataset('treasury', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
+              </div>
+            </div>
+            <div class="max-h-72 overflow-auto">
+              <table class="w-full text-left text-[11px] border-collapse min-w-[920px]">
+                <thead class="sticky top-0 bg-blue-50 text-blue-950 font-bold border-b border-blue-200">
+                  <tr>
+                    <th class="p-1.5">Posting / Created Date</th>
+                    <th class="p-1.5">Src / Txn Date</th>
+                    <th class="p-1.5">Source</th>
+                    <th class="p-1.5">DDO / Office</th>
+                    <th class="p-1.5">Type</th>
+                    <th class="p-1.5">GL Code</th>
+                    <th class="p-1.5">Account Description</th>
+                    <th class="p-1.5">HOA</th>
+                    <th class="p-1.5 text-right">Amount (₹)</th>
+                    <th class="p-1.5">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="teDayWiseTreasuryBody" class="divide-y divide-slate-100">
+                  <tr><td colspan="10" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- DAY-WISE eLEKHA DATA PANEL -->
+          <div class="border border-indigo-200 rounded-lg overflow-hidden bg-white">
+            <div class="bg-indigo-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+              <span>📒 Day-Wise eLekha Data Listing (<span id="teDayElekhaCount">0</span> rows)</span>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-white text-indigo-900 hover:bg-indigo-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
+                <button type="button" onclick="exportSeparateDayWiseDataset('elekha', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
+              </div>
+            </div>
+            <div class="max-h-72 overflow-auto">
+              <table class="w-full text-left text-[11px] border-collapse min-w-[760px]">
+                <thead class="sticky top-0 bg-indigo-50 text-indigo-950 font-bold border-b border-indigo-200">
+                  <tr>
+                    <th class="p-1.5">From Date</th>
+                    <th class="p-1.5">DDO Code &amp; Name</th>
+                    <th class="p-1.5">HOA</th>
+                    <th class="p-1.5">Function Head Description</th>
+                    <th class="p-1.5 text-right">Expenditure (₹)</th>
+                    <th class="p-1.5 text-right">Balance (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="teDayWiseElekhaBody" class="divide-y divide-slate-100">
+                  <tr><td colspan="6" class="p-3 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 
         <!-- SUPERADMIN: OFFICE MASTER DATA -->
@@ -1263,39 +1586,19 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
           </div>
           <details class="border border-amber-200 rounded-lg bg-amber-50/50 p-2 text-[11px]">
             <summary class="font-bold text-postRed-800 cursor-pointer">One-time offices table migration SQL</summary>
-            <pre id="officeMasterSetupSql" class="my-2 whitespace-pre-wrap break-words bg-white border border-amber-200 rounded p-2 text-[10px]">alter table public.offices
-  add column if not exists short_code text,
-  add column if not exists sender_designation text,
-  add column if not exists sender_division text,
-  add column if not exists sender_address text,
-  add column if not exists recipient_designation text,
-  add column if not exists recipient_division text,
-  add column if not exists recipient_address text;
-
-create unique index if not exists offices_short_code_key on public.offices (short_code) where short_code is not null;
-
-alter table public.offices enable row level security;
-drop policy if exists "Authenticated users can read office directory" on public.offices;
-create policy "Authenticated users can read office directory" on public.offices for select to anon, authenticated using (true);
-drop policy if exists "Superadmins can insert offices" on public.offices;
-create policy "Superadmins can insert offices" on public.offices for insert to authenticated
-  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and lower(p.role) = 'superadmin' and coalesce(p.is_approved, true)));
-drop policy if exists "Superadmins can update offices" on public.offices;
-create policy "Superadmins can update offices" on public.offices for update to authenticated
-  using (exists (select 1 from public.profiles p where p.id = auth.uid() and lower(p.role) = 'superadmin' and coalesce(p.is_approved, true)))
-  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and lower(p.role) = 'superadmin' and coalesce(p.is_approved, true)));
-drop policy if exists "Superadmins can delete offices" on public.offices;
-create policy "Superadmins can delete offices" on public.offices for delete to authenticated
-  using (exists (select 1 from public.profiles p where p.id = auth.uid() and lower(p.role) = 'superadmin' and coalesce(p.is_approved, true)));</pre>
+            
             <button type="button" onclick="copyOfficeMasterSetupSql()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📋 Copy Migration SQL</button>
           </details>
-          <form id="officeMasterForm" onsubmit="saveOfficeMasterRecord(event)" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+     <form id="officeMasterForm" onsubmit="saveOfficeMasterRecord(event)" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
             <input type="hidden" id="officeMasterEditingId">
             <div><label for="officeMasterName" class="block font-bold mb-0.5">Office Name *</label><input id="officeMasterName" required class="w-full border p-1.5 rounded bg-white"></div>
+            <div><label for="officeMasterOfficeId" class="block font-bold mb-0.5">Office ID (Treasury / CSI)</label><input id="officeMasterOfficeId" placeholder="e.g. 21660001" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+            <div><label for="officeMasterDdoCode" class="block font-bold mb-0.5">DDO Code (eLekha)</label><input id="officeMasterDdoCode" placeholder="e.g. 303596" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+            <div><label for="officeMasterDdoName" class="block font-bold mb-0.5">DDO Name / Description</label><input id="officeMasterDdoName" placeholder="e.g. CHENNAI AIRMAIL SORTING" class="w-full border p-1.5 rounded bg-white uppercase"></div>
             <div><label for="officeMasterCode" class="block font-bold mb-0.5">SB‑46 Short Code (exactly 3 chars) *</label><input id="officeMasterCode" maxlength="3" required placeholder="e.g. MYP" class="w-full border p-1.5 rounded bg-white font-mono uppercase"></div>
             <div><label for="officeMasterSenderDesignation" class="block font-bold mb-0.5">From — Officer / Designation</label><input id="officeMasterSenderDesignation" placeholder="Senior Superintendent of Post Offices" class="w-full border p-1.5 rounded bg-white"></div>
             <div><label for="officeMasterSenderDivision" class="block font-bold mb-0.5">From — Division / Office</label><input id="officeMasterSenderDivision" placeholder="Chennai City Central Division" class="w-full border p-1.5 rounded bg-white"></div>
-            <div class="md:col-span-2"><label for="officeMasterSenderAddress" class="block font-bold mb-0.5">From — Address</label><input id="officeMasterSenderAddress" placeholder="CHENNAI - 600017" class="w-full border p-1.5 rounded bg-white"></div>
+            <div><label for="officeMasterSenderAddress" class="block font-bold mb-0.5">From — Address</label><input id="officeMasterSenderAddress" placeholder="CHENNAI - 600017" class="w-full border p-1.5 rounded bg-white"></div>
             <div><label for="officeMasterRecipientDesignation" class="block font-bold mb-0.5">Reply To — Officer / Designation</label><input id="officeMasterRecipientDesignation" placeholder="Senior Superintendent of Post Offices" class="w-full border p-1.5 rounded bg-white"></div>
             <div><label for="officeMasterRecipientDivision" class="block font-bold mb-0.5">Reply To — Division / Office</label><input id="officeMasterRecipientDivision" placeholder="Chennai City Central Division" class="w-full border p-1.5 rounded bg-white"></div>
             <div class="md:col-span-2"><label for="officeMasterRecipientAddress" class="block font-bold mb-0.5">Reply To — Address</label><input id="officeMasterRecipientAddress" placeholder="CHENNAI - 600017" class="w-full border p-1.5 rounded bg-white"></div>
@@ -1305,8 +1608,14 @@ create policy "Superadmins can delete offices" on public.offices for delete to a
             </div>
           </form>
           <div class="overflow-auto border border-slate-200 rounded-lg">
-            <table class="w-full min-w-[1000px] text-left text-xs border-collapse"><thead class="bg-postRed-700 text-white"><tr><th class="p-2">Office</th><th class="p-2">Code</th><th class="p-2">Sender</th><th class="p-2">Reply To</th><th class="p-2 text-center">Actions</th></tr></thead><tbody id="officeMasterTableBody"><tr><td colspan="5" class="p-3 text-center text-slate-400">Loading offices...</td></tr></tbody></table>
+            <table class="w-full min-w-[1100px] text-left text-xs border-collapse">
+              <thead class="bg-postRed-700 text-white">
+                <tr><th class="p-2">Office</th><th class="p-2">Office ID</th><th class="p-2">DDO Mapping</th><th class="p-2">Code</th><th class="p-2">Sender</th><th class="p-2">Reply To</th><th class="p-2 text-center">Actions</th></tr>
+              </thead>
+              <tbody id="officeMasterTableBody"><tr><td colspan="7" class="p-3 text-center text-slate-400">Loading offices...</td></tr></tbody>
+            </table>
           </div>
+
         </div>
 
         <!-- TAB 6: USER MANAGEMENT -->
@@ -3228,7 +3537,7 @@ create policy "Superadmins can delete offices" on public.offices for delete to a
       return DIGITAL_ADOPTION_RED_THRESHOLD;
     }
 
-    function updateDigitalAdoptionThreshold(value) {
+        function updateDigitalAdoptionThreshold(value) {
       const parsed = Number(value);
       if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
         alert('Enter a threshold between 0 and 100.');
@@ -3504,7 +3813,166 @@ function printOfficeWiseReport() {
           setTimeout(function() { window.print(); }, 400);
         };
       <\/script>
-    </body>
+    
+  <!-- RECONCILIATION AMOUNT DRILLDOWN MODAL (GL-WISE & ROW-WISE) -->
+  <div id="reconDrilldownModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconDrilldownModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col border-t-8 border-postRed-600">
+      <div class="flex justify-between items-center p-3.5 border-b border-amber-200 bg-amber-50 shrink-0 flex-wrap gap-2">
+        <div>
+          <h3 id="reconDrilldownTitle" class="font-bold text-sm text-postRed-800 uppercase">Transaction Breakdown</h3>
+          <p id="reconDrilldownSubtitle" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="exportReconDrilldown('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📊 Export Excel</button>
+          <button type="button" onclick="exportReconDrilldown('pdf')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📄 Export PDF (10pt)</button>
+          <button type="button" onclick="closeReconDrilldownModal()" class="text-xl font-bold text-slate-500 hover:text-slate-800 cursor-pointer px-2">&times;</button>
+        </div>
+      </div>
+      <div class="p-3 overflow-auto flex-1 space-y-3">
+        <!-- GL CODE SUMMARY SUB-TABLE (SHOWN FOR TREASURY DRILLDOWN) -->
+        <div id="reconDrilldownGlSummaryBox" class="hidden border border-blue-200 rounded-lg overflow-hidden">
+          <div class="bg-blue-100 text-blue-950 px-3 py-1.5 font-bold text-xs">GL Code-Wise Summary Contributing to Amount</div>
+          <table class="w-full text-left text-[11px] border-collapse">
+            <thead class="bg-blue-50 text-slate-800 font-bold border-b border-blue-200">
+              <tr>
+                <th class="p-1.5">GL Code</th>
+                <th class="p-1.5">Account Code Description</th>
+                <th class="p-1.5">Source &amp; Type</th>
+                <th class="p-1.5 text-right">Rows</th>
+                <th class="p-1.5 text-right">Total Txns</th>
+                <th class="p-1.5 text-right">Total Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="reconDrilldownGlSummaryBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+
+        <!-- ROW-WISE DETAIL TABLE WITH OFFICE & GL CODE FILTERS -->
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <div class="bg-slate-100 text-slate-800 px-3 py-2 font-bold text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>Row-Wise Contributing Transactions</span>
+            <div id="reconDrilldownRowFilters" class="flex flex-wrap items-center gap-2 font-normal text-[11px]">
+              <label class="font-bold text-slate-700">Office:
+                <select id="ddFilterOffice" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All Offices</option>
+                </select>
+              </label>
+              <label class="font-bold text-slate-700">GL Code:
+                <select id="ddFilterGlCode" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All GL Codes</option>
+                </select>
+              </label>
+              <button type="button" onclick="resetReconDrilldownRowFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">Reset</button>
+            </div>
+          </div>
+          <div class="overflow-auto max-h-[48vh]">
+            <table class="w-full text-left text-[11px] border-collapse">
+              <thead id="reconDrilldownHead" class="sticky top-0 bg-slate-100 text-slate-800 font-bold border-b border-slate-300"></thead>
+              <tbody id="reconDrilldownBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 border-t border-slate-200 bg-slate-50 flex justify-between items-center text-xs shrink-0">
+        <span id="reconDrilldownFooterSummary" class="font-bold text-slate-800">0 rows | Total: ₹0.00</span>
+        <button type="button" onclick="closeReconDrilldownModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-1.5 rounded font-bold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE REPORT PREVIEW MODAL (ZOOM IN / OUT, PRINT, PDF & EXCEL) -->
+  <div id="reconReportPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconPreviewModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-7xl h-[94vh] overflow-hidden flex flex-col border-t-8 border-postRed-700">
+      <div class="p-3 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="reconPreviewModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Report Preview</h3>
+          <p id="reconPreviewModalSubtitle" class="text-[11px] text-slate-600">A4 Print-Ready Preview (Segoe UI 10pt)</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap text-xs">
+          <div class="flex items-center bg-white border border-slate-300 rounded px-1.5 py-0.5 gap-1">
+            <button type="button" onclick="adjustReconPreviewZoom(-0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom Out">➖ Zoom Out</button>
+            <span id="reconPreviewZoomBadge" class="font-mono font-bold px-1.5 text-slate-800">100%</span>
+            <button type="button" onclick="adjustReconPreviewZoom(0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom In">➕ Zoom In</button>
+            <button type="button" onclick="resetReconPreviewZoom()" class="px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer">100%</button>
+          </div>
+          <button type="button" onclick="printReconPreviewContent()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded font-bold cursor-pointer">🖨️ Print</button>
+          <button type="button" onclick="downloadReconPreviewPdf()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📄 Download PDF (10pt)</button>
+          <button type="button" onclick="downloadReconPreviewExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Download Excel</button>
+          <button type="button" onclick="closeReconPreviewModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto bg-slate-200/80 p-4 flex justify-center items-start">
+        <div id="reconPreviewZoomWrapper" style="transform: scale(1); transform-origin: top center; transition: transform 0.12s ease;" class="bg-white shadow-xl border border-slate-300 p-6 w-full max-w-[1120px] text-black">
+          <div id="reconPreviewPrintableArea" style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 10pt; color: #000;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NULLIFY DIFFERENCE POPUP DIALOG MODAL -->
+  <div id="reconNullifyModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconNullifyModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border-t-8 border-amber-600 flex flex-col">
+      <div class="p-3.5 bg-amber-50 border-b border-amber-200 flex justify-between items-center">
+        <div>
+          <h3 id="nullifyModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Nullify Difference &amp; Remarks</h3>
+          <p id="nullifyModalMeta" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeReconNullifyModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
+      </div>
+
+      <form id="reconNullifyForm" onsubmit="saveReconNullifyFromModal(event)" class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="nullifyReconKey">
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-center">
+          <div>
+            <span class="text-[10px] text-slate-500 font-bold block">Raw Diff (₹)</span>
+            <strong id="nullifyRawDiffDisplay" class="font-mono text-slate-900">₹0.00</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-emerald-700 font-bold block">Current Nullified (₹)</span>
+            <strong id="nullifyExistingAmtDisplay" class="font-mono text-emerald-800">₹0.00</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-rose-700 font-bold block">Remaining Diff (₹)</span>
+            <strong id="nullifyRemainingDiffDisplay" class="font-mono text-rose-800">₹0.00</strong>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="nullifyEntryMode" class="block font-bold text-slate-700 mb-1">Submission Mode</label>
+            <select id="nullifyEntryMode" onchange="onNullifyEntryModeChange()" class="w-full border border-slate-300 rounded p-1.5 bg-white font-semibold">
+              <option value="set">Set / Edit Total Nullified Amount</option>
+              <option value="add">Add Partial Adjustment Amount</option>
+            </select>
+          </div>
+          <div>
+            <label for="nullifyAmountInput" class="block font-bold text-slate-700 mb-1">Amount (₹) *</label>
+            <input type="number" step="0.01" id="nullifyAmountInput" required class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label for="nullifyVoucherInput" class="block font-bold text-slate-700 mb-1">Voucher / Sanction / Reference No (Optional)</label>
+          <input type="text" id="nullifyVoucherInput" placeholder="e.g. VO-2026-114" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+        </div>
+
+        <div>
+          <label for="nullifyRemarksInput" class="block font-bold text-slate-700 mb-1">Remarks / Comments (Printed in Report &amp; Saved in DB) *</label>
+          <textarea id="nullifyRemarksInput" rows="4" required placeholder="Enter remarks / explanation / sanction details..." class="w-full border border-slate-300 rounded p-2 bg-white"></textarea>
+          <p class="text-[10px] text-slate-500 mt-0.5">When adding a partial amount, a new dated entry is appended; when setting/editing, you can edit the remarks directly.</p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="clearReconNullifyEntry()" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded font-bold cursor-pointer mr-auto">Clear Nullification</button>
+          <button type="button" onclick="closeReconNullifyModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">Cancel</button>
+          <button type="submit" id="btnSaveReconNullify" class="bg-postRed-700 hover:bg-postRed-800 text-white px-4 py-1.5 rounded font-bold cursor-pointer">Save &amp; Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</body>
     </html>
   `);
   printWindow.document.close();
@@ -4071,6 +4539,7 @@ async function initApp() {
   if (mobileInput) mobileInput.value = profile.mobile_number || "";
 
   await loadLogoFromDatabase();
+  if (typeof loadOfficeMasterConfig === 'function') { try { await loadOfficeMasterConfig(); } catch (_) {} }
   await loadFilterDropdowns();
   
   // Show permitted active tab
@@ -4250,97 +4719,6 @@ function assertSuperadminForOfficeMaster() {
     return false;
   }
   return true;
-}
-
-async function loadOfficeMasterConfig() {
-  const { data, error } = await supabaseClient.from('offices')
-    .select('id, office_name, short_code, sender_designation, sender_division, sender_address, recipient_designation, recipient_division, recipient_address')
-    .order('office_name', { ascending: true });
-  if (error) throw error;
-  officeMasterRecords = data || [];
-  return officeMasterRecords;
-}
-
-async function loadOfficeMasterRecords() {
-  if (!assertSuperadminForOfficeMaster()) return;
-  const tbody = $('officeMasterTableBody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-400">Loading offices...</td></tr>';
-  try {
-    const offices = await loadOfficeMasterConfig();
-    const escape = escapeMonthlyReportHtml;
-    if (!tbody) return;
-    tbody.innerHTML = offices.length ? offices.map(office => `<tr class="border-b border-slate-100 hover:bg-amber-50/50">
-      <td class="p-2 font-semibold">${escape(office.office_name)}</td><td class="p-2 font-mono font-bold">${escape(office.short_code || '—')}</td>
-      <td class="p-2">${escape([office.sender_designation, office.sender_division, office.sender_address].filter(Boolean).join(', ') || '—')}</td>
-      <td class="p-2">${escape([office.recipient_designation, office.recipient_division, office.recipient_address].filter(Boolean).join(', ') || '—')}</td>
-      <td class="p-2 text-center whitespace-nowrap"><button type="button" onclick="editOfficeMasterRecord('${escape(office.id)}')" class="bg-amber-100 hover:bg-amber-200 px-2 py-1 rounded font-bold">Edit</button>
-      <button type="button" onclick="deleteOfficeMasterRecord('${escape(office.id)}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-2 py-1 rounded font-bold">Remove</button></td>
-    </tr>`).join('') : '<tr><td colspan="5" class="p-3 text-center text-slate-400">No office records found.</td></tr>';
-  } catch (error) {
-    console.error('Office master load failed:', error);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-rose-600">${escapeMonthlyReportHtml(error.message)}. Apply the migration SQL above.</td></tr>`;
-  }
-}
-
-function resetOfficeMasterForm() {
-  $('officeMasterForm')?.reset();
-  if ($('officeMasterEditingId')) $('officeMasterEditingId').value = '';
-  $('officeMasterCancelEdit')?.classList.add('hidden');
-  if ($('officeMasterSaveButton')) $('officeMasterSaveButton').innerText = 'Save Office';
-  if ($('officeMasterName')) $('officeMasterName').disabled = false;
-}
-
-function editOfficeMasterRecord(id) {
-  if (!assertSuperadminForOfficeMaster()) return;
-  const office = officeMasterRecords.find(row => String(row.id) === String(id));
-  if (!office) return alert('Office record not found. Refresh and try again.');
-  $('officeMasterEditingId').value = office.id;
-  $('officeMasterName').value = office.office_name || '';
-  $('officeMasterName').disabled = true;
-  $('officeMasterCode').value = office.short_code || '';
-  $('officeMasterSenderDesignation').value = office.sender_designation || '';
-  $('officeMasterSenderDivision').value = office.sender_division || '';
-  $('officeMasterSenderAddress').value = office.sender_address || '';
-  $('officeMasterRecipientDesignation').value = office.recipient_designation || '';
-  $('officeMasterRecipientDivision').value = office.recipient_division || '';
-  $('officeMasterRecipientAddress').value = office.recipient_address || '';
-  $('officeMasterCancelEdit').classList.remove('hidden');
-  $('officeMasterSaveButton').innerText = 'Update Office';
-  $('officeMasterName').scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-async function saveOfficeMasterRecord(event) {
-  event.preventDefault();
-  if (!assertSuperadminForOfficeMaster()) return;
-  const id = $('officeMasterEditingId').value;
-  const payload = {
-    office_name: $('officeMasterName').value.trim(),
-    short_code: $('officeMasterCode').value.trim().toUpperCase(),
-    sender_designation: $('officeMasterSenderDesignation').value.trim() || null,
-    sender_division: $('officeMasterSenderDivision').value.trim() || null,
-    sender_address: $('officeMasterSenderAddress').value.trim() || null,
-    recipient_designation: $('officeMasterRecipientDesignation').value.trim() || null,
-    recipient_division: $('officeMasterRecipientDivision').value.trim() || null,
-    recipient_address: $('officeMasterRecipientAddress').value.trim() || null
-  };
-  if (!payload.office_name || !/^[A-Z0-9]{3}$/.test(payload.short_code)) return alert('Enter an office name and an exactly 3-character alphanumeric short code.');
-  const button = $('officeMasterSaveButton');
-  button.disabled = true;
-  try {
-    const response = id
-      ? await supabaseClient.from('offices').update(payload).eq('id', id)
-      : await supabaseClient.from('offices').insert([payload]);
-    if (response.error) throw response.error;
-    resetOfficeMasterForm();
-    await loadOfficeMasterRecords();
-    await loadFilterDropdowns();
-    populateCentVfnOfficeFilters();
-    alert('Office details saved.');
-  } catch (error) {
-    alert(`Could not save office details: ${error.message}`);
-  } finally {
-    button.disabled = false;
-  }
 }
 
 async function deleteOfficeMasterRecord(id) {
@@ -5558,21 +5936,29 @@ async function copyMonthlyReportsSetupSql() {
 
 function showMonthlyReportPane(pane) {
   const showReceipts = pane === 'receipts';
-  $('monthlyBookingPane')?.classList.toggle('hidden', showReceipts);
+  const showRecon = pane === 'recon';
+  const showBooking = !showReceipts && !showRecon;
+
+  $('monthlyBookingPane')?.classList.toggle('hidden', !showBooking);
   $('monthlyReceiptsPane')?.classList.toggle('hidden', !showReceipts);
-  const bookingButton = $('monthlyBookingTabBtn');
-  const receiptsButton = $('monthlyReceiptsTabBtn');
-  bookingButton?.classList.toggle('bg-postRed-600', !showReceipts);
-  bookingButton?.classList.toggle('text-white', !showReceipts);
-  bookingButton?.classList.toggle('bg-white', showReceipts);
-  bookingButton?.classList.toggle('text-slate-700', showReceipts);
-  receiptsButton?.classList.toggle('bg-postRed-600', showReceipts);
-  receiptsButton?.classList.toggle('text-white', showReceipts);
-  receiptsButton?.classList.toggle('bg-white', !showReceipts);
-  receiptsButton?.classList.toggle('text-slate-700', !showReceipts);
-  bookingButton?.setAttribute('aria-selected', String(!showReceipts));
-  receiptsButton?.setAttribute('aria-selected', String(showReceipts));
+  $('monthlyReconPane')?.classList.toggle('hidden', !showRecon);
+
+  const setBtn = (id, active) => {
+    const btn = $(id);
+    if (!btn) return;
+    btn.classList.toggle('bg-postRed-600', active);
+    btn.classList.toggle('text-white', active);
+    btn.classList.toggle('bg-white', !active);
+    btn.classList.toggle('text-slate-700', !active);
+    btn.setAttribute('aria-selected', String(active));
+  };
+
+  setBtn('monthlyBookingTabBtn', showBooking);
+  setBtn('monthlyReceiptsTabBtn', showReceipts);
+  setBtn('monthlyReconTabBtn', showRecon);
+
   if (showReceipts) loadReceiptPaymentData();
+  if (showRecon && typeof loadReconLocalData === 'function') loadReconLocalData('both');
 }
 
 function switchClaimsSubView(subKey) {
@@ -19976,6 +20362,2239 @@ function printUniqueLotAccounts() {
     <p class="meta">Unique account/address entries: ${accounts.size} | Transactions: ${rows.length} | Generated: ${escape(new Date().toLocaleString('en-IN'))}</p>
     ${accountCards}</body></html>`);
   printWindow.document.close();
+}
+
+
+// ============================================================================
+// OFFICE MASTER DDO MAPPING & TREASURY vs eLEKHA RECONCILIATION ENGINE
+// ============================================================================
+let reconTreasuryLocalRows = [];
+let reconElekhaLocalRows = [];
+let reconNullifications = {};
+let reconLatestViewRows = [];
+let selectedReconHoas = new Set();
+let reconHoaInitialized = false;
+let reconDbPromise;
+
+function openReconDb() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable.'));
+  if (!reconDbPromise) {
+    reconDbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open('PostalTreasuryElekhaReconDB', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('treasury')) db.createObjectStore('treasury', { keyPath: 'localKey' });
+        if (!db.objectStoreNames.contains('te')) db.createObjectStore('te', { keyPath: 'localKey' });
+        if (!db.objectStoreNames.contains('elekha')) db.createObjectStore('elekha', { keyPath: 'localKey' });
+        if (!db.objectStoreNames.contains('nullifications')) db.createObjectStore('nullifications', { keyPath: 'reconKey' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return reconDbPromise;
+}
+
+async function putReconStore(storeName, items, clearFirst = false) {
+  const db = await openReconDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    if (clearFirst) store.clear();
+    items.forEach(item => store.put(item));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getAllReconStore(storeName) {
+  const db = await openReconDb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function normalizeHoa13Or15(val) {
+  if (val === null || val === undefined) return '';
+  let raw = String(val).trim();
+  if (/^\d+(\.\d+)?e\+?\d+$/i.test(raw)) {
+    raw = Number(raw).toLocaleString('fullwide', { useGrouping: false });
+  }
+  const clean = raw.replace(/[^0-9A-Za-z]/g, '');
+  if (/^\d{13}$/.test(clean)) return `${clean}00`;
+  return clean;
+}
+
+let reconTeLocalRows = [];
+let reconMonthWiseViewRows = [];
+let reconFilteredTreasuryRows = [];
+let reconFilteredElekhaRows = [];
+
+function getSignedTreasuryAmount(row) {
+  const amt = Number(row.totalAmount) || 0;
+  const rtype = String(row.receiptType || '').trim().toLowerCase();
+  if (/payment|debit|pay(ment)?\s*side/.test(rtype)) {
+    return -Math.abs(amt);
+  }
+  if (/receipt|credit|receipt\s*side/.test(rtype)) {
+    return Math.abs(amt);
+  }
+  return amt;
+}
+
+function parseTeRows(rows, fileName) {
+  const headerIdx = rows.findIndex(r => {
+    const k = (r || []).map(rpHeaderKey);
+    return (k.includes('transactionid') || k.includes('tranid')) &&
+           (k.includes('accountcode') || k.includes('glcode')) &&
+           (k.includes('transferamount') || k.includes('amount'));
+  });
+  if (headerIdx < 0) throw new Error('Missing Transfer Entry header row (Transaction ID, Transaction Date, Created Date, Account Code, Transfer Amount, Transfer Type).');
+
+  const headers = rows[headerIdx].map((h, i) => String(h || `Col_${i}`).trim());
+  const rawEntries = rows.slice(headerIdx + 1).map((r, idx) => {
+    const rec = Object.fromEntries(headers.map((h, i) => [h, r[i]]));
+    const transactionId = String(rpGetValue(rec, ['transaction_id', 'transactionid', 'tran_id']) || '').trim();
+    const transactionDate = rpDate(rpGetValue(rec, ['transaction_date', 'transactiondate', 'src_trans_date']));
+    const createdDate = rpDate(rpGetValue(rec, ['created_date', 'createddate', 'try_posting_date', 'posting_date']));
+    const accountCode = String(rpGetValue(rec, ['account_code', 'accountcode', 'gl_code', 'glcode']) || '').trim();
+    const accountDesc = String(rpGetValue(rec, ['account_code_description', 'accountcodedescription']) || '').trim();
+    const transferAmount = Math.abs(rpNumber(rpGetValue(rec, ['transfer_amount', 'transferamount', 'amount'])));
+    const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype']) || '').trim().toUpperCase();
+    const approvalStatus = String(rpGetValue(rec, ['approval_status', 'approvalstatus']) || '').trim();
+    const remarks = String(rpGetValue(rec, ['remarks', 'remark']) || '').trim();
+
+    if (!transactionId && !accountCode && !transferAmount) return null;
+    if (approvalStatus && /^rejected$/i.test(approvalStatus)) return null;
+
+    const ddoMatch = transactionId.match(/^(\d{6})/);
+    const ddoCode = ddoMatch ? ddoMatch[1] : '';
+    const receiptType = transferType === 'DEBIT' ? 'Payment' : (transferType === 'CREDIT' ? 'Receipt' : (transferType || 'Unspecified'));
+
+    return {
+      transactionId,
+      transactionDate,
+      createdDate,
+      ddoCode,
+      accountCode,
+      accountDescription: accountDesc,
+      transferAmount,
+      transferType,
+      receiptType,
+      approvalStatus,
+      remarks,
+      sourceFile: fileName,
+      rowNumber: headerIdx + idx + 2
+    };
+  }).filter(Boolean);
+
+  const remarksByTranId = new Map();
+  const remarksByDateAmt = new Map();
+  rawEntries.forEach(item => {
+    if (item.remarks) {
+      if (item.transactionId) {
+        const list = remarksByTranId.get(item.transactionId) || [];
+        if (!list.includes(item.remarks)) list.push(item.remarks);
+        remarksByTranId.set(item.transactionId, list);
+      }
+      const daKey = `${item.transactionDate}|${item.transferAmount.toFixed(2)}`;
+      const daList = remarksByDateAmt.get(daKey) || [];
+      if (!daList.includes(item.remarks)) daList.push(item.remarks);
+      remarksByDateAmt.set(daKey, daList);
+    }
+  });
+
+  return rawEntries.map(item => {
+    let resolvedRemarks = item.remarks;
+    const sameTidPeers = item.transactionId ? rawEntries.filter(p => p.transactionId === item.transactionId && p.rowNumber !== item.rowNumber) : [];
+    const contraAccount = [...new Set(sameTidPeers.map(p => p.accountCode).filter(Boolean))].join(', ');
+    if (!resolvedRemarks) {
+      const fromTid = item.transactionId ? remarksByTranId.get(item.transactionId) : null;
+      const fromDa = remarksByDateAmt.get(`${item.transactionDate}|${item.transferAmount.toFixed(2)}`);
+      const inherited = (fromTid && fromTid.join(' ; ')) || (fromDa && fromDa.join(' ; ')) || '';
+      if (inherited) {
+        resolvedRemarks = contraAccount ? `${inherited} [Contra A/c: ${contraAccount}]` : inherited;
+      }
+    }
+    return {
+      ...item,
+      contraAccount,
+      resolvedRemarks
+    };
+  });
+}
+
+function getGlToHoaMap() {
+  const map = new Map();
+  reconTreasuryLocalRows.forEach(r => {
+    const gl = String(r.glCode || '').trim();
+    const h = normalizeHoa13Or15(r.hoa);
+    if (gl && h && !map.has(gl)) map.set(gl, h);
+  });
+  return map;
+}
+
+function resolveTeDdo(row) {
+  const dc = String(row.ddoCode || '').trim();
+  if (dc) {
+    for (const o of (officeMasterRecords || [])) {
+      if (String(o.ddo_code || '').trim() === dc) {
+        return { ddoCode: dc, ddoName: String(o.ddo_name || o.office_name || dc).trim() };
+      }
+    }
+    const elMatch = reconElekhaLocalRows.find(e => String(e.ddoCode || '').trim() === dc && e.ddoName);
+    if (elMatch) return { ddoCode: dc, ddoName: String(elMatch.ddoName).trim() };
+    return { ddoCode: dc, ddoName: dc };
+  }
+  return { ddoCode: 'UNMAPPED', ddoName: 'Unmapped TE' };
+}
+
+function getCombinedTreasuryAndTeRows() {
+  const glToHoa = getGlToHoaMap();
+
+  const treasuryUnified = reconTreasuryLocalRows.map(r => {
+    const ddo = resolveTreasuryDdo(r);
+    const normHoa = normalizeHoa13Or15(r.hoa);
+    return {
+      ...r,
+      _dataSource: 'Treasury',
+      _ddoCode: ddo.ddoCode,
+      _ddoName: ddo.ddoName,
+      _normHoa: normHoa,
+      _reconDate: r.postingDate || r.sourceDate || 'UNSPECIFIED_DATE',
+      _srcTxnDate: r.sourceDate || '',
+      _postingDate: r.postingDate || '',
+      _signedAmt: getSignedTreasuryAmount(r),
+      _displayRemarks: r.remarks || ''
+    };
+  });
+
+  const teUnified = reconTeLocalRows.map(r => {
+    const ddo = resolveTeDdo(r);
+    const gl = String(r.accountCode || '').trim();
+    const mappedHoa = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
+    const reconDate = r.transactionDate || r.createdDate || 'UNSPECIFIED_DATE';
+    return {
+      ...r,
+      postingDate: r.createdDate || r.transactionDate || '',
+      sourceDate: r.transactionDate || '',
+      officeId: '',
+      officeName: ddo.ddoName,
+      glCode: gl,
+      hoa: mappedHoa,
+      treasuryTranId: r.transactionId || '',
+      sourceTranId: r.transactionId || '',
+      totalTxns: 1,
+      totalAmount: r.transferAmount,
+      remarks: r.resolvedRemarks || r.remarks || '',
+      _dataSource: 'TE',
+      _ddoCode: ddo.ddoCode,
+      _ddoName: ddo.ddoName,
+      _normHoa: mappedHoa,
+      _reconDate: reconDate,
+      _srcTxnDate: r.transactionDate || '',
+      _postingDate: r.createdDate || '',
+      _signedAmt: getSignedTreasuryAmount(r),
+      _displayRemarks: r.resolvedRemarks || r.remarks || ''
+    };
+  });
+
+  return [...treasuryUnified, ...teUnified];
+}
+
+function parseElekhaCsvOrSheet(rows, fileName) {
+  const headerIdx = rows.findIndex(r => {
+    const k = (r || []).map(rpHeaderKey);
+    return k.includes('ddo') && (k.includes('functionhead') || k.includes('hoa')) && k.includes('fromdate');
+  });
+  if (headerIdx < 0) throw new Error('Missing eLekha header row (DDO, FromDate, Function Head).');
+
+  let bannerDdoCode = '';
+  let bannerDdoName = '';
+  for (let i = 0; i < headerIdx; i++) {
+    const line = (rows[i] || []).join(' ');
+    const m = line.match(/DDO\s*:?\s*,?\s*(\d+)\s*(?:\(([^)]+)\))?/i);
+    if (m) {
+      bannerDdoCode = m[1].trim();
+      bannerDdoName = (m[2] || '').trim();
+    }
+  }
+
+  const headers = rows[headerIdx].map((h, i) => String(h || `Col_${i}`).trim());
+  return rows.slice(headerIdx + 1).map((r, idx) => {
+    const rec = Object.fromEntries(headers.map((h, i) => [h, r[i]]));
+    const ddoCode = String(rpGetValue(rec, ['ddo', 'ddo_code']) || bannerDdoCode).trim();
+    const ddoName = String(rpGetValue(rec, ['ddo_description', 'ddo_name']) || bannerDdoName).trim();
+    const fromDate = rpDate(rpGetValue(rec, ['fromdate', 'from_date']));
+    const toDate = rpDate(rpGetValue(rec, ['todate', 'to_date']));
+    const hoa = normalizeHoa13Or15(rpGetValue(rec, ['function_head', 'functionhead', 'hoa']));
+    const expenditure = rpNumber(rpGetValue(rec, ['expenditure', 'amount']));
+    const budget = rpNumber(rpGetValue(rec, ['budget']));
+    const functionHeadDesc = String(rpGetValue(rec, ['functionhead_description', 'function_head_description', 'account_code_description']) || '').trim();
+    const categoryDesc = String(rpGetValue(rec, ['category_description']) || '').trim();
+    if (!ddoCode && !hoa && !expenditure) return null;
+    return {
+      prao: String(rpGetValue(rec, ['prao']) || '').trim(),
+      pao: String(rpGetValue(rec, ['pao']) || '').trim(),
+      ddoCode,
+      ddoName,
+      fromDate,
+      toDate,
+      grantNo: String(rpGetValue(rec, ['grant_no', 'grantno']) || '').trim(),
+      hoa,
+      objectHead: String(rpGetValue(rec, ['object_head', 'objecthead']) || '').trim(),
+      category: String(rpGetValue(rec, ['category']) || '').trim(),
+      expenditure,
+      budget,
+      functionHeadDesc,
+      categoryDesc,
+      sourceFile: fileName,
+      rowNumber: headerIdx + idx + 2
+    };
+  }).filter(Boolean);
+}
+
+async function importReconTreasuryFiles(event) {
+  const files = Array.from(event.target.files || []).filter(f => /\.(xlsx|xls|csv|html|htm)$/i.test(f.name));
+  if (!files.length) return;
+  const importId = crypto.randomUUID ? crypto.randomUUID() : `rt-${Date.now()}`;
+  const parsed = [];
+  const errs = [];
+
+  for (const file of files) {
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const preview = new TextDecoder().decode(bytes.slice(0, 512));
+      const wb = /^\s*(?:<\?xml|<!doctype|<html|<table)/i.test(preview)
+        ? XLSX.read(new TextDecoder().decode(bytes), { type: 'string', cellDates: true, raw: true })
+        : XLSX.read(bytes, { type: 'array', cellDates: true, raw: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      if (!sheet) throw new Error('No sheet');
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: false });
+      const label = file.webkitRelativePath || file.name;
+      rpParseRows(rows, label).forEach(r => parsed.push({
+        ...r,
+        importId,
+        localKey: `${importId}|${label}|${r.rowNumber}`,
+        importedBy: currentUser?.id || null
+      }));
+    } catch (e) {
+      errs.push(`${file.name}: ${e.message}`);
+    }
+  }
+
+  if (parsed.length) {
+    await putReconStore('treasury', parsed, false);
+    await loadReconLocalData('treasury', `${parsed.length.toLocaleString('en-IN')} local Treasury row(s) saved.`);
+  }
+  if (errs.length) alert(`Some Treasury files failed:\n${errs.join('\n')}`);
+  event.target.value = '';
+}
+
+async function importReconTeFiles(event) {
+  const files = Array.from(event.target.files || []).filter(f => /\.(xlsx|xls|csv|html|htm)$/i.test(f.name));
+  if (!files.length) return;
+  const importId = crypto.randomUUID ? crypto.randomUUID() : `te-${Date.now()}`;
+  const parsed = [];
+  const errs = [];
+
+  for (const file of files) {
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const preview = new TextDecoder().decode(bytes.slice(0, 512));
+      const wb = /^\s*(?:<\?xml|<!doctype|<html|<table)/i.test(preview)
+        ? XLSX.read(new TextDecoder().decode(bytes), { type: 'string', cellDates: true, raw: true })
+        : XLSX.read(bytes, { type: 'array', cellDates: true, raw: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      if (!sheet) throw new Error('No sheet');
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: false });
+      const label = file.webkitRelativePath || file.name;
+      parseTeRows(rows, label).forEach(r => parsed.push({
+        ...r,
+        importId,
+        localKey: `${importId}|${label}|${r.rowNumber}`,
+        importedBy: currentUser?.id || null
+      }));
+    } catch (e) {
+      errs.push(`${file.name}: ${e.message}`);
+    }
+  }
+
+  if (parsed.length) {
+    await putReconStore('te', parsed, false);
+    await loadReconLocalData('te', `${parsed.length.toLocaleString('en-IN')} local Transfer Entry (TE) row(s) saved with contra remarks mapped.`);
+  }
+  if (errs.length) alert(`Some Transfer Entry files failed:\n${errs.join('\n')}`);
+  event.target.value = '';
+}
+
+async function importReconElekhaFiles(event) {
+  const files = Array.from(event.target.files || []).filter(f => /\.(xlsx|xls|csv)$/i.test(f.name));
+  if (!files.length) return;
+  const importId = crypto.randomUUID ? crypto.randomUUID() : `re-${Date.now()}`;
+  const parsed = [];
+  const errs = [];
+
+  for (const file of files) {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const wb = XLSX.read(bytes, { type: 'array', cellDates: true, raw: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      if (!sheet) throw new Error('No sheet');
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: false });
+      const label = file.webkitRelativePath || file.name;
+      parseElekhaCsvOrSheet(rows, label).forEach(r => parsed.push({
+        ...r,
+        importId,
+        localKey: `${importId}|${label}|${r.rowNumber}`,
+        importedBy: currentUser?.id || null
+      }));
+    } catch (e) {
+      errs.push(`${file.name}: ${e.message}`);
+    }
+  }
+
+  if (parsed.length) {
+    await putReconStore('elekha', parsed, false);
+    await loadReconLocalData('elekha', `${parsed.length.toLocaleString('en-IN')} local eLekha row(s) saved.`);
+  }
+  if (errs.length) alert(`Some eLekha files failed:\n${errs.join('\n')}`);
+  event.target.value = '';
+}
+
+async function loadReconLocalData(target = 'both', msg = '') {
+  if (!officeMasterRecords.length && typeof loadOfficeMasterConfig === 'function') {
+    try { await loadOfficeMasterConfig(); } catch (_) {}
+  }
+  if (target === 'treasury' || target === 'both') {
+    reconTreasuryLocalRows = await getAllReconStore('treasury');
+  }
+  if (target === 'te' || target === 'both') {
+    reconTeLocalRows = await getAllReconStore('te');
+  }
+  if (target === 'elekha' || target === 'both') {
+    reconElekhaLocalRows = await getAllReconStore('elekha');
+  }
+  const adjRows = await getAllReconStore('nullifications');
+  reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
+
+  if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
+  if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
+  if ($('reconElekhaCountBadge')) $('reconElekhaCountBadge').innerText = `${reconElekhaLocalRows.length.toLocaleString('en-IN')} local rows`;
+  if ($('reconStatusBanner') && msg) $('reconStatusBanner').innerText = msg;
+
+  populateTeFiltersAndHoaDescriptions();
+  renderTreasuryElekhaComparison();
+}
+
+async function saveReconTeToDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!reconTeLocalRows.length) return alert('No local Transfer Entry (TE) rows to save.');
+  const payload = reconTeLocalRows.map(r => ({
+    import_id: r.importId || `te-${Date.now()}`,
+    row_number: Number(r.rowNumber) || 0,
+    transaction_id: r.transactionId || null,
+    transaction_date: r.transactionDate || null,
+    created_date: r.createdDate || null,
+    ddo_code: r.ddoCode || null,
+    account_code: r.accountCode || null,
+    account_description: r.accountDescription || null,
+    transfer_amount: Number(r.transferAmount) || 0,
+    transfer_type: r.transferType || null,
+    receipt_type: r.receiptType || null,
+    approval_status: r.approvalStatus || null,
+    remarks: r.resolvedRemarks || r.remarks || null,
+    source_file: r.sourceFile || null,
+    imported_by: currentUser.id
+  }));
+  for (let i = 0; i < payload.length; i += 400) {
+    const { error } = await supabaseClient.from('transfer_entry_records')
+      .upsert(payload.slice(i, i + 400), { onConflict: 'import_id,source_file,row_number' });
+    if (error) return alert(`TE DB save failed: ${error.message}`);
+  }
+  alert(`Saved ${payload.length.toLocaleString('en-IN')} Transfer Entry row(s) to Supabase.`);
+}
+
+async function loadReconTeFromDb() {
+  const { data, error } = await supabaseClient.from('transfer_entry_records').select('*').order('id', { ascending: true });
+  if (error) return alert(`TE DB load failed: ${error.message}`);
+  const rows = (data || []).map((r, idx) => ({
+    importId: r.import_id,
+    rowNumber: r.row_number || idx + 1,
+    transactionId: r.transaction_id || '',
+    transactionDate: r.transaction_date || '',
+    createdDate: r.created_date || '',
+    ddoCode: r.ddo_code || '',
+    accountCode: r.account_code || '',
+    accountDescription: r.account_description || '',
+    transferAmount: Number(r.transfer_amount) || 0,
+    transferType: r.transfer_type || '',
+    receiptType: r.receipt_type || '',
+    approvalStatus: r.approval_status || '',
+    remarks: r.remarks || '',
+    resolvedRemarks: r.remarks || '',
+    sourceFile: r.source_file || '',
+    importedBy: r.imported_by || null,
+    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+  }));
+  await putReconStore('te', rows, true);
+  await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) from DB into local store.`);
+}
+
+async function deleteReconTeFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!confirm('Delete your saved Transfer Entry (TE) rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('transfer_entry_records').delete().eq('imported_by', currentUser.id);
+  if (error) return alert(`Delete failed: ${error.message}`);
+  alert('Deleted saved Transfer Entry rows from DB.');
+}
+
+async function saveReconTreasuryToDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!reconTreasuryLocalRows.length) return alert('No local Treasury rows to save.');
+  const payload = reconTreasuryLocalRows.map(r => ({
+    import_id: r.importId || `rt-${Date.now()}`,
+    row_number: Number(r.rowNumber) || 0,
+    posting_date: r.postingDate || null,
+    receipt_type: r.receiptType || 'Unspecified',
+    office_id: r.officeId || null,
+    office_name: r.officeName || null,
+    gl_code: r.glCode || null,
+    account_description: r.accountDescription || null,
+    hoa: r.hoa || null,
+    treasury_tran_id: r.treasuryTranId || null,
+    source_tran_id: r.sourceTranId || null,
+    source_date: r.sourceDate || null,
+    digital_count: Number(r.digitalCount) || 0,
+    digital_amount: Number(r.digitalAmount) || 0,
+    non_digital_count: Number(r.nonDigitalCount) || 0,
+    non_digital_amount: Number(r.nonDigitalAmount) || 0,
+    total_txns: Number(r.totalTxns) || 0,
+    total_amount: Number(r.totalAmount) || 0,
+    remarks: r.remarks || null,
+    source_file: r.sourceFile || null,
+    imported_by: currentUser.id
+  }));
+  for (let i = 0; i < payload.length; i += 400) {
+    const { error } = await supabaseClient.from('receipt_payment_records')
+      .upsert(payload.slice(i, i + 400), { onConflict: 'import_id,source_file,row_number' });
+    if (error) return alert(`Treasury DB save failed: ${error.message}`);
+  }
+  alert(`Saved ${payload.length.toLocaleString('en-IN')} Treasury row(s) to Supabase.`);
+}
+
+async function loadReconTreasuryFromDb() {
+  const { data, error } = await supabaseClient.from('receipt_payment_records').select('*').order('id', { ascending: true });
+  if (error) return alert(`Treasury DB load failed: ${error.message}`);
+  const rows = (data || []).map((r, idx) => ({
+    importId: r.import_id,
+    rowNumber: r.row_number || idx + 1,
+    postingDate: r.posting_date || '',
+    receiptType: r.receipt_type || 'Unspecified',
+    officeId: r.office_id || '',
+    officeName: r.office_name || '',
+    glCode: r.gl_code || '',
+    accountDescription: r.account_description || '',
+    hoa: r.hoa || '',
+    treasuryTranId: r.treasury_tran_id || '',
+    sourceTranId: r.source_tran_id || '',
+    sourceDate: r.source_date || '',
+    digitalCount: Number(r.digital_count) || 0,
+    digitalAmount: Number(r.digital_amount) || 0,
+    nonDigitalCount: Number(r.non_digital_count) || 0,
+    nonDigitalAmount: Number(r.non_digital_amount) || 0,
+    totalTxns: Number(r.total_txns) || 0,
+    totalAmount: Number(r.total_amount) || 0,
+    remarks: r.remarks || '',
+    sourceFile: r.source_file || '',
+    importedBy: r.imported_by || null,
+    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+  }));
+  await putReconStore('treasury', rows, true);
+  await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) from DB into local store.`);
+}
+
+async function deleteReconTreasuryFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!confirm('Delete your saved Treasury rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('receipt_payment_records').delete().eq('imported_by', currentUser.id);
+  if (error) return alert(`Delete failed: ${error.message}`);
+  alert('Deleted saved Treasury rows from DB.');
+}
+
+async function saveReconElekhaToDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!reconElekhaLocalRows.length) return alert('No local eLekha rows to save.');
+  const payload = reconElekhaLocalRows.map(r => ({
+    import_id: r.importId || `re-${Date.now()}`,
+    row_number: Number(r.rowNumber) || 0,
+    prao: r.prao || null,
+    pao: r.pao || null,
+    ddo_code: r.ddoCode || 'UNMAPPED',
+    ddo_name: r.ddoName || null,
+    from_date: r.fromDate || null,
+    to_date: r.toDate || null,
+    grant_no: r.grantNo || null,
+    hoa: r.hoa,
+    object_head: r.objectHead || null,
+    category: r.category || null,
+    expenditure: Number(r.expenditure) || 0,
+    budget: Number(r.budget) || 0,
+    function_head_desc: r.functionHeadDesc || null,
+    category_desc: r.categoryDesc || null,
+    source_file: r.sourceFile || null,
+    imported_by: currentUser.id
+  })).filter(r => r.from_date && r.hoa);
+  for (let i = 0; i < payload.length; i += 400) {
+    const { error } = await supabaseClient.from('elekha_records')
+      .upsert(payload.slice(i, i + 400), { onConflict: 'import_id,source_file,row_number' });
+    if (error) return alert(`eLekha DB save failed: ${error.message}`);
+  }
+  alert(`Saved ${payload.length.toLocaleString('en-IN')} eLekha row(s) to Supabase.`);
+}
+
+async function loadReconElekhaFromDb() {
+  const { data, error } = await supabaseClient.from('elekha_records').select('*').order('id', { ascending: true });
+  if (error) return alert(`eLekha DB load failed: ${error.message}`);
+  const rows = (data || []).map((r, idx) => ({
+    importId: r.import_id,
+    rowNumber: r.row_number || idx + 1,
+    prao: r.prao || '',
+    pao: r.pao || '',
+    ddoCode: r.ddo_code || '',
+    ddoName: r.ddo_name || '',
+    fromDate: r.from_date || '',
+    toDate: r.to_date || '',
+    grantNo: r.grant_no || '',
+    hoa: r.hoa || '',
+    objectHead: r.object_head || '',
+    category: r.category || '',
+    expenditure: Number(r.expenditure) || 0,
+    budget: Number(r.budget) || 0,
+    functionHeadDesc: r.function_head_desc || '',
+    categoryDesc: r.category_desc || '',
+    sourceFile: r.source_file || '',
+    importedBy: r.imported_by || null,
+    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+  }));
+  await putReconStore('elekha', rows, true);
+  await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) from DB into local store.`);
+}
+
+async function deleteReconElekhaFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  if (!confirm('Delete your saved eLekha rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('elekha_records').delete().eq('imported_by', currentUser.id);
+  if (error) return alert(`Delete failed: ${error.message}`);
+  alert('Deleted saved eLekha rows from DB.');
+}
+
+function getHoaDescriptionMap() {
+  const map = new Map();
+  reconElekhaLocalRows.forEach(r => {
+    const h = normalizeHoa13Or15(r.hoa);
+    if (h && r.functionHeadDesc && !map.has(h)) map.set(h, r.functionHeadDesc.trim());
+  });
+  reconTreasuryLocalRows.forEach(r => {
+    const h = normalizeHoa13Or15(r.hoa);
+    if (h && r.accountDescription && !map.has(h)) map.set(h, r.accountDescription.trim());
+  });
+  const glToHoa = getGlToHoaMap();
+  reconTeLocalRows.forEach(r => {
+    const gl = String(r.accountCode || '').trim();
+    const h = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
+    if (h && r.accountDescription && !map.has(h)) map.set(h, r.accountDescription.trim());
+  });
+  return map;
+}
+
+function populateTeFiltersAndHoaDescriptions() {
+  const byOfficeId = new Map();
+  const byOfficeName = new Map();
+  const ddoNames = new Map();
+
+  (officeMasterRecords || []).forEach(o => {
+    const code = String(o.ddo_code || '').trim();
+    const name = String(o.ddo_name || o.office_name || '').trim();
+    if (code && name) ddoNames.set(code, name);
+    if (o.office_id) byOfficeId.set(String(o.office_id).trim(), { ddoCode: code, ddoName: name });
+    if (o.office_name) byOfficeName.set(String(o.office_name).trim().toLowerCase(), { ddoCode: code, ddoName: name });
+  });
+
+  reconElekhaLocalRows.forEach(r => {
+    if (r.ddoCode && !ddoNames.has(r.ddoCode)) ddoNames.set(r.ddoCode, r.ddoName || r.ddoCode);
+  });
+  reconTeLocalRows.forEach(r => {
+    if (r.ddoCode && !ddoNames.has(r.ddoCode)) ddoNames.set(r.ddoCode, r.ddoCode);
+  });
+  reconTreasuryLocalRows.forEach(r => {
+    const oid = String(r.officeId || '').trim();
+    const oname = String(r.officeName || '').trim().toLowerCase();
+    const mapped = (oid && byOfficeId.get(oid)) || (oname && byOfficeName.get(oname));
+    const code = mapped?.ddoCode || 'UNMAPPED';
+    const name = mapped?.ddoName || r.officeName || oid || 'Unmapped Office';
+    if (!ddoNames.has(code)) ddoNames.set(code, name);
+  });
+
+  const ddoSel = $('teFilterDdo');
+  if (ddoSel) {
+    const prev = ddoSel.value;
+    ddoSel.innerHTML = '<option value="">All DDOs</option>' + [...ddoNames.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([code, name]) => `<option value="${escapeMonthlyReportHtml(code)}">${escapeMonthlyReportHtml(code)} - ${escapeMonthlyReportHtml(name)}</option>`)
+      .join('');
+    if (ddoNames.has(prev)) ddoSel.value = prev;
+  }
+
+  const hoaDescMap = getHoaDescriptionMap();
+  const allHoas = [...hoaDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!reconHoaInitialized && allHoas.length) {
+    selectedReconHoas = new Set(allHoas.map(([h]) => h));
+    reconHoaInitialized = true;
+  } else if (allHoas.length) {
+    allHoas.forEach(([h]) => { if (!selectedReconHoas.size) selectedReconHoas.add(h); });
+  }
+
+  const checklist = $('teHoaChecklist');
+  if (checklist) {
+    checklist.innerHTML = allHoas.length ? allHoas.map(([hoa, desc]) => {
+      const checked = !selectedReconHoas.size ? false : selectedReconHoas.has(hoa);
+      return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
+        <input type="checkbox" name="teHoaChk" value="${escapeMonthlyReportHtml(hoa)}" ${checked ? 'checked' : ''} onchange="onTeHoaCheckboxChange()" class="mt-0.5 accent-postRed-600">
+        <span><strong class="font-mono text-postRed-900">${escapeMonthlyReportHtml(hoa)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(desc || 'No Description')}</span></span>
+      </label>`;
+    }).join('') : '<p class="text-slate-400">No HOAs found.</p>';
+  }
+  updateTeHoaSummaryText(allHoas.length);
+}
+
+function onTeHoaCheckboxChange() {
+  const boxes = Array.from(document.querySelectorAll('input[name="teHoaChk"]'));
+  selectedReconHoas = new Set(boxes.filter(b => b.checked).map(b => b.value));
+  updateTeHoaSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function setAllTeHoas(checkAll) {
+  const boxes = Array.from(document.querySelectorAll('input[name="teHoaChk"]'));
+  boxes.forEach(b => { b.checked = checkAll; });
+  selectedReconHoas = new Set(checkAll ? boxes.map(b => b.value) : []);
+  updateTeHoaSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function filterTeHoaChecklist() {
+  const q = ($('teHoaSearchInput')?.value || '').trim().toLowerCase();
+  $('teHoaChecklist')?.querySelectorAll('label').forEach(lbl => {
+    lbl.classList.toggle('hidden', q && !lbl.textContent.toLowerCase().includes(q));
+  });
+}
+
+function updateTeHoaSummaryText(totalCount) {
+  const el = $('teHoaMultiSummary');
+  if (!el) return;
+  if (!totalCount) el.innerText = 'Function Heads / HOAs (None)';
+  else if (selectedReconHoas.size === totalCount) el.innerText = `Function Heads / HOAs (All ${totalCount})`;
+  else if (selectedReconHoas.size === 0) el.innerText = 'Function Heads / HOAs (None Selected)';
+  else el.innerText = `${selectedReconHoas.size} of ${totalCount} Function Heads Selected`;
+}
+
+function resolveTreasuryDdo(row) {
+  const oid = String(row.officeId || '').trim();
+  const oname = String(row.officeName || '').trim().toLowerCase();
+  for (const o of (officeMasterRecords || [])) {
+    if (oid && String(o.office_id || '').trim() === oid && String(o.ddo_code || '').trim()) {
+      return { ddoCode: String(o.ddo_code).trim(), ddoName: String(o.ddo_name || o.office_name || '').trim() };
+    }
+    if (oname && String(o.office_name || '').trim().toLowerCase() === oname && String(o.ddo_code || '').trim()) {
+      return { ddoCode: String(o.ddo_code).trim(), ddoName: String(o.ddo_name || o.office_name || '').trim() };
+    }
+  }
+  return { ddoCode: 'UNMAPPED', ddoName: row.officeName || oid || 'Unmapped Office' };
+}
+
+function suggestTreasuryEntriesForDiff(ddoCode, dateStr, hoa, diff, enrichedTreasury) {
+  if (Math.abs(diff) < 0.01) return [];
+  const absDiff = Math.abs(diff);
+  const pool = enrichedTreasury.filter(r => r._ddoCode === ddoCode && r._normHoa === hoa);
+  const hints = [];
+
+  pool.forEach(r => {
+    const amt = Number(r._signedAmt ?? getSignedTreasuryAmount(r)) || 0;
+    if (Math.abs(Math.abs(amt) - absDiff) < 0.01) {
+      hints.push(`[${r._dataSource}] ₹${amt.toFixed(2)} | Post/Crt:${r._postingDate || '-'} | Src/Txn:${r._srcTxnDate || '-'} | Tran:${r.sourceTranId || r.treasuryTranId || '-'}`);
+    } else if (r._srcTxnDate && r._postingDate && r._srcTxnDate !== r._postingDate && (r._postingDate === dateStr || r._srcTxnDate === dateStr)) {
+      hints.push(`[${r._dataSource}] Date diff ₹${amt.toFixed(2)} (Src/Txn ${r._srcTxnDate} → Post/Crt ${r._postingDate})`);
+    }
+  });
+
+  if (!hints.length && pool.length >= 2 && pool.length <= 50) {
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const s = (Number(pool[i]._signedAmt) || 0) + (Number(pool[j]._signedAmt) || 0);
+        if (Math.abs(Math.abs(s) - absDiff) < 0.01) {
+          hints.push(`Pair ₹${pool[i]._signedAmt} (${pool[i]._reconDate}) + ₹${pool[j]._signedAmt} (${pool[j]._reconDate})`);
+          break;
+        }
+      }
+      if (hints.length >= 3) break;
+    }
+  }
+  return hints.slice(0, 3);
+}
+
+function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const tSorted = [...filteredTreasury].sort((a, b) =>
+    (a._reconDate || '').localeCompare(b._reconDate || '') ||
+    (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
+    (a.glCode || '').localeCompare(b.glCode || '')
+  );
+  if ($('teDayTreasuryCount')) $('teDayTreasuryCount').innerText = tSorted.length.toLocaleString('en-IN');
+  const tBody = $('teDayWiseTreasuryBody');
+  if (tBody) {
+    if (!tSorted.length) {
+      tBody.innerHTML = '<tr><td colspan="10" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>';
+    } else {
+      const tTot = tSorted.reduce((s, r) => s + r._signedAmt, 0);
+      tBody.innerHTML = tSorted.map(r => {
+        const sAmt = r._signedAmt;
+        const isPay = sAmt < 0;
+        const isTe = r._dataSource === 'TE';
+        return `<tr class="${isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40')}">
+          <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._postingDate || '-')}</td>
+          <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._srcTxnDate || '-')}</td>
+          <td class="p-1.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${isTe ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'}">${esc(r._dataSource)}</span></td>
+          <td class="p-1.5"><span class="font-mono font-bold text-blue-900">${esc(r._ddoCode)}</span> - ${esc(r.officeName || r._ddoName)}</td>
+          <td class="p-1.5 font-bold ${isPay ? 'text-rose-700' : 'text-emerald-800'}">${esc(r.receiptType || '-')}</td>
+          <td class="p-1.5 font-mono font-bold">${esc(r.glCode || '-')}</td>
+          <td class="p-1.5">${esc(r.accountDescription || '-')}</td>
+          <td class="p-1.5 font-mono">${esc(r._normHoa || r.hoa || '-')}</td>
+          <td class="p-1.5 text-right font-mono font-bold ${isPay ? 'text-rose-700' : ''}">${money(sAmt)}</td>
+          <td class="p-1.5 max-w-[200px]">${esc(r._displayRemarks || '-')}</td>
+        </tr>`;
+      }).join('') + `<tr class="bg-blue-50 font-bold border-t-2 border-blue-300">
+        <td colspan="8" class="p-1.5 text-right">SUB TOTAL (${tSorted.length} rows)</td>
+        <td class="p-1.5 text-right font-mono">${money(tTot)}</td>
+        <td class="p-1.5"></td>
+      </tr>`;
+    }
+  }
+
+  const eSorted = [...filteredElekha].sort((a, b) =>
+    (a.fromDate || '').localeCompare(b.fromDate || '') ||
+    (a.ddoCode || '').localeCompare(b.ddoCode || '') ||
+    (a.hoa || '').localeCompare(b.hoa || '')
+  );
+  if ($('teDayElekhaCount')) $('teDayElekhaCount').innerText = eSorted.length.toLocaleString('en-IN');
+  const eBody = $('teDayWiseElekhaBody');
+  if (eBody) {
+    if (!eSorted.length) {
+      eBody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>';
+    } else {
+      const eTot = eSorted.reduce((s, r) => ({
+        exp: s.exp + (Number(r.expenditure) || 0),
+        bal: s.bal + (Number(r.balance) || 0)
+      }), { exp: 0, bal: 0 });
+      eBody.innerHTML = eSorted.map(r => `<tr class="hover:bg-indigo-50/40">
+        <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.fromDate || r.toDate || '-')}</td>
+        <td class="p-1.5"><span class="font-mono font-bold text-indigo-900">${esc(r.ddoCode || 'UNMAPPED')}</span> - ${esc(r.ddoName || '')}</td>
+        <td class="p-1.5 font-mono font-bold">${esc(normalizeHoa13Or15(r.hoa))}</td>
+        <td class="p-1.5">${esc(r.functionHeadDesc || '-')}</td>
+        <td class="p-1.5 text-right font-mono font-bold">${money(r.expenditure)}</td>
+        <td class="p-1.5 text-right font-mono">${money(r.balance)}</td>
+      </tr>`).join('') + `<tr class="bg-indigo-50 font-bold border-t-2 border-indigo-300">
+        <td colspan="4" class="p-1.5 text-right">SUB TOTAL (${eSorted.length} rows)</td>
+        <td class="p-1.5 text-right font-mono">${money(eTot.exp)}</td>
+        <td class="p-1.5 text-right font-mono">${money(eTot.bal)}</td>
+      </tr>`;
+    }
+  }
+}
+
+function renderMonthWiseComparison(dayWiseRows) {
+  const mMap = new Map();
+  dayWiseRows.forEach(r => {
+    const month = (r.date && r.date !== 'UNSPECIFIED_DATE' && r.date.length >= 7) ? r.date.slice(0, 7) : 'UNSPECIFIED';
+    const key = `${month}|${r.ddoCode}|${r.hoa}`;
+    if (!mMap.has(key)) {
+      mMap.set(key, {
+        month,
+        ddoCode: r.ddoCode,
+        ddoName: r.ddoName,
+        hoa: r.hoa,
+        headDesc: r.headDesc || '',
+        treasuryAmount: 0,
+        elekhaAmount: 0,
+        rawDiff: 0,
+        nullifiedAmt: 0,
+        pendingNetDiff: 0
+      });
+    }
+    const item = mMap.get(key);
+    item.treasuryAmount += r.treasuryAmount;
+    item.elekhaAmount += r.elekhaAmount;
+    item.rawDiff += r.rawDiff;
+    item.nullifiedAmt += r.nullifiedAmt;
+    item.pendingNetDiff += r.pendingNetDiff;
+  });
+
+  const mRows = [...mMap.values()].sort((a, b) =>
+    a.month.localeCompare(b.month) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa)
+  );
+  reconMonthWiseViewRows = mRows;
+
+  if ($('teMonthWiseCount')) $('teMonthWiseCount').innerText = mRows.length.toLocaleString('en-IN');
+  const tbody = $('teMonthWiseBody');
+  if (!tbody) return;
+  if (!mRows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="p-3 text-center text-slate-400">No month-wise records for selected filters.</td></tr>';
+    return;
+  }
+
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const tot = mRows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount,
+    el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff,
+    nul: s.nul + r.nullifiedAmt,
+    net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+  tbody.innerHTML = mRows.map(r => `<tr class="${Math.abs(r.pendingNetDiff) >= 0.01 ? 'bg-rose-50/30' : 'bg-emerald-50/30'}">
+    <td class="p-1.5 font-mono font-bold">${esc(r.month)}</td>
+    <td class="p-1.5"><span class="font-mono font-bold text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+    <td class="p-1.5 font-mono font-bold">${esc(r.hoa)}</td>
+    <td class="p-1.5">${esc(r.headDesc || '—')}</td>
+    <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
+    <td class="p-1.5 text-right font-mono font-bold">${money(r.elekhaAmount)}</td>
+    <td class="p-1.5 text-right font-mono">${money(r.rawDiff)}</td>
+    <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
+    <td class="p-1.5 text-right font-mono font-extrabold ${Math.abs(r.pendingNetDiff) >= 0.01 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
+  </tr>`).join('') + `<tr class="bg-teal-50 font-bold border-t-2 border-teal-300">
+    <td colspan="4" class="p-1.5 text-right">MONTH-WISE GRAND TOTAL</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
+  </tr>`;
+}
+
+function renderTreasuryElekhaComparison() {
+  const filterDdo = $('teFilterDdo')?.value || '';
+  const dateFrom = $('teDateFrom')?.value || '';
+  const dateTo = $('teDateTo')?.value || '';
+  const mode = $('teReportMode')?.value || 'detailed';
+  const hoaDescMap = getHoaDescriptionMap();
+  const totalHoaOptions = document.querySelectorAll('input[name="teHoaChk"]').length;
+  const restrictByHoa = reconHoaInitialized && totalHoaOptions > 0;
+
+  const combinedTreasuryAndTe = getCombinedTreasuryAndTeRows();
+  const enrichedElekha = reconElekhaLocalRows.map(r => ({
+    ...r,
+    _ddoCode: String(r.ddoCode || 'UNMAPPED').trim(),
+    _normHoa: normalizeHoa13Or15(r.hoa)
+  }));
+
+  reconFilteredTreasuryRows = combinedTreasuryAndTe.filter(r => {
+    const dt = r._reconDate;
+    return Boolean(r._normHoa) &&
+      (!filterDdo || r._ddoCode === filterDdo) &&
+      (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
+      (!dateFrom || (dt !== 'UNSPECIFIED_DATE' && dt >= dateFrom)) &&
+      (!dateTo || (dt !== 'UNSPECIFIED_DATE' && dt <= dateTo));
+  });
+
+  reconFilteredElekhaRows = enrichedElekha.filter(r => {
+    const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
+    return Boolean(r._normHoa) &&
+      (!filterDdo || r._ddoCode === filterDdo) &&
+      (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
+      (!dateFrom || (dt !== 'UNSPECIFIED_DATE' && dt >= dateFrom)) &&
+      (!dateTo || (dt !== 'UNSPECIFIED_DATE' && dt <= dateTo));
+  });
+
+  renderDayWiseSeparateTables(reconFilteredTreasuryRows, reconFilteredElekhaRows);
+
+  const map = new Map();
+  const ensureEntry = (ddoCode, ddoName, date, hoa, desc = '') => {
+    const key = `${ddoCode}|${date}|${hoa}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        reconKey: key,
+        ddoCode,
+        ddoName: ddoName || ddoCode,
+        date,
+        hoa,
+        headDesc: hoaDescMap.get(hoa) || desc || '',
+        treasuryAmount: 0,
+        elekhaAmount: 0,
+        srcDatesSet: new Set(),
+        teRemarksSet: new Set()
+      });
+    }
+    const item = map.get(key);
+    if (!item.headDesc && (hoaDescMap.get(hoa) || desc)) item.headDesc = hoaDescMap.get(hoa) || desc;
+    return item;
+  };
+
+  reconFilteredTreasuryRows.forEach(r => {
+    const dt = r._reconDate;
+    const item = ensureEntry(r._ddoCode, r._ddoName, dt, r._normHoa, r.accountDescription);
+    item.treasuryAmount += r._signedAmt;
+    if (r._srcTxnDate) item.srcDatesSet.add(r._srcTxnDate);
+    if (r._dataSource === 'TE' && r._displayRemarks) {
+      item.teRemarksSet.add(`TE (${r.transactionId || r.glCode}): ${r._displayRemarks}`);
+    }
+  });
+
+  reconFilteredElekhaRows.forEach(r => {
+    const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
+    const item = ensureEntry(r._ddoCode, r.ddoName, dt, r._normHoa, r.functionHeadDesc);
+    item.elekhaAmount += Number(r.expenditure) || 0;
+  });
+
+  let rows = [...map.values()].map(r => {
+    const rawDiff = Number((r.treasuryAmount - r.elekhaAmount).toFixed(2));
+    const adj = reconNullifications[r.reconKey] || null;
+    const nullifiedAmt = adj ? Number(adj.amount) || 0 : 0;
+    const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
+    const isManuallyNullified = Boolean(adj) && Math.abs(pendingNetDiff) < 0.01;
+    const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
+    const srcDatesText = [...r.srcDatesSet].sort().join(', ');
+    const teRemarksText = [...r.teRemarksSet].join(' | ');
+    const suggestions = (!isManuallyNullified && isPendingRecon)
+      ? suggestTreasuryEntriesForDiff(r.ddoCode, r.date, r.hoa, pendingNetDiff, combinedTreasuryAndTe)
+      : [];
+    return { ...r, rawDiff, adj, nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesText, teRemarksText, suggestions };
+  });
+
+  if (mode === 'diff_only') rows = rows.filter(r => Math.abs(r.rawDiff) >= 0.01);
+  else if (mode === 'nullified_only') rows = rows.filter(r => r.isManuallyNullified || Math.abs(r.nullifiedAmt) >= 0.01);
+  else if (mode === 'pending_only') rows = rows.filter(r => r.isPendingRecon);
+  else if (mode === 'nullified_and_pending') rows = rows.filter(r => r.isManuallyNullified || r.isPendingRecon);
+
+  rows.sort((a, b) => a.ddoCode.localeCompare(b.ddoCode) || a.date.localeCompare(b.date) || a.hoa.localeCompare(b.hoa));
+  reconLatestViewRows = rows;
+  renderMonthWiseComparison(rows);
+
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const totals = rows.reduce((s, r) => {
+    s.tr += r.treasuryAmount;
+    s.el += r.elekhaAmount;
+    s.raw += r.rawDiff;
+    s.nul += r.nullifiedAmt;
+    s.net += r.pendingNetDiff;
+    return s;
+  }, { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+  if ($('teSumTreasury')) $('teSumTreasury').innerText = money(totals.tr);
+  if ($('teSumElekha')) $('teSumElekha').innerText = money(totals.el);
+  if ($('teSumRawDiff')) $('teSumRawDiff').innerText = money(totals.raw);
+  if ($('teSumAdjusted')) $('teSumAdjusted').innerText = money(totals.nul);
+  if ($('teSumNetDiff')) $('teSumNetDiff').innerText = money(totals.net);
+  if ($('teRowCountBadge')) $('teRowCountBadge').innerText = `${rows.length.toLocaleString('en-IN')} rows`;
+
+  const tbody = $('teComparisonBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="12" class="p-4 text-center text-slate-400">No matching reconciliation records.</td></tr>';
+    return;
+  }
+
+  const esc = escapeMonthlyReportHtml;
+  tbody.innerHTML = rows.map(r => {
+    const adjHtml = r.adj
+      ? `<div class="text-emerald-900 font-semibold whitespace-pre-wrap">${esc(r.adj.sanctionNote)}${r.adj.voucherNo ? ` [Ref: ${esc(r.adj.voucherNo)}]` : ''}</div>`
+      : '';
+    const teRemHtml = r.teRemarksText
+      ? `<div class="text-[10px] text-amber-950 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-0.5">${esc(r.teRemarksText)}</div>`
+      : '';
+    const sugHtml = r.suggestions.length
+      ? r.suggestions.map(s => `<div class="text-[10px] text-blue-900 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mt-0.5">${esc(s)}</div>`).join('')
+      : '';
+    const noteText = (adjHtml || teRemHtml || sugHtml)
+      ? `${adjHtml}${teRemHtml}${sugHtml}`
+      : (r.isPendingRecon ? '<span class="text-rose-700 font-semibold">Pending reconciliation</span>' : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
+
+    return `<tr class="${r.isPendingRecon ? 'bg-rose-50/40' : (r.isManuallyNullified ? 'bg-emerald-50/40' : '')}">
+      <td class="p-2 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span><br><span class="text-[10px] text-slate-600">${esc(r.ddoName)}</span></td>
+      <td class="p-2 font-mono whitespace-nowrap">${esc(r.date)}</td>
+      <td class="p-2 font-mono whitespace-nowrap text-[10px] text-slate-700">${esc(r.srcDatesText || r.date)}</td>
+      <td class="p-2 font-mono font-bold">${esc(r.hoa)}</td>
+      <td class="p-2">${esc(r.headDesc || '—')}</td>
+      <td class="p-2 text-right font-mono">
+        <a href="javascript:void(0)" onclick="openReconDrilldown('treasury', '${esc(r.reconKey)}')" class="text-blue-700 hover:text-blue-950 underline font-bold cursor-pointer" title="Click to view GL Code, TE & row-wise Treasury details">${money(r.treasuryAmount)}</a>
+      </td>
+      <td class="p-2 text-right font-mono">
+        <a href="javascript:void(0)" onclick="openReconDrilldown('elekha', '${esc(r.reconKey)}')" class="text-postRed-700 hover:text-postRed-950 underline font-bold cursor-pointer" title="Click to view row-wise eLekha details">${money(r.elekhaAmount)}</a>
+      </td>
+      <td class="p-2 text-right font-mono font-bold">${money(r.rawDiff)}</td>
+      <td class="p-2 text-right font-mono text-emerald-800">${r.adj ? money(r.nullifiedAmt) : '—'}</td>
+      <td class="p-2 text-right font-mono font-extrabold ${r.isPendingRecon ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
+      <td class="p-2 max-w-[270px]">${noteText}</td>
+      <td class="p-2 text-center whitespace-nowrap">
+        <button type="button" onclick="promptNullifyReconRow('${esc(r.reconKey)}')" class="bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-1 rounded font-bold text-[10px] cursor-pointer">
+          ${r.adj ? 'Add / Edit Nullify' : 'Nullify Diff'}
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+let reconDrilldownState = {
+  side: 'treasury',
+  title: '',
+  subtitle: '',
+  glSummaryRows: [],
+  headers: [],
+  rawObjects: [],
+  filteredObjects: [],
+  rows: [],
+  total: 0
+};
+
+function openReconDrilldown(side, reconKey) {
+  let summaryRow = reconLatestViewRows.find(r => r.reconKey === reconKey);
+  if (!summaryRow) {
+    const [ddoCode, date, hoa] = String(reconKey || '').split('|');
+    summaryRow = { ddoCode, ddoName: ddoCode, date, hoa, headDesc: '' };
+  }
+  const { ddoCode, ddoName, date, hoa, headDesc } = summaryRow;
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const glBox = $('reconDrilldownGlSummaryBox');
+  const glBody = $('reconDrilldownGlSummaryBody');
+  const offSelect = $('ddFilterOffice');
+  const glSelect = $('ddFilterGlCode');
+  if (offSelect) offSelect.value = '';
+  if (glSelect) glSelect.value = '';
+
+  if (side === 'treasury') {
+    const combinedAll = getCombinedTreasuryAndTeRows();
+    const matched = combinedAll.filter(r =>
+      r._ddoCode === ddoCode && r._reconDate === date && r._normHoa === hoa
+    ).map(r => ({
+      ...r,
+      _officeLabel: String(r.officeName || r.officeId || r._ddoName || 'Unassigned').trim(),
+      _glLabel: String(r.glCode || 'UNSPECIFIED').trim()
+    }));
+
+    const offices = [...new Set(matched.map(r => r._officeLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const glCodes = [...new Set(matched.map(r => r._glLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (offSelect) {
+      offSelect.innerHTML = '<option value="">All Offices</option>' + offices.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    }
+    if (glSelect) {
+      glSelect.innerHTML = '<option value="">All GL Codes</option>' + glCodes.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    }
+
+    const glMap = new Map();
+    matched.forEach(r => {
+      const gl = r._glLabel;
+      const desc = String(r.accountDescription || '').trim();
+      const rtype = `${r._dataSource} - ${String(r.receiptType || 'Unspecified').trim()}`;
+      const gKey = `${gl}|${desc}|${rtype}`;
+      if (!glMap.has(gKey)) glMap.set(gKey, { gl, desc, rtype, count: 0, txns: 0, amount: 0 });
+      const g = glMap.get(gKey);
+      g.count += 1;
+      g.txns += Number(r.totalTxns) || 0;
+      g.amount += r._signedAmt;
+    });
+    const glSummaryRows = [...glMap.values()].sort((a, b) => a.gl.localeCompare(b.gl));
+
+    if (glBox && glBody) {
+      glBox.classList.remove('hidden');
+      glBody.innerHTML = glSummaryRows.length
+        ? glSummaryRows.map(g => `<tr class="hover:bg-blue-50/40">
+            <td class="p-1.5 font-mono font-bold text-blue-900">${esc(g.gl)}</td>
+            <td class="p-1.5">${esc(g.desc || '-')}</td>
+            <td class="p-1.5">${esc(g.rtype)}</td>
+            <td class="p-1.5 text-right font-mono">${g.count}</td>
+            <td class="p-1.5 text-right font-mono">${g.txns.toLocaleString('en-IN')}</td>
+            <td class="p-1.5 text-right font-mono font-bold">${money(g.amount)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="6" class="p-2 text-center text-slate-400">No GL summary available.</td></tr>';
+    }
+
+    const headers = ['Source', 'Posting / Created Date', 'Src / Txn Date', 'Type', 'Office / DDO', 'GL Code', 'Account Description', 'HOA', 'Tran ID', 'Txns', 'Amount (₹)', 'Remarks', 'Source File'];
+    reconDrilldownState = {
+      side: 'treasury',
+      title: `Treasury & TE GL-Wise / Row-Wise Breakdown — DDO ${ddoCode} (${ddoName})`,
+      subtitle: `Date: ${date} | HOA: ${hoa} (${headDesc || 'N/A'}) | GL Groups: ${glSummaryRows.length} | Rows: ${matched.length}`,
+      glSummaryRows,
+      headers,
+      rawObjects: matched,
+      filteredObjects: matched,
+      rows: [],
+      total: 0
+    };
+    renderReconDrilldownRowTable();
+  } else {
+    if (glBox) glBox.classList.add('hidden');
+    const matched = reconElekhaLocalRows.filter(r => {
+      const dc = String(r.ddoCode || 'UNMAPPED').trim();
+      const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
+      const h = normalizeHoa13Or15(r.hoa);
+      return dc === ddoCode && dt === date && h === hoa;
+    }).map(r => ({
+      ...r,
+      _officeLabel: `${String(r.ddoCode || 'UNMAPPED').trim()}${r.ddoName ? ` - ${r.ddoName}` : ''}`,
+      _glLabel: String(r.objectHead || r.category || r.hoa || '').trim()
+    }));
+
+    const offices = [...new Set(matched.map(r => r._officeLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const glCodes = [...new Set(matched.map(r => r._glLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (offSelect) {
+      offSelect.innerHTML = '<option value="">All Offices</option>' + offices.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    }
+    if (glSelect) {
+      glSelect.innerHTML = '<option value="">All GL / Object Codes</option>' + glCodes.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    }
+
+    const headers = ['DDO Code', 'DDO Name', 'From Date', 'To Date', 'HOA', 'Function Head Description', 'Expenditure (₹)', 'Balance (₹)', 'Source File'];
+    reconDrilldownState = {
+      side: 'elekha',
+      title: `eLekha Row-Wise Breakdown — DDO ${ddoCode} (${ddoName})`,
+      subtitle: `Date: ${date} | HOA: ${hoa} (${headDesc || 'N/A'}) | Matched Rows: ${matched.length}`,
+      glSummaryRows: [],
+      headers,
+      rawObjects: matched,
+      filteredObjects: matched,
+      rows: [],
+      total: 0
+    };
+    renderReconDrilldownRowTable();
+  }
+
+  $('reconDrilldownTitle').innerText = reconDrilldownState.title;
+  $('reconDrilldownSubtitle').innerText = reconDrilldownState.subtitle;
+  $('reconDrilldownModal')?.classList.remove('hidden');
+}
+
+function resetReconDrilldownRowFilters() {
+  if ($('ddFilterOffice')) $('ddFilterOffice').value = '';
+  if ($('ddFilterGlCode')) $('ddFilterGlCode').value = '';
+  renderReconDrilldownRowTable();
+}
+
+function renderReconDrilldownRowTable() {
+  const { side, headers, rawObjects } = reconDrilldownState;
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const selOffice = $('ddFilterOffice')?.value || '';
+  const selGl = $('ddFilterGlCode')?.value || '';
+
+  const visibleObjs = (rawObjects || []).filter(r =>
+    (!selOffice || r._officeLabel === selOffice) &&
+    (!selGl || r._glLabel === selGl)
+  );
+  reconDrilldownState.filteredObjects = visibleObjs;
+
+  if (side === 'treasury') {
+    const rows = visibleObjs.map(r => [
+      r._dataSource || 'Treasury',
+      r._postingDate || '',
+      r._srcTxnDate || '',
+      r.receiptType || '',
+      r._officeLabel || '',
+      r.glCode || '',
+      r.accountDescription || '',
+      r.hoa || '',
+      r.sourceTranId || r.treasuryTranId || '',
+      Number(r.totalTxns) || 0,
+      Number(r._signedAmt.toFixed(2)),
+      r._displayRemarks || r.remarks || '',
+      r.sourceFile || ''
+    ]);
+    const total = rows.reduce((s, r) => s + r[10], 0);
+    const totalTxns = rows.reduce((s, r) => s + r[9], 0);
+    reconDrilldownState.rows = rows;
+    reconDrilldownState.total = total;
+
+    $('reconDrilldownHead').innerHTML = `<tr>${headers.map((h, i) => `<th class="p-2 ${i === 9 || i === 10 ? 'text-right' : ''}">${esc(h)}</th>`).join('')}</tr>`;
+    $('reconDrilldownBody').innerHTML = rows.length
+      ? rows.map(r => `<tr class="hover:bg-blue-50/40">${r.map((val, i) => `<td class="p-1.5 ${i === 9 || i === 10 ? 'text-right font-mono' : ''} ${i === 10 ? (val < 0 ? 'font-bold text-rose-700' : 'font-bold') : ''}">${i === 10 ? money(val) : esc(val)}</td>`).join('')}</tr>`).join('') +
+        `<tr class="bg-amber-50 font-bold border-t-2 border-slate-400">
+          <td colspan="9" class="p-1.5 text-right">SUB TOTAL (${rows.length} visible row(s))</td>
+          <td class="p-1.5 text-right font-mono">${totalTxns.toLocaleString('en-IN')}</td>
+          <td class="p-1.5 text-right font-mono">${money(total)}</td>
+          <td colspan="2" class="p-1.5"></td>
+        </tr>`
+      : `<tr><td colspan="${headers.length}" class="p-4 text-center text-slate-400">No Treasury / TE rows match the selected filters.</td></tr>`;
+    $('reconDrilldownFooterSummary').innerText = `${rows.length} visible row(s) | Sub Total: ${money(total)}`;
+  } else {
+    const rows = visibleObjs.map(r => [
+      r.ddoCode || '',
+      r.ddoName || '',
+      r.fromDate || '',
+      r.toDate || '',
+      r.hoa || '',
+      r.functionHeadDesc || '',
+      Number((Number(r.expenditure) || 0).toFixed(2)),
+      Number((Number(r.balance) || 0).toFixed(2)),
+      r.sourceFile || ''
+    ]);
+    const total = rows.reduce((s, r) => s + r[6], 0);
+    const totalBal = rows.reduce((s, r) => s + r[7], 0);
+    reconDrilldownState.rows = rows;
+    reconDrilldownState.total = total;
+
+    $('reconDrilldownHead').innerHTML = `<tr>${headers.map((h, i) => `<th class="p-2 ${i === 6 || i === 7 ? 'text-right' : ''}">${esc(h)}</th>`).join('')}</tr>`;
+    $('reconDrilldownBody').innerHTML = rows.length
+      ? rows.map(r => `<tr class="hover:bg-rose-50/40">${r.map((val, i) => `<td class="p-1.5 ${i === 6 || i === 7 ? 'text-right font-mono' : ''} ${i === 6 ? 'font-bold' : ''}">${i === 6 || i === 7 ? money(val) : esc(val)}</td>`).join('')}</tr>`).join('') +
+        `<tr class="bg-amber-50 font-bold border-t-2 border-slate-400">
+          <td colspan="6" class="p-1.5 text-right">SUB TOTAL (${rows.length} visible row(s))</td>
+          <td class="p-1.5 text-right font-mono">${money(total)}</td>
+          <td class="p-1.5 text-right font-mono">${money(totalBal)}</td>
+          <td class="p-1.5"></td>
+        </tr>`
+      : `<tr><td colspan="${headers.length}" class="p-4 text-center text-slate-400">No eLekha rows match the selected filters.</td></tr>`;
+    $('reconDrilldownFooterSummary').innerText = `${rows.length} visible row(s) | Sub Total Expenditure: ${money(total)}`;
+  }
+}
+
+function closeReconDrilldownModal() {
+  $('reconDrilldownModal')?.classList.add('hidden');
+}
+
+function exportReconDrilldown(format = 'excel') {
+  const { side, title, subtitle, glSummaryRows, headers, rows, total } = reconDrilldownState;
+  if (!rows || !rows.length) return alert('No rows to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+  const amtIdx = side === 'treasury' ? 10 : 6;
+  const subTotalRow = Array(headers.length).fill('');
+  subTotalRow[0] = 'SUB TOTAL';
+  subTotalRow[amtIdx] = total.toFixed(2);
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    if (side === 'treasury' && glSummaryRows?.length) {
+      const glHeaders = ['GL Code', 'Account Description', 'Source & Type', 'Rows', 'Total Txns', 'Total Amount (₹)'];
+      const glRows = glSummaryRows.map(g => [g.gl, g.desc, g.rtype, g.count, g.txns, Number(g.amount.toFixed(2))]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[title], [subtitle], [], glHeaders, ...glRows, [], ['*** END OF STATEMENT ***']]), 'GL_Code_Summary');
+    }
+    const sheetData = [[title], [subtitle], [], headers, ...rows, subTotalRow, [], ['*** END OF STATEMENT ***']];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetData), side === 'treasury' ? 'Treasury_TE_Rows' : 'eLekha_Rows');
+    XLSX.writeFile(wb, `${side}_breakdown_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 24;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+  doc.text(title, margin, 26);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(subtitle, margin, 39);
+
+  let nextY = 48;
+  if (side === 'treasury' && glSummaryRows?.length) {
+    const glHeaders = ['GL Code', 'Account Description', 'Source & Type', 'Rows', 'Txns', 'Amount (₹)'];
+    const glBody = glSummaryRows.map(g => [g.gl, g.desc, g.rtype, String(g.count), String(g.txns), g.amount.toFixed(2)]);
+    doc.autoTable({
+      startY: nextY,
+      head: [glHeaders],
+      body: glBody,
+      theme: 'plain',
+      tableWidth: pageWidth - margin * 2,
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+      headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+      margin: { top: 24, bottom: 26, left: margin, right: margin }
+    });
+    nextY = (doc.lastAutoTable?.finalY || nextY) + 12;
+  }
+
+  const formattedRows = rows.map(r => r.map((v, i) => (typeof v === 'number' && (side === 'treasury' ? i === 10 : (i === 6 || i === 7))) ? v.toFixed(2) : String(v ?? '')));
+  doc.autoTable({
+    startY: nextY,
+    head: [headers],
+    body: [...formattedRows, subTotalRow],
+    theme: 'plain',
+    tableWidth: pageWidth - margin * 2,
+    styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+    headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+    didParseCell(cell) {
+      if (cell.section === 'body' && cell.row.index === formattedRows.length) cell.cell.styles.fontStyle = 'bold';
+    },
+    margin: { top: 24, bottom: 26, left: margin, right: margin }
+  });
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`Page ${p} of ${pageCount}`, pageWidth - margin, pageHeight - 12, { align: 'right' });
+  }
+  doc.save(`${side}_breakdown_${stamp}.pdf`);
+}
+
+function promptNullifyReconRow(reconKey) {
+  const row = reconLatestViewRows.find(r => r.reconKey === reconKey);
+  if (!row) return;
+  const existing = reconNullifications[reconKey] || {};
+  const currentNullified = Number(existing.amount) || 0;
+  const remainingDiff = Number((row.rawDiff - currentNullified).toFixed(2));
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  $('nullifyReconKey').value = reconKey;
+  $('nullifyModalTitle').innerText = `Nullify Difference — DDO ${row.ddoCode} | HOA ${row.hoa}`;
+  $('nullifyModalMeta').innerText = `Date: ${row.date} | Head: ${row.headDesc || '-'}`;
+  $('nullifyRawDiffDisplay').innerText = money(row.rawDiff);
+  $('nullifyExistingAmtDisplay').innerText = money(currentNullified);
+  $('nullifyRemainingDiffDisplay').innerText = money(remainingDiff);
+
+  const modeSel = $('nullifyEntryMode');
+  if (modeSel) {
+    modeSel.value = existing.amount ? 'add' : 'set';
+  }
+  $('nullifyVoucherInput').value = existing.voucherNo || '';
+  onNullifyEntryModeChange(existing, row, remainingDiff);
+  $('reconNullifyModal')?.classList.remove('hidden');
+  $('nullifyAmountInput')?.focus();
+}
+
+function onNullifyEntryModeChange(existingArg = null, rowArg = null, remainingArg = null) {
+  const reconKey = $('nullifyReconKey')?.value || '';
+  const row = rowArg || reconLatestViewRows.find(r => r.reconKey === reconKey) || { rawDiff: 0 };
+  const existing = existingArg || reconNullifications[reconKey] || {};
+  const currentNullified = Number(existing.amount) || 0;
+  const remainingDiff = remainingArg !== null ? remainingArg : Number((row.rawDiff - currentNullified).toFixed(2));
+  const mode = $('nullifyEntryMode')?.value || 'set';
+
+  if (mode === 'add') {
+    $('nullifyAmountInput').value = existing.amount ? remainingDiff.toFixed(2) : row.rawDiff.toFixed(2);
+    $('nullifyRemarksInput').value = '';
+    $('nullifyRemarksInput').placeholder = existing.sanctionNote
+      ? `Existing remarks:\n${existing.sanctionNote}\n\nEnter new partial remark to append...`
+      : 'Enter remarks / reason for this partial adjustment...';
+  } else {
+    $('nullifyAmountInput').value = existing.amount !== undefined ? Number(existing.amount).toFixed(2) : row.rawDiff.toFixed(2);
+    $('nullifyRemarksInput').value = existing.sanctionNote || row.teRemarksText || '';
+    $('nullifyRemarksInput').placeholder = 'Enter or edit remarks / comments...';
+  }
+}
+
+function closeReconNullifyModal() {
+  $('reconNullifyModal')?.classList.add('hidden');
+}
+
+async function clearReconNullifyEntry() {
+  const reconKey = $('nullifyReconKey')?.value || '';
+  if (!reconKey) return;
+  if (!confirm('Remove nullification entry for this row?')) return;
+  delete reconNullifications[reconKey];
+  const db = await openReconDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('nullifications', 'readwrite');
+    tx.objectStore('nullifications').delete(reconKey);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  try {
+    await supabaseClient.from('recon_nullifications').delete().eq('recon_key', reconKey);
+  } catch (_) {}
+  closeReconNullifyModal();
+  renderTreasuryElekhaComparison();
+}
+
+async function saveReconNullifyFromModal(e) {
+  e.preventDefault();
+  const reconKey = ($('nullifyReconKey')?.value || '').trim();
+  const row = reconLatestViewRows.find(r => r.reconKey === reconKey);
+  if (!row) return;
+
+  const existing = reconNullifications[reconKey] || {};
+  const currentNullified = Number(existing.amount) || 0;
+  const mode = $('nullifyEntryMode')?.value || 'set';
+  const enteredAmt = Number($('nullifyAmountInput')?.value);
+  if (!Number.isFinite(enteredAmt)) return alert('Please enter a valid amount.');
+
+  const voucherNo = ($('nullifyVoucherInput')?.value || '').trim();
+  const remarkText = ($('nullifyRemarksInput')?.value || '').trim();
+  if (!remarkText) return alert('Please enter Remarks / Comments.');
+
+  const isAdd = mode === 'add';
+  const finalAmount = Number((isAdd ? (currentNullified + enteredAmt) : enteredAmt).toFixed(2));
+  const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  let combinedRemarks = '';
+  if (isAdd) {
+    const entryLine = `[${stamp}${voucherNo ? ` | Ref:${voucherNo}` : ''} | ₹${enteredAmt.toFixed(2)}] ${remarkText}`;
+    combinedRemarks = existing.sanctionNote ? `${existing.sanctionNote}\n${entryLine}` : entryLine;
+  } else {
+    combinedRemarks = remarkText;
+  }
+
+  const item = {
+    reconKey,
+    ddoCode: row.ddoCode,
+    reconDate: row.date,
+    hoa: row.hoa,
+    amount: finalAmount,
+    voucherNo,
+    sanctionNote: combinedRemarks,
+    updatedAt: new Date().toISOString(),
+    updatedBy: currentUser?.id || null
+  };
+
+  await putReconStore('nullifications', [item], false);
+  reconNullifications[reconKey] = item;
+
+  try {
+    await supabaseClient.from('recon_nullifications').upsert([{
+      recon_key: item.reconKey,
+      ddo_code: item.ddoCode,
+      recon_date: item.reconDate,
+      hoa: item.hoa,
+      amount: item.amount,
+      voucher_no: item.voucherNo || null,
+      remarks: item.sanctionNote,
+      updated_by: item.updatedBy,
+      updated_at: item.updatedAt
+    }], { onConflict: 'recon_key' });
+  } catch (dbErr) {
+    console.warn('Supabase recon_nullifications sync skipped:', dbErr?.message || dbErr);
+  }
+
+  closeReconNullifyModal();
+  renderTreasuryElekhaComparison();
+}
+
+function resetTreasuryElekhaFilters() {
+  ['teFilterDdo', 'teDateFrom', 'teDateTo', 'teHoaSearchInput'].forEach(id => { if ($(id)) $(id).value = ''; });
+  if ($('teReportMode')) $('teReportMode').value = 'detailed';
+  setAllTeHoas(true);
+}
+
+let reconPreviewState = { reportType: 'comparison', zoom: 1.0 };
+
+function adjustReconPreviewZoom(delta) {
+  reconPreviewState.zoom = Math.min(2.0, Math.max(0.5, Number((reconPreviewState.zoom + delta).toFixed(2))));
+  applyReconPreviewZoom();
+}
+
+function resetReconPreviewZoom() {
+  reconPreviewState.zoom = 1.0;
+  applyReconPreviewZoom();
+}
+
+function applyReconPreviewZoom() {
+  const wrap = $('reconPreviewZoomWrapper');
+  const badge = $('reconPreviewZoomBadge');
+  if (wrap) wrap.style.transform = `scale(${reconPreviewState.zoom})`;
+  if (badge) badge.innerText = `${Math.round(reconPreviewState.zoom * 100)}%`;
+}
+
+function openReconPreviewModal(reportType = 'comparison') {
+  reconPreviewState.reportType = reportType;
+  reconPreviewState.zoom = 1.0;
+  applyReconPreviewZoom();
+
+  const esc = escapeMonthlyReportHtml;
+  const money = v => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const area = $('reconPreviewPrintableArea');
+  const titleEl = $('reconPreviewModalTitle');
+  const subEl = $('reconPreviewModalSubtitle');
+  if (!area) return;
+
+  const generatedStr = new Date().toLocaleString('en-IN');
+
+  if (reportType === 'monthwise') {
+    const rows = [...reconMonthWiseViewRows];
+    if (!rows.length) return alert('No month-wise records available for preview.');
+    titleEl.innerText = 'Month-Wise Treasury (+ TE) vs. eLekha Comparison — Preview';
+    subEl.innerText = `Rows: ${rows.length} | Generated: ${generatedStr}`;
+    const tot = rows.reduce((s, r) => ({
+      tr: s.tr + r.treasuryAmount, el: s.el + r.elekhaAmount,
+      raw: s.raw + r.rawDiff, nul: s.nul + r.nullifiedAmt, net: s.net + r.pendingNetDiff
+    }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">MONTH-WISE TREASURY (+ TE) VS. eLEKHA COMPARISON REPORT</div>
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)} | Total Rows: ${rows.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Month</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO Code &amp; Name</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Function Head Description</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Treasury + TE (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">eLekha (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Raw Diff (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Nullified (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Pending Net (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.month)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode)} - ${esc(r.ddoName)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.hoa)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.headDesc || '-')}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.treasuryAmount)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.elekhaAmount)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.rawDiff)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.nullifiedAmt)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.pendingNetDiff)}</td>
+          </tr>`).join('')}
+          <tr style="font-weight:bold;">
+            <td colspan="4" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.tr)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.el)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.raw)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.nul)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.net)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
+  } else if (reportType === 'treasury_daywise') {
+    const rows = [...reconFilteredTreasuryRows].sort((a, b) =>
+      (a._reconDate || '').localeCompare(b._reconDate || '') ||
+      (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
+      (a.glCode || '').localeCompare(b.glCode || '')
+    );
+    if (!rows.length) return alert('No Treasury / TE rows available for preview.');
+    titleEl.innerText = 'Day-Wise Treasury & TE Data Report — Preview';
+    subEl.innerText = `Rows: ${rows.length} | Generated: ${generatedStr}`;
+    const totAmt = rows.reduce((s, r) => s + r._signedAmt, 0);
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">DAY-WISE TREASURY &amp; TRANSFER ENTRY (TE) REPORT</div>
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)} | Total Records: ${rows.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Posting / Created Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Src / Txn Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Source</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO / Office</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Type</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">GL Code</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Account Description</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Amount (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._postingDate || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._srcTxnDate || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._dataSource)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._ddoCode)} - ${esc(r.officeName || r._ddoName)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.receiptType || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.glCode || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.accountDescription || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._normHoa || r.hoa || '-')}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r._signedAmt)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r._displayRemarks || '-')}</td>
+          </tr>`).join('')}
+          <tr style="font-weight:bold;">
+            <td colspan="8" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(totAmt)}</td>
+            <td style="border:1px solid #000; padding:4px;"></td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
+  } else if (reportType === 'elekha_daywise') {
+    const rows = [...reconFilteredElekhaRows].sort((a, b) =>
+      (a.fromDate || '').localeCompare(b.fromDate || '') ||
+      (a.ddoCode || '').localeCompare(b.ddoCode || '') ||
+      (a.hoa || '').localeCompare(b.hoa || '')
+    );
+    if (!rows.length) return alert('No eLekha rows available for preview.');
+    titleEl.innerText = 'Day-Wise eLekha Data Report — Preview';
+    subEl.innerText = `Rows: ${rows.length} | Generated: ${generatedStr}`;
+    const tot = rows.reduce((s, r) => ({
+      exp: s.exp + (Number(r.expenditure) || 0),
+      bal: s.bal + (Number(r.balance) || 0)
+    }), { exp: 0, bal: 0 });
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">DAY-WISE eLEKHA DATA REPORT</div>
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)} | Total Records: ${rows.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">From Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO Code &amp; Name</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Function Head Description</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Expenditure (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Balance (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.fromDate || r.toDate || '-')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode || 'UNMAPPED')} - ${esc(r.ddoName || '')}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(normalizeHoa13Or15(r.hoa))}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.functionHeadDesc || '-')}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.expenditure)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.balance)}</td>
+          </tr>`).join('')}
+          <tr style="font-weight:bold;">
+            <td colspan="4" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.exp)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.bal)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
+  } else {
+    let rows = [...reconLatestViewRows];
+    if (reportType === 'sanction') {
+      rows = rows.filter(r => r.isManuallyNullified || r.isPendingRecon || Math.abs(r.nullifiedAmt) >= 0.01);
+    }
+    if (!rows.length) return alert('No reconciliation records to preview for the selected filters.');
+    const label = reportType === 'sanction' ? 'Sanction Report (Nullified & Pending)' : 'Treasury (+ TE) vs. eLekha Reconciliation Report';
+    titleEl.innerText = `${label} — Preview`;
+    subEl.innerText = `Rows: ${rows.length} | Generated: ${generatedStr}`;
+
+    const splitByDdo = Boolean($('teDdoSplitExport')?.checked);
+    const ddoGroups = new Map();
+    rows.forEach(r => {
+      const k = `${r.ddoCode} - ${r.ddoName}`;
+      if (!ddoGroups.has(k)) ddoGroups.set(k, []);
+      ddoGroups.get(k).push(r);
+    });
+    const sections = splitByDdo ? [...ddoGroups.entries()] : [['All DDOs', rows]];
+
+    area.innerHTML = sections.map(([ddoTitle, gRows], idx) => {
+      const tot = gRows.reduce((s, r) => ({
+        tr: s.tr + r.treasuryAmount,
+        el: s.el + r.elekhaAmount,
+        raw: s.raw + r.rawDiff,
+        nul: s.nul + r.nullifiedAmt,
+        net: s.net + r.pendingNetDiff
+      }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+      return `
+        <div style="${idx > 0 ? 'page-break-before: always; margin-top: 20px; border-top: 2px dashed #666; padding-top: 14px;' : ''}">
+          <div style="text-align:center; margin-bottom:8px;">
+            <div style="font-weight:bold; font-size:11pt;">${esc(label)}</div>
+            <div style="font-size:10pt;">DDO: ${esc(ddoTitle)} | Generated: ${esc(generatedStr)}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+            <thead>
+              <tr>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">DDO</th>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">Posting/From</th>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">Src/Txn Date</th>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">Function Head Description</th>
+                <th style="border:1px solid #000; padding:4px; text-align:right;">Treasury + TE (₹)</th>
+                <th style="border:1px solid #000; padding:4px; text-align:right;">eLekha (₹)</th>
+                <th style="border:1px solid #000; padding:4px; text-align:right;">Raw Diff (₹)</th>
+                <th style="border:1px solid #000; padding:4px; text-align:right;">Nullified (₹)</th>
+                <th style="border:1px solid #000; padding:4px; text-align:right;">Pending Net (₹)</th>
+                <th style="border:1px solid #000; padding:4px; text-align:left;">Remarks / Comments</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${gRows.map(r => {
+                const remParts = [];
+                if (r.adj) remParts.push(`${r.adj.sanctionNote}${r.adj.voucherNo ? ` [Ref:${r.adj.voucherNo}]` : ''}`);
+                if (r.teRemarksText) remParts.push(r.teRemarksText);
+                if (!remParts.length) {
+                  remParts.push(r.isPendingRecon ? (r.suggestions.join(' | ') || 'Pending reconciliation') : 'Tallied');
+                }
+                const rem = remParts.join(' | ');
+                return `<tr>
+                  <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode)}</td>
+                  <td style="border:1px solid #000; padding:4px; white-space:nowrap;">${esc(r.date)}</td>
+                  <td style="border:1px solid #000; padding:4px; white-space:nowrap;">${esc(r.srcDatesText || r.date)}</td>
+                  <td style="border:1px solid #000; padding:4px;">${esc(r.hoa)}</td>
+                  <td style="border:1px solid #000; padding:4px;">${esc(r.headDesc || '-')}</td>
+                  <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.treasuryAmount)}</td>
+                  <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.elekhaAmount)}</td>
+                  <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.rawDiff)}</td>
+                  <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.nullifiedAmt)}</td>
+                  <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.pendingNetDiff)}</td>
+                  <td style="border:1px solid #000; padding:4px; white-space:pre-wrap;">${esc(rem)}</td>
+                </tr>`;
+              }).join('')}
+              <tr style="font-weight:bold;">
+                <td colspan="5" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.tr)}</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.el)}</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.raw)}</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.nul)}</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.net)}</td>
+                <td style="border:1px solid #000; padding:4px;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }).join('') + `<div style="text-align:center; margin-top:12px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>`;
+  }
+
+  $('reconReportPreviewModal')?.classList.remove('hidden');
+}
+
+function closeReconPreviewModal() {
+  $('reconReportPreviewModal')?.classList.add('hidden');
+}
+
+function printReconPreviewContent() {
+  const html = $('reconPreviewPrintableArea')?.innerHTML || '';
+  if (!html) return;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const win = window.open('', '_blank', 'width=1150,height=850');
+  if (!win) return alert('Please allow pop-ups to print the report.');
+  win.document.open();
+  win.document.write(`<!DOCTYPE html><html><head><title>Print Report</title><style>
+    @page { size: A4 ${orientation}; margin: 10mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10pt; color: #000; margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+    th, td { border: 1px solid #000; padding: 3.5px 4px; }
+  </style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+  win.document.close();
+}
+
+function downloadReconPreviewPdf() {
+  const rt = reconPreviewState.reportType;
+  if (rt === 'monthwise') exportMonthWiseRecon('pdf');
+  else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'pdf');
+  else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'pdf');
+  else exportDdoWiseRecon(rt === 'sanction' ? 'sanction' : 'current', 'pdf');
+}
+
+function downloadReconPreviewExcel() {
+  const rt = reconPreviewState.reportType;
+  if (rt === 'monthwise') exportMonthWiseRecon('excel');
+  else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'excel');
+  else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'excel');
+  else exportDdoWiseRecon(rt === 'sanction' ? 'sanction' : 'current', 'excel');
+}
+
+function exportMonthWiseRecon(format = 'excel') {
+  const rows = [...reconMonthWiseViewRows];
+  if (!rows.length) return alert('No month-wise records to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+  const headers = ['Month', 'DDO Code', 'DDO Name', 'HOA', 'Function Head Description', 'Treasury + TE (₹)', 'eLekha (₹)', 'Raw Diff (₹)', 'Nullified (₹)', 'Pending Net Diff (₹)'];
+  const data = rows.map(r => [r.month, r.ddoCode, r.ddoName, r.hoa, r.headDesc || '', Number(r.treasuryAmount.toFixed(2)), Number(r.elekhaAmount.toFixed(2)), Number(r.rawDiff.toFixed(2)), Number(r.nullifiedAmt.toFixed(2)), Number(r.pendingNetDiff.toFixed(2))]);
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount, el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff, nul: s.nul + r.nullifiedAmt, net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+  const totRow = ['TOTAL', '', '', '', '', Number(tot.tr.toFixed(2)), Number(tot.el.toFixed(2)), Number(tot.raw.toFixed(2)), Number(tot.nul.toFixed(2)), Number(tot.net.toFixed(2))];
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...data, totRow, [], ['*** END OF STATEMENT ***']]), 'MonthWise_Comparison');
+    XLSX.writeFile(wb, `MonthWise_Treasury_TE_eLekha_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('Month-Wise Treasury (+ TE) vs. eLekha Comparison Report', m, 26);
+  doc.autoTable({
+    startY: 34, head: [headers],
+    body: [...data.map(r => r.map((v, i) => i >= 5 ? Number(v).toFixed(2) : String(v))), totRow.map((v, i) => i >= 5 ? Number(v).toFixed(2) : String(v))],
+    theme: 'plain', tableWidth: pw - m * 2,
+    styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+    headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+    margin: { top: 24, bottom: 26, left: m, right: m }
+  });
+  const pc = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+  doc.save(`MonthWise_Treasury_TE_eLekha_${stamp}.pdf`);
+}
+
+function exportSeparateDayWiseDataset(side, format = 'excel') {
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (side === 'treasury') {
+    const rows = [...reconFilteredTreasuryRows].sort((a, b) =>
+      (a._reconDate || '').localeCompare(b._reconDate || '') ||
+      (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
+      (a.glCode || '').localeCompare(b.glCode || '')
+    );
+    if (!rows.length) return alert('No Treasury / TE rows to export.');
+    const headers = ['Posting / Created Date', 'Src / Txn Date', 'Source', 'DDO Code', 'Office Name', 'Type', 'GL Code', 'Account Description', 'HOA', 'Amount (₹)', 'Remarks'];
+    const data = rows.map(r => [r._postingDate || '', r._srcTxnDate || '', r._dataSource, r._ddoCode, r.officeName || r._ddoName, r.receiptType || '', r.glCode || '', r.accountDescription || '', r._normHoa || r.hoa || '', Number(r._signedAmt.toFixed(2)), r._displayRemarks || '']);
+    const totAmt = data.reduce((s, r) => s + r[9], 0);
+    if (format === 'excel') {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...data, ['TOTAL', '', '', '', '', '', '', '', '', Number(totAmt.toFixed(2)), ''], [], ['*** END OF STATEMENT ***']]), 'DayWise_Treasury_TE');
+      XLSX.writeFile(wb, `DayWise_Treasury_TE_Report_${stamp}.xlsx`);
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+    const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+    const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text('Day-Wise Treasury & Transfer Entry (TE) Report', m, 26);
+    doc.autoTable({
+      startY: 34, head: [headers], body: [...data.map(r => r.map((v, i) => i === 9 ? Number(v).toFixed(2) : String(v))), ['TOTAL', '', '', '', '', '', '', '', '', totAmt.toFixed(2), '']],
+      theme: 'plain', tableWidth: pw - m * 2,
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+      headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+      margin: { top: 24, bottom: 26, left: m, right: m }
+    });
+    const pc = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+    doc.save(`DayWise_Treasury_TE_Report_${stamp}.pdf`);
+  } else {
+    const rows = [...reconFilteredElekhaRows].sort((a, b) =>
+      (a.fromDate || '').localeCompare(b.fromDate || '') ||
+      (a.ddoCode || '').localeCompare(b.ddoCode || '') ||
+      (a.hoa || '').localeCompare(b.hoa || '')
+    );
+    if (!rows.length) return alert('No eLekha rows to export.');
+    const headers = ['From Date', 'DDO Code', 'DDO Name', 'HOA', 'Function Head Description', 'Expenditure (₹)', 'Balance (₹)'];
+    const data = rows.map(r => [r.fromDate || r.toDate || '', r.ddoCode || '', r.ddoName || '', normalizeHoa13Or15(r.hoa), r.functionHeadDesc || '', Number((Number(r.expenditure) || 0).toFixed(2)), Number((Number(r.balance) || 0).toFixed(2))]);
+    const totExp = data.reduce((s, r) => s + r[5], 0);
+    const totBal = data.reduce((s, r) => s + r[6], 0);
+    if (format === 'excel') {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...data, ['TOTAL', '', '', '', '', Number(totExp.toFixed(2)), Number(totBal.toFixed(2))], [], ['*** END OF STATEMENT ***']]), 'DayWise_eLekha');
+      XLSX.writeFile(wb, `DayWise_eLekha_Report_${stamp}.xlsx`);
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+    const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+    const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text('Day-Wise eLekha Data Report', m, 26);
+    doc.autoTable({
+      startY: 34, head: [headers], body: [...data.map(r => r.map((v, i) => (i === 5 || i === 6) ? Number(v).toFixed(2) : String(v))), ['TOTAL', '', '', '', '', totExp.toFixed(2), totBal.toFixed(2)]],
+      theme: 'plain', tableWidth: pw - m * 2,
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+      headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+      margin: { top: 24, bottom: 26, left: m, right: m }
+    });
+    const pc = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+    doc.save(`DayWise_eLekha_Report_${stamp}.pdf`);
+  }
+}
+
+function exportDdoWiseRecon(exportKind = 'current', format = 'excel') {
+  let rows = [...reconLatestViewRows];
+  if (exportKind === 'sanction') {
+    rows = rows.filter(r => r.isManuallyNullified || r.isPendingRecon || Math.abs(r.nullifiedAmt) >= 0.01);
+  }
+  if (!rows.length) return alert('No rows to export for this selection.');
+
+  const splitByDdo = Boolean($('teDdoSplitExport')?.checked);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const tag = exportKind === 'sanction' ? 'Sanction_Nullified_Pending' : ($('teReportMode')?.value || 'Detailed');
+  const headers = ['DDO Code', 'DDO Name', 'Posting / From Date', 'Src / Txn Date(s)', 'HOA', 'Function Head Description', 'Treasury + TE (₹)', 'eLekha (₹)', 'Raw Diff (₹)', 'Nullified (₹)', 'Pending Net (₹)', 'Remarks / Comments'];
+
+  const getRemarksStr = r => {
+    const parts = [];
+    if (r.adj) parts.push(`${r.adj.sanctionNote}${r.adj.voucherNo ? ` [Ref:${r.adj.voucherNo}]` : ''}`);
+    if (r.teRemarksText) parts.push(r.teRemarksText);
+    if (!parts.length) parts.push(r.isPendingRecon ? (r.suggestions.join(' | ') || 'Pending reconciliation') : 'Tallied');
+    return parts.join(' | ');
+  };
+
+  const toRow = r => [
+    r.ddoCode, r.ddoName, r.date, r.srcDatesText || r.date, r.hoa, r.headDesc || '',
+    Number(r.treasuryAmount.toFixed(2)), Number(r.elekhaAmount.toFixed(2)),
+    Number(r.rawDiff.toFixed(2)), Number(r.nullifiedAmt.toFixed(2)), Number(r.pendingNetDiff.toFixed(2)),
+    getRemarksStr(r)
+  ];
+
+  const ddoGroups = new Map();
+  rows.forEach(r => {
+    const key = `${r.ddoCode} - ${r.ddoName}`;
+    if (!ddoGroups.has(key)) ddoGroups.set(key, []);
+    ddoGroups.get(key).push(r);
+  });
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    const buildSheet = (sheetRows) => {
+      const tot = sheetRows.reduce((s, r) => ({
+        tr: s.tr + r.treasuryAmount, el: s.el + r.elekhaAmount,
+        raw: s.raw + r.rawDiff, nul: s.nul + r.nullifiedAmt, net: s.net + r.pendingNetDiff
+      }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+      const ws = XLSX.utils.aoa_to_sheet([
+        headers,
+        ...sheetRows.map(toRow),
+        ['TOTAL', '', '', '', '', '', Number(tot.tr.toFixed(2)), Number(tot.el.toFixed(2)), Number(tot.raw.toFixed(2)), Number(tot.nul.toFixed(2)), Number(tot.net.toFixed(2)), ''],
+        [],
+        ['*** END OF STATEMENT ***']
+      ]);
+      ws['!cols'] = [
+        { wch: 11 }, { wch: 22 }, { wch: 13 }, { wch: 15 }, { wch: 17 }, { wch: 26 },
+        { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 44 }
+      ];
+      return ws;
+    };
+    XLSX.utils.book_append_sheet(wb, buildSheet(rows), 'Consolidated_DDOs');
+    if (splitByDdo) {
+      ddoGroups.forEach((gRows, gLabel) => {
+        const sheetName = gLabel.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'DDO';
+        XLSX.utils.book_append_sheet(wb, buildSheet(gRows), sheetName);
+      });
+    }
+    XLSX.writeFile(wb, `DDO_Wise_Recon_${tag}_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 24;
+  const usableWidth = pageWidth - margin * 2;
+  const sections = splitByDdo ? [...ddoGroups.entries()] : [['All DDOs', rows]];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+
+  const plainHeaders = ['DDO', 'Post/From', 'Src/Txn', 'HOA', 'Head Desc', 'Treasury+TE', 'eLekha', 'Raw Diff', 'Nullified', 'Pending', 'Remarks / Comments'];
+  const toPlainRow = r => [
+    String(r.ddoCode || ''),
+    String(r.date || ''),
+    String(r.srcDatesText || r.date || ''),
+    String(r.hoa || ''),
+    String(r.headDesc || ''),
+    r.treasuryAmount.toFixed(2),
+    r.elekhaAmount.toFixed(2),
+    r.rawDiff.toFixed(2),
+    r.nullifiedAmt.toFixed(2),
+    r.pendingNetDiff.toFixed(2),
+    getRemarksStr(r)
+  ];
+
+  sections.forEach(([ddoTitle, gRows], idx) => {
+    if (idx > 0) doc.addPage();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(`Treasury (+ TE) vs eLekha (${tag}) - ${ddoTitle}`, margin, 26);
+
+    const tot = gRows.reduce((s, r) => ({
+      tr: s.tr + r.treasuryAmount,
+      el: s.el + r.elekhaAmount,
+      raw: s.raw + r.rawDiff,
+      nul: s.nul + r.nullifiedAmt,
+      net: s.net + r.pendingNetDiff
+    }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+    const bodyRows = [
+      ...gRows.map(toPlainRow),
+      ['TOTAL', '', '', '', '', tot.tr.toFixed(2), tot.el.toFixed(2), tot.raw.toFixed(2), tot.nul.toFixed(2), tot.net.toFixed(2), '']
+    ];
+
+    doc.autoTable({
+      startY: 34,
+      head: [plainHeaders],
+      body: bodyRows,
+      theme: 'plain',
+      tableWidth: usableWidth,
+      styles: {
+        font: 'helvetica',
+        fontSize: 10,
+        cellPadding: 2.2,
+        overflow: 'linebreak',
+        textColor: [0, 0, 0],
+        fillColor: false,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.35
+      },
+      headStyles: {
+        fontStyle: 'bold',
+        fillColor: false,
+        textColor: [0, 0, 0]
+      },
+      columnStyles: {
+        0: { cellWidth: usableWidth * 0.065 },
+        1: { cellWidth: usableWidth * 0.085 },
+        2: { cellWidth: usableWidth * 0.085 },
+        3: { cellWidth: usableWidth * 0.11 },
+        4: { cellWidth: usableWidth * 0.13 },
+        5: { cellWidth: usableWidth * 0.085, halign: 'right' },
+        6: { cellWidth: usableWidth * 0.085, halign: 'right' },
+        7: { cellWidth: usableWidth * 0.075, halign: 'right' },
+        8: { cellWidth: usableWidth * 0.075, halign: 'right' },
+        9: { cellWidth: usableWidth * 0.08, halign: 'right' },
+        10: { cellWidth: usableWidth * 0.165 }
+      },
+      didParseCell(cell) {
+        if (cell.section === 'body' && cell.row.index === gRows.length) {
+          cell.cell.styles.fontStyle = 'bold';
+        }
+      },
+      margin: { top: 24, bottom: 26, left: margin, right: margin }
+    });
+  });
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`Page ${p} of ${pageCount}`, pageWidth - margin, pageHeight - 12, { align: 'right' });
+  }
+  doc.save(`DDO_Wise_Recon_${tag}_${stamp}.pdf`);
+}
+
+async function loadOfficeMasterConfig() {
+  const { data, error } = await supabaseClient
+    .from('offices')
+    .select('id, office_name, office_id, ddo_code, ddo_name, short_code, sender_designation, sender_division, sender_address, recipient_designation, recipient_division, recipient_address')
+    .order('office_name', { ascending: true });
+  if (error) throw error;
+  officeMasterRecords = (data || []).map(row => ({
+    ...row,
+    office_name: String(row.office_name || '').trim(),
+    office_id: row.office_id ? String(row.office_id).trim() : '',
+    ddo_code: row.ddo_code ? String(row.ddo_code).trim() : '',
+    ddo_name: row.ddo_name ? String(row.ddo_name).trim() : ''
+  }));
+  return officeMasterRecords;
+}
+
+async function loadOfficeMasterRecords() {
+  if (!assertSuperadminForOfficeMaster()) return;
+  const tbody = $('officeMasterTableBody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-3 text-center text-slate-400">Loading offices...</td></tr>';
+  try {
+    const offices = await loadOfficeMasterConfig();
+    const escape = escapeMonthlyReportHtml;
+    if (!tbody) return;
+    tbody.innerHTML = offices.length ? offices.map(office => `<tr class="border-b border-slate-100 hover:bg-amber-50/50">
+      <td class="p-2 font-semibold">${escape(office.office_name)}</td>
+      <td class="p-2 font-mono">${escape(office.office_id || '—')}</td>
+      <td class="p-2 font-mono">${escape(office.ddo_code ? `${office.ddo_code}${office.ddo_name ? ` (${office.ddo_name})` : ''}` : '—')}</td>
+      <td class="p-2 font-mono font-bold">${escape(office.short_code || '—')}</td>
+      <td class="p-2">${escape([office.sender_designation, office.sender_division, office.sender_address].filter(Boolean).join(', ') || '—')}</td>
+      <td class="p-2">${escape([office.recipient_designation, office.recipient_division, office.recipient_address].filter(Boolean).join(', ') || '—')}</td>
+      <td class="p-2 text-center whitespace-nowrap">
+        <button type="button" onclick="editOfficeMasterRecord('${escape(office.id)}')" class="bg-amber-100 hover:bg-amber-200 px-2 py-1 rounded font-bold">Edit</button>
+        <button type="button" onclick="deleteOfficeMasterRecord('${escape(office.id)}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-2 py-1 rounded font-bold">Remove</button>
+      </td>
+    </tr>`).join('') : '<tr><td colspan="7" class="p-3 text-center text-slate-400">No office records found.</td></tr>';
+  } catch (error) {
+    console.error('Office master load failed:', error);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-rose-600">${escapeMonthlyReportHtml(error.message)}. Run the migration SQL above.</td></tr>`;
+  }
+}
+
+function resetOfficeMasterForm() {
+  $('officeMasterForm')?.reset();
+  if ($('officeMasterEditingId')) $('officeMasterEditingId').value = '';
+  $('officeMasterCancelEdit')?.classList.add('hidden');
+  if ($('officeMasterSaveButton')) $('officeMasterSaveButton').innerText = 'Save Office';
+  if ($('officeMasterName')) $('officeMasterName').disabled = false;
+}
+
+function editOfficeMasterRecord(id) {
+  if (!assertSuperadminForOfficeMaster()) return;
+  const office = officeMasterRecords.find(row => String(row.id) === String(id));
+  if (!office) return alert('Office record not found. Refresh and try again.');
+  $('officeMasterEditingId').value = office.id;
+  $('officeMasterName').value = office.office_name || '';
+  $('officeMasterName').disabled = false;
+  $('officeMasterOfficeId').value = office.office_id || '';
+  $('officeMasterDdoCode').value = office.ddo_code || '';
+  $('officeMasterDdoName').value = office.ddo_name || '';
+  $('officeMasterCode').value = office.short_code || '';
+  $('officeMasterSenderDesignation').value = office.sender_designation || '';
+  $('officeMasterSenderDivision').value = office.sender_division || '';
+  $('officeMasterSenderAddress').value = office.sender_address || '';
+  $('officeMasterRecipientDesignation').value = office.recipient_designation || '';
+  $('officeMasterRecipientDivision').value = office.recipient_division || '';
+  $('officeMasterRecipientAddress').value = office.recipient_address || '';
+  $('officeMasterCancelEdit').classList.remove('hidden');
+  $('officeMasterSaveButton').innerText = 'Update Office';
+  $('officeMasterName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function saveOfficeMasterRecord(event) {
+  event.preventDefault();
+  if (!assertSuperadminForOfficeMaster()) return;
+  const editingId = ($('officeMasterEditingId')?.value || '').trim();
+  const payload = {
+    office_name: $('officeMasterName').value.trim(),
+    office_id: $('officeMasterOfficeId').value.trim() || null,
+    ddo_code: $('officeMasterDdoCode').value.trim() || null,
+    ddo_name: $('officeMasterDdoName').value.trim().toUpperCase() || null,
+    short_code: $('officeMasterCode').value.trim().toUpperCase(),
+    sender_designation: $('officeMasterSenderDesignation').value.trim() || null,
+    sender_division: $('officeMasterSenderDivision').value.trim() || null,
+    sender_address: $('officeMasterSenderAddress').value.trim() || null,
+    recipient_designation: $('officeMasterRecipientDesignation').value.trim() || null,
+    recipient_division: $('officeMasterRecipientDivision').value.trim() || null,
+    recipient_address: $('officeMasterRecipientAddress').value.trim() || null
+  };
+  if (!payload.office_name || !/^[A-Z0-9]{3}$/.test(payload.short_code)) {
+    return alert('Enter an office name and an exactly 3-character alphanumeric short code.');
+  }
+
+  const button = $('officeMasterSaveButton');
+  button.disabled = true;
+  try {
+    let targetId = editingId;
+    if (!targetId) {
+      const { data: existingByName } = await supabaseClient
+        .from('offices')
+        .select('id')
+        .ilike('office_name', payload.office_name)
+        .maybeSingle();
+      if (existingByName?.id) targetId = existingByName.id;
+    }
+
+    const response = targetId
+      ? await supabaseClient.from('offices').update(payload).eq('id', targetId).select()
+      : await supabaseClient.from('offices').insert([payload]).select();
+
+    if (response.error) throw response.error;
+    if (!response.data || !response.data.length) {
+      throw new Error('No row was updated. Check Supabase RLS policies and table columns.');
+    }
+
+    resetOfficeMasterForm();
+    await loadOfficeMasterRecords();
+    await loadFilterDropdowns();
+    if (typeof populateCentVfnOfficeFilters === 'function') populateCentVfnOfficeFilters();
+    if (typeof populateTeFiltersAndHoaDescriptions === 'function') populateTeFiltersAndHoaDescriptions();
+    if (typeof renderTreasuryElekhaComparison === 'function') renderTreasuryElekhaComparison();
+    alert('Office details saved and populated.');
+  } catch (error) {
+    alert(`Could not save office details: ${error.message}`);
+  } finally {
+    button.disabled = false;
+  }
 }
 
   </script>
