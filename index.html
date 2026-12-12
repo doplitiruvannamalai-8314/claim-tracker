@@ -158,6 +158,9 @@
           <button type="button" id="tabBtnClaimsHub" onclick="showTab('claimsHub')" class="tab-btn bg-white text-slate-700 border border-amber-300 px-4 py-1.5 rounded-lg font-semibold text-xs hover:bg-amber-100/50 cursor-pointer flex items-center gap-1.5">
             📋 Refund Claims Management
           </button>
+          <button type="button" id="tabBtnReconHub" onclick="showTab('reconHub')" class="tab-btn bg-white text-slate-700 border border-amber-300 px-4 py-1.5 rounded-lg font-semibold text-xs hover:bg-amber-100/50 cursor-pointer flex items-center gap-1.5">
+            ⚖️ Treasury vs. eLekha Reconciliation
+          </button>
           <button type="button" id="monthlyReportsTabBtn" onclick="showTab('monthlyReports')" class="tab-btn bg-white text-slate-700 border border-amber-300 px-4 py-1.5 rounded-lg font-semibold text-xs hover:bg-amber-100/50 cursor-pointer flex items-center gap-1.5">
             📅 Monthly Reports
           </button>
@@ -1037,7 +1040,7 @@
   <div class="flex items-center gap-2 border-b border-amber-200 pb-2" role="tablist" aria-label="Monthly report pages">
     <button type="button" id="monthlyBookingTabBtn" onclick="showMonthlyReportPane('booking')" role="tab" aria-selected="true" class="px-3 py-1.5 rounded-lg bg-postRed-600 text-white font-bold">📅 eMO Booking Reports</button>
     <button type="button" id="monthlyReceiptsTabBtn" onclick="showMonthlyReportPane('receipts')" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 font-bold">🧾 Receipts &amp; Payments Analysis</button>
-    <button type="button" id="monthlyReconTabBtn" onclick="showMonthlyReportPane('recon')" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 font-bold">⚖️ Treasury vs. eLekha Reconciliation</button>
+
   </div>
   <div id="monthlyBookingPane" class="space-y-4">
   <div class="flex justify-between items-center flex-wrap gap-2 border-b pb-2 border-amber-200">
@@ -1283,300 +1286,441 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
   </section>
   </div>
 
-  <div id="monthlyReconPane" class="hidden space-y-4">
-    <section id="treasuryElekhaSection" class="border-2 border-postRed-200 rounded-xl overflow-hidden bg-white">
-      <div class="p-3 bg-postRed-50 border-b border-postRed-200 flex justify-between items-center flex-wrap gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury vs. eLekha HOA-Wise Reconciliation (DDO-Wise)</h3>
-          <p class="text-[11px] text-slate-600">Local-first reconciliation by DDO (mapped via Office Master), Posting Date / FromDate, and 13/15-digit Function Head (HOA).</p>
-        </div>
-        <div class="flex items-center gap-1.5 flex-wrap text-xs">
-          <input type="file" id="reconTreasuryFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTreasuryFiles(event)">
-          <input type="file" id="reconTreasuryFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTreasuryFiles(event)">
-          <input type="file" id="reconElekhaFilesInput" accept=".xlsx,.xls,.csv" multiple class="hidden" onchange="importReconElekhaFiles(event)">
-          <input type="file" id="reconElekhaFolderInput" accept=".xlsx,.xls,.csv" multiple webkitdirectory directory class="hidden" onchange="importReconElekhaFiles(event)">
-          <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
-          <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
-
-          <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Treasury Files</button>
-          <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
-          <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Transfer Entry (TE) Files</button>
-          <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 TE Folder</button>
-          <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 eLekha Files</button>
-          <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
-        </div>
-      </div>
-
-      <!-- SEPARATE LOCAL & DB CONTROLS FOR TREASURY, TRANSFER ENTRY (TE), AND ELEKHA DATA -->
-      <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
-        <div class="bg-white border border-emerald-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="font-bold text-emerald-900 block">Treasury Data Controls</span>
-            <span id="reconTreasuryCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <button type="button" onclick="saveReconTreasuryToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
-            <button type="button" onclick="loadReconLocalData('treasury')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
-            <button type="button" onclick="loadReconTreasuryFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
-            <button type="button" onclick="deleteReconTreasuryFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
-          </div>
-        </div>
-
-        <div class="bg-white border border-amber-300 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="font-bold text-amber-900 block">Transfer Entry (TE) Controls</span>
-            <span id="reconTeCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <button type="button" onclick="saveReconTeToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
-            <button type="button" onclick="loadReconLocalData('te')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
-            <button type="button" onclick="loadReconTeFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
-            <button type="button" onclick="deleteReconTeFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
-          </div>
-        </div>
-
-        <div class="bg-white border border-rose-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="font-bold text-rose-900 block">eLekha Data Controls</span>
-            <span id="reconElekhaCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <button type="button" onclick="saveReconElekhaToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
-            <button type="button" onclick="loadReconLocalData('elekha')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
-            <button type="button" onclick="loadReconElekhaFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
-            <button type="button" onclick="deleteReconElekhaFromDb()" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-3 space-y-3">
-        <p id="reconStatusBanner" class="text-[11px] text-slate-600 font-semibold">Both Treasury and eLekha imports are stored locally in IndexedDB and reconciled automatically.</p>
-
-        <!-- FILTERS: DDO, MULTI-FUNCTION HEAD (HOA), DATES, REPORT TYPE -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
-          <div>
-            <label for="teFilterDdo" class="block font-bold text-slate-700 mb-0.5">DDO (Office Master)</label>
-            <select id="teFilterDdo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-              <option value="">All DDOs</option>
-            </select>
-          </div>
-
-          <!-- MULTI-SELECT FUNCTION HEAD / HOA WITH DESCRIPTION -->
-          <div class="lg:col-span-2">
-            <details class="relative rounded border border-slate-300 bg-white">
-              <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
-                <span id="teHoaMultiSummary">Function Heads / HOAs (All Selected)</span>
-                <span aria-hidden="true">▾</span>
-              </summary>
-              <div class="border-t border-slate-200 p-2 space-y-1.5">
-                <input type="search" id="teHoaSearchInput" oninput="filterTeHoaChecklist()" placeholder="Search HOA or Function Head Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
-                <div class="flex justify-between text-[10px]">
-                  <button type="button" onclick="setAllTeHoas(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
-                  <button type="button" onclick="setAllTeHoas(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
-                </div>
-                <div id="teHoaChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
-                  <p class="text-slate-400">Import Treasury and eLekha data to populate HOAs.</p>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div>
-            <label for="teDateFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
-            <input type="date" id="teDateFrom" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-          </div>
-          <div>
-            <label for="teDateTo" class="block font-bold text-slate-700 mb-0.5">To Date</label>
-            <input type="date" id="teDateTo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-          </div>
-          <div>
-            <label for="teReportMode" class="block font-bold text-postRed-900 mb-0.5">Report / Sanction Scope</label>
-            <select id="teReportMode" onchange="renderTreasuryElekhaComparison()" class="w-full border-2 border-postGold-400 p-1.5 rounded bg-white font-bold">
-              <option value="detailed">Detailed Day-Wise Report</option>
-              <option value="diff_only">Difference-Only Day-Wise Report</option>
-              <option value="nullified_only">Manually Nullified (Sanction Report)</option>
-              <option value="pending_only">Reconciliation Pending (Sanction Report)</option>
-              <option value="nullified_and_pending">Nullified + Reconciliation Pending</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- DDO-WISE EXPORT TOOLBAR (PDF & EXCEL FOR ALL REPORT TYPES) -->
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
-          <div class="flex items-center gap-3 flex-wrap">
-            <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" id="teDdoSplitExport" checked class="accent-postRed-600">
-              <span>DDO-Wise Separate Sheets / Pages</span>
-            </label>
-            <select id="tePdfOrientation" class="border border-slate-300 rounded px-2 py-1 bg-white font-semibold">
-              <option value="landscape" selected>A4 Landscape</option>
-              <option value="portrait">A4 Portrait</option>
-            </select>
-            <button type="button" onclick="resetTreasuryElekhaFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2.5 py-1 rounded font-bold cursor-pointer">Reset Filters</button>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="openReconPreviewModal('comparison')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print Reconciliation</button>
-            <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📆 Month-Wise Comparison</button>
-            <button type="button" onclick="openReconPreviewModal('sanction')" class="bg-rose-800 hover:bg-rose-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview Sanction (Nullified/Pending)</button>
-            <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📋 Day-Wise Treasury Report</button>
-            <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📋 Day-Wise eLekha Report</button>
-            <button type="button" onclick="exportDdoWiseRecon('current', 'excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel (Current)</button>
-            <button type="button" onclick="exportDdoWiseRecon('sanction', 'excel')" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel (Sanction)</button>
-          </div>
-        </div>
-
-        <!-- SUMMARY CARDS -->
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-          <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
-            <span class="block text-[10px] text-slate-500 font-bold uppercase">Treasury Total (₹)</span>
-            <strong id="teSumTreasury" class="text-sm text-slate-900">₹0.00</strong>
-          </div>
-          <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
-            <span class="block text-[10px] text-slate-500 font-bold uppercase">eLekha Total (₹)</span>
-            <strong id="teSumElekha" class="text-sm text-blue-900">₹0.00</strong>
-          </div>
-          <div class="border border-amber-300 rounded-lg p-2 text-center bg-amber-50/40">
-            <span class="block text-[10px] text-amber-800 font-bold uppercase">Raw Difference (₹)</span>
-            <strong id="teSumRawDiff" class="text-sm text-amber-900">₹0.00</strong>
-          </div>
-          <div class="border border-emerald-300 rounded-lg p-2 text-center bg-emerald-50/40">
-            <span class="block text-[10px] text-emerald-800 font-bold uppercase">Manually Nullified (₹)</span>
-            <strong id="teSumAdjusted" class="text-sm text-emerald-900">₹0.00</strong>
-          </div>
-          <div class="border border-rose-300 rounded-lg p-2 text-center bg-rose-50/40">
-            <span class="block text-[10px] text-rose-800 font-bold uppercase">Pending Net Diff (₹)</span>
-            <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
-          </div>
-        </div>
-
-        <!-- COMPARISON TABLE -->
-        <div class="border border-slate-200 rounded-lg overflow-hidden">
-          <div class="bg-postRed-700 text-white px-3 py-2 font-bold text-xs flex justify-between items-center">
-            <span>DDO-Wise &amp; HOA-Wise Reconciliation Table</span>
-            <span id="teRowCountBadge" class="text-[11px] bg-postRed-900 px-2 py-0.5 rounded">0 rows</span>
-          </div>
-          <div class="max-h-[520px] overflow-auto">
-            <table class="w-full text-left text-[11px] border-collapse min-w-[1240px]">
-              <thead class="sticky top-0 z-10 bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
-                <tr>
-                  <th class="p-2">DDO Code &amp; Name</th>
-                  <th class="p-2">Posting / From Date</th>
-                  <th class="p-2">Src / Txn Date(s)</th>
-                  <th class="p-2">Function Head / HOA</th>
-                  <th class="p-2">Function Head Description</th>
-                  <th class="p-2 text-right">Treasury (₹)</th>
-                  <th class="p-2 text-right">eLekha (₹)</th>
-                  <th class="p-2 text-right">Raw Diff (₹)</th>
-                  <th class="p-2 text-right">Nullified (₹)</th>
-                  <th class="p-2 text-right">Pending Net (₹)</th>
-                  <th class="p-2">Possible Treasury Rows / Sanction Note</th>
-                  <th class="p-2 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody id="teComparisonBody" class="divide-y divide-slate-200">
-                <tr><td colspan="11" class="p-4 text-center text-slate-400">Import Treasury and eLekha files to compare HOA-wise.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- MONTH-WISE COMPARISON SECTION (TREASURY + TE vs. eLEKHA) -->
-        <div class="border border-teal-300 rounded-lg overflow-hidden bg-white">
-          <div class="bg-teal-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
-            <span>📆 Month-Wise Treasury (+ TE) vs. eLekha Comparison (<span id="teMonthWiseCount">0</span> rows)</span>
-            <div class="flex gap-1.5">
-              <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-white text-teal-900 hover:bg-teal-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
-              <button type="button" onclick="exportMonthWiseRecon('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
-            </div>
-          </div>
-          <div class="max-h-72 overflow-auto">
-            <table class="w-full text-left text-[11px] border-collapse min-w-[980px]">
-              <thead class="sticky top-0 bg-teal-50 text-teal-950 font-bold border-b border-teal-200">
-                <tr>
-                  <th class="p-1.5">Month (YYYY-MM)</th>
-                  <th class="p-1.5">DDO Code &amp; Name</th>
-                  <th class="p-1.5">Function Head / HOA</th>
-                  <th class="p-1.5">Function Head Description</th>
-                  <th class="p-1.5 text-right">Treasury + TE (₹)</th>
-                  <th class="p-1.5 text-right">eLekha (₹)</th>
-                  <th class="p-1.5 text-right">Raw Diff (₹)</th>
-                  <th class="p-1.5 text-right">Nullified (₹)</th>
-                  <th class="p-1.5 text-right">Pending Net Diff (₹)</th>
-                </tr>
-              </thead>
-              <tbody id="teMonthWiseBody" class="divide-y divide-slate-100">
-                <tr><td colspan="9" class="p-3 text-center text-slate-400">Import Treasury, TE, and eLekha data for month-wise comparison.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- SEPARATE DAY-WISE TREASURY (+ TE) & DAY-WISE eLEKHA LISTINGS -->
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 pt-1">
-          <!-- DAY-WISE TREASURY & TE DATA PANEL -->
-          <div class="border border-blue-200 rounded-lg overflow-hidden bg-white">
-            <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
-              <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
-              <div class="flex gap-1.5">
-                <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-white text-blue-900 hover:bg-blue-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
-                <button type="button" onclick="exportSeparateDayWiseDataset('treasury', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
-              </div>
-            </div>
-            <div class="max-h-72 overflow-auto">
-              <table class="w-full text-left text-[11px] border-collapse min-w-[920px]">
-                <thead class="sticky top-0 bg-blue-50 text-blue-950 font-bold border-b border-blue-200">
-                  <tr>
-                    <th class="p-1.5">Posting / Created Date</th>
-                    <th class="p-1.5">Src / Txn Date</th>
-                    <th class="p-1.5">Source</th>
-                    <th class="p-1.5">DDO / Office</th>
-                    <th class="p-1.5">Type</th>
-                    <th class="p-1.5">GL Code</th>
-                    <th class="p-1.5">Account Description</th>
-                    <th class="p-1.5">HOA</th>
-                    <th class="p-1.5 text-right">Amount (₹)</th>
-                    <th class="p-1.5">Remarks</th>
-                  </tr>
-                </thead>
-                <tbody id="teDayWiseTreasuryBody" class="divide-y divide-slate-100">
-                  <tr><td colspan="10" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- DAY-WISE eLEKHA DATA PANEL -->
-          <div class="border border-indigo-200 rounded-lg overflow-hidden bg-white">
-            <div class="bg-indigo-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
-              <span>📒 Day-Wise eLekha Data Listing (<span id="teDayElekhaCount">0</span> rows)</span>
-              <div class="flex gap-1.5">
-                <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-white text-indigo-900 hover:bg-indigo-50 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">👁️ Preview &amp; Print</button>
-                <button type="button" onclick="exportSeparateDayWiseDataset('elekha', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">📊 Excel</button>
-              </div>
-            </div>
-            <div class="max-h-72 overflow-auto">
-              <table class="w-full text-left text-[11px] border-collapse min-w-[760px]">
-                <thead class="sticky top-0 bg-indigo-50 text-indigo-950 font-bold border-b border-indigo-200">
-                  <tr>
-                    <th class="p-1.5">From Date</th>
-                    <th class="p-1.5">DDO Code &amp; Name</th>
-                    <th class="p-1.5">HOA</th>
-                    <th class="p-1.5">Function Head Description</th>
-                    <th class="p-1.5 text-right">Expenditure (₹)</th>
-                    <th class="p-1.5 text-right">Balance (₹)</th>
-                  </tr>
-                </thead>
-                <tbody id="teDayWiseElekhaBody" class="divide-y divide-slate-100">
-                  <tr><td colspan="6" class="p-3 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
 </div>
+
+        <!-- TAB: TREASURY VS. eLEKHA RECONCILIATION HUB (STANDALONE MODULE) -->
+        <div id="reconHubView" class="tab-content hidden space-y-3">
+          <!-- SUB-TAB BAR (LIKE REFUND CLAIMS MANAGEMENT) -->
+          <div class="flex flex-wrap items-center gap-1.5 bg-amber-50/70 p-1.5 rounded-lg border border-amber-200 w-fit">
+            <button type="button" id="reconSubBtnComparison" onclick="switchReconSubView('comparison')" class="px-3 py-1 text-xs font-bold rounded bg-postRed-600 text-white shadow-xs cursor-pointer">⚖️ DDO &amp; HOA Reconciliation</button>
+            <button type="button" id="reconSubBtnMonthwise" onclick="switchReconSubView('monthwise')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📆 Month-Wise Treasury (+ TE) vs. eLekha</button>
+            <button type="button" id="reconSubBtnAcctMonth" onclick="switchReconSubView('acctMonth')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🗓️ Accounting Month Recon (eLekha &amp; Treasury)</button>
+            <button type="button" id="reconSubBtnDayTreasury" onclick="switchReconSubView('dayTreasury')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🏦 Day-Wise Treasury &amp; TE Listing</button>
+            <button type="button" id="reconSubBtnDayElekha" onclick="switchReconSubView('dayElekha')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📒 Day-Wise eLekha Data Listing</button>
+            <button type="button" id="reconSubBtnReports" onclick="switchReconSubView('reports')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📊 Reconciliation &amp; Sanction Reports</button>
+          </div>
+
+          <section id="treasuryElekhaSection" class="border-2 border-postRed-200 rounded-xl overflow-hidden bg-white">
+            <div class="p-3 bg-postRed-50 border-b border-postRed-200 flex justify-between items-center flex-wrap gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury &amp; Transfer Entry (TE) vs. eLekha Reconciliation</h3>
+                <p class="text-[11px] text-slate-600">Local-first reconciliation by DDO (mapped via Office Master), Posting / From Date, Src / Txn Date, and 13/15-digit Function Head (HOA).</p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap text-xs">
+                <input type="file" id="reconTreasuryFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTreasuryFiles(event)">
+                <input type="file" id="reconTreasuryFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTreasuryFiles(event)">
+                <input type="file" id="reconElekhaFilesInput" accept=".xlsx,.xls,.csv" multiple class="hidden" onchange="importReconElekhaFiles(event)">
+                <input type="file" id="reconElekhaFolderInput" accept=".xlsx,.xls,.csv" multiple webkitdirectory directory class="hidden" onchange="importReconElekhaFiles(event)">
+                <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
+                <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
+
+                <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Treasury Files</button>
+                <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
+                <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Transfer Entry (TE) Files</button>
+                <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 TE Folder</button>
+                <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 eLekha Files</button>
+                <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
+              </div>
+            </div>
+
+            <!-- DATA CONTROLS: DELETE FROM DB RESTRICTED TO ADMIN & SUPERADMIN ALONE -->
+            <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+              <div class="bg-white border border-emerald-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-emerald-900 block">Treasury Data Controls</span>
+                  <span id="reconTreasuryCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" onclick="saveReconTreasuryToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+                  <button type="button" onclick="loadReconLocalData('treasury')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+                  <button type="button" onclick="loadReconTreasuryFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+                  <button type="button" data-recon-admin-only="true" onclick="deleteReconTreasuryFromDb()" class="hidden bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+                </div>
+              </div>
+
+              <div class="bg-white border border-amber-300 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-amber-900 block">Transfer Entry (TE) Controls</span>
+                  <span id="reconTeCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" onclick="saveReconTeToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+                  <button type="button" onclick="loadReconLocalData('te')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+                  <button type="button" onclick="loadReconTeFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+                  <button type="button" data-recon-admin-only="true" onclick="deleteReconTeFromDb()" class="hidden bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+                </div>
+              </div>
+
+              <div class="bg-white border border-rose-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-rose-900 block">eLekha Data Controls</span>
+                  <span id="reconElekhaCountBadge" class="text-[11px] font-mono text-slate-600">0 local rows</span>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" onclick="saveReconElekhaToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Save DB</button>
+                  <button type="button" onclick="loadReconLocalData('elekha')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">🔄 Local</button>
+                  <button type="button" onclick="loadReconElekhaFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2 py-1 rounded font-bold cursor-pointer">☁️ Load DB</button>
+                  <button type="button" data-recon-admin-only="true" onclick="deleteReconElekhaFromDb()" class="hidden bg-rose-700 hover:bg-rose-800 text-white px-2 py-1 rounded font-bold cursor-pointer">🗑️ Del DB</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 space-y-3">
+              <p id="reconStatusBanner" class="text-[11px] text-slate-600 font-semibold">Both Treasury/TE and eLekha imports are stored locally in IndexedDB and reconciled automatically.</p>
+
+              <!-- SHARED FILTERS: DDO CHECKED LISTBOX, HOA CHECKED LISTBOX, GL CODE + DESC CHECKED LISTBOX, DATES, SCOPE -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
+                <!-- DDO (OFFICE MASTER) CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teDdoMultiSummary" class="truncate">DDO (Office Master) (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teDdoSearchInput" oninput="filterTeDdoChecklist()" placeholder="Search DDO Code or Name..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeDdos(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeDdos(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teDdoChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import data to populate DDOs.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- FUNCTION HEAD / HOA CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teHoaMultiSummary" class="truncate">Function Heads / HOAs (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teHoaSearchInput" oninput="filterTeHoaChecklist()" placeholder="Search HOA or Function Head Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeHoas(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeHoas(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teHoaChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import Treasury and eLekha data to populate HOAs.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- GL CODE + ACCOUNT_CODE_DESCRIPTION CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teGlMultiSummary" class="truncate">GL Code &amp; Description (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teGlSearchInput" oninput="filterTeGlChecklist()" placeholder="Search GL Code or Account Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeGls(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeGls(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teGlChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import Treasury or TE data to populate GL Codes.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <div class="lg:col-span-1">
+                  <label for="teDateFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
+                  <input type="date" id="teDateFrom" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+                <div class="lg:col-span-1">
+                  <label for="teDateTo" class="block font-bold text-slate-700 mb-0.5">To Date</label>
+                  <input type="date" id="teDateTo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+                <div class="lg:col-span-1 flex gap-1">
+                  <div class="flex-1 min-w-0">
+                    <label for="teReportMode" class="block font-bold text-postRed-900 mb-0.5">Scope</label>
+                    <select id="teReportMode" onchange="renderTreasuryElekhaComparison()" class="w-full border-2 border-postGold-400 p-1.5 rounded bg-white font-bold">
+                      <option value="detailed">Detailed</option>
+                      <option value="diff_only">Diff Only</option>
+                      <option value="nullified_only">Nullified</option>
+                      <option value="pending_only">Pending</option>
+                      <option value="nullified_and_pending">Nul+Pend</option>
+                    </select>
+                  </div>
+                  <button type="button" onclick="resetTreasuryElekhaFilters()" class="self-end bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1.5 rounded font-bold cursor-pointer">Reset</button>
+                </div>
+              </div>
+
+              <!-- SUMMARY CARDS -->
+              <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
+                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+                  <span class="block text-[10px] text-slate-500 font-bold uppercase">Treasury + TE Total (₹)</span>
+                  <strong id="teSumTreasury" class="text-sm text-slate-900">₹0.00</strong>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+                  <span class="block text-[10px] text-slate-500 font-bold uppercase">eLekha Total (₹)</span>
+                  <strong id="teSumElekha" class="text-sm text-blue-900">₹0.00</strong>
+                </div>
+                <div class="border border-amber-300 rounded-lg p-2 text-center bg-amber-50/40">
+                  <span class="block text-[10px] text-amber-800 font-bold uppercase">Raw Difference (₹)</span>
+                  <strong id="teSumRawDiff" class="text-sm text-amber-900">₹0.00</strong>
+                </div>
+                <div class="border border-emerald-300 rounded-lg p-2 text-center bg-emerald-50/40">
+                  <span class="block text-[10px] text-emerald-800 font-bold uppercase">Manually Nullified (₹)</span>
+                  <strong id="teSumAdjusted" class="text-sm text-emerald-900">₹0.00</strong>
+                </div>
+                <div class="border border-rose-300 rounded-lg p-2 text-center bg-rose-50/40">
+                  <span class="block text-[10px] text-rose-800 font-bold uppercase">Pending Net Diff (₹)</span>
+                  <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 1: DDO-WISE & HOA-WISE RECONCILIATION TABLE -->
+              <div id="reconSubViewComparison" class="recon-sub-view border border-slate-200 rounded-lg overflow-hidden">
+                <div class="bg-postRed-700 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-2">
+                  <span>DDO-Wise &amp; HOA-Wise Reconciliation Table</span>
+                  <div class="flex items-center gap-2">
+                    <span id="teRowCountBadge" class="text-[11px] bg-postRed-900 px-2 py-0.5 rounded">0 rows</span>
+                    <button type="button" onclick="openReconPreviewModal('comparison')" class="bg-white text-postRed-800 hover:bg-amber-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportDdoWiseRecon('current', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[1260px]">
+                    <thead class="sticky top-0 z-10 bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
+                      <tr>
+                        <th class="p-1.5 w-[120px]">DDO</th>
+                        <th class="p-1.5 w-[88px]">Post/From</th>
+                        <th class="p-1.5 w-[92px]">Src/Txn Date</th>
+                        <th class="p-1.5 w-[112px]">HOA</th>
+                        <th class="p-1.5 w-[135px]">Head Desc</th>
+                        <th class="p-1.5 w-[92px] text-right">Trsry+TE (₹)</th>
+                        <th class="p-1.5 w-[88px] text-right">eLekha (₹)</th>
+                        <th class="p-1.5 w-[84px] text-right">Raw Diff</th>
+                        <th class="p-1.5 w-[82px] text-right">Nullified</th>
+                        <th class="p-1.5 w-[88px] text-right">Net Diff</th>
+                        <th class="p-1.5 min-w-[340px]">Treasury Rows / TE Remarks / Sanction Note</th>
+                        <th class="p-1.5 w-[78px] text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teComparisonBody" class="divide-y divide-slate-200">
+                      <tr><td colspan="12" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha files to compare HOA-wise.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 2: MONTH-WISE TREASURY (+ TE) VS. eLEKHA COMPARISON -->
+              <div id="reconSubViewMonthwise" class="recon-sub-view hidden border border-teal-300 rounded-lg overflow-hidden bg-white">
+                <div class="bg-teal-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+                  <span>📆 Month-Wise Treasury (+ TE) vs. eLekha Comparison (<span id="teMonthWiseCount">0</span> rows)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-white text-teal-900 hover:bg-teal-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportMonthWiseRecon('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[980px]">
+                    <thead class="sticky top-0 bg-teal-50 text-teal-950 font-bold border-b border-teal-200">
+                      <tr>
+                        <th class="p-2">Month (YYYY-MM)</th>
+                        <th class="p-2">DDO Code &amp; Name</th>
+                        <th class="p-2">Function Head / HOA</th>
+                        <th class="p-2">Function Head Description</th>
+                        <th class="p-2 text-right">Treasury + TE (₹)</th>
+                        <th class="p-2 text-right">eLekha (₹)</th>
+                        <th class="p-2 text-right">Raw Diff (₹)</th>
+                        <th class="p-2 text-right">Nullified (₹)</th>
+                        <th class="p-2 text-right">Pending Net Diff (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teMonthWiseBody" class="divide-y divide-slate-100">
+                      <tr><td colspan="9" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha data for month-wise comparison.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 2B: ACCOUNTING MONTH WISE RECONCILIATION (eLEKHA ACCOUNTING MONTH & TREASURY POSTING MONTH) -->
+              <div id="reconSubViewAcctMonth" class="recon-sub-view hidden border border-amber-400 rounded-lg overflow-hidden bg-white">
+                <div class="bg-amber-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+                  <span>🗓️ Accounting Month Wise Reconciliation — eLekha (Accounting Month / FY) vs. Treasury &amp; TE (<span id="teAcctMonthCount">0</span> rows)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('acct_monthwise')" class="bg-white text-amber-950 hover:bg-amber-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportAcctMonthWiseRecon('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <div id="teAcctMonthBanner" class="px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[11px] font-semibold text-amber-950">
+                  Matches eLekha rows by Accounting Month (e.g. November / FY 2026-2027) and compares against Treasury &amp; TE in that month (even when eLekha From Date falls outside that month).
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[1120px]">
+                    <thead class="sticky top-0 bg-amber-100 text-amber-950 font-bold border-b border-amber-300">
+                      <tr>
+                        <th class="p-1.5">Acct Month / FY</th>
+                        <th class="p-1.5">DDO Code &amp; Name</th>
+                        <th class="p-1.5">Function Head / HOA</th>
+                        <th class="p-1.5">Function Head Description</th>
+                        <th class="p-1.5 text-right">Treasury + TE (₹)</th>
+                        <th class="p-1.5 text-right">eLekha (₹)</th>
+                        <th class="p-1.5 text-right">Raw Diff (₹)</th>
+                        <th class="p-1.5 text-right">Nullified (₹)</th>
+                        <th class="p-1.5 text-right">Pending Net Diff (₹)</th>
+                        <th class="p-1.5 text-center">Check &amp; Tally</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teAcctMonthBody" class="divide-y divide-slate-100">
+                      <tr><td colspan="10" class="p-4 text-center text-slate-400">Import eLekha and Treasury/TE files to view Accounting Month Wise Reconciliation.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 3: DAY-WISE TREASURY & TE LISTING -->
+              <div id="reconSubViewDayTreasury" class="recon-sub-view hidden border border-blue-200 rounded-lg overflow-hidden bg-white">
+                <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+                  <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-white text-blue-900 hover:bg-blue-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportSeparateDayWiseDataset('treasury', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[960px]">
+                    <thead class="sticky top-0 bg-blue-50 text-blue-950 font-bold border-b border-blue-200">
+                      <tr>
+                        <th class="p-2">Posting / Created Date</th>
+                        <th class="p-2">Src / Txn Date</th>
+                        <th class="p-2">Source</th>
+                        <th class="p-2">DDO / Office</th>
+                        <th class="p-2">Type</th>
+                        <th class="p-2">GL Code</th>
+                        <th class="p-2">Account Description</th>
+                        <th class="p-2">HOA</th>
+                        <th class="p-2 text-right">Amount (₹)</th>
+                        <th class="p-2">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teDayWiseTreasuryBody" class="divide-y divide-slate-100">
+                      <tr><td colspan="10" class="p-4 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 4: DAY-WISE eLEKHA DATA LISTING -->
+              <div id="reconSubViewDayElekha" class="recon-sub-view hidden border border-indigo-200 rounded-lg overflow-hidden bg-white">
+                <div class="bg-indigo-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+                  <span>📒 Day-Wise eLekha Data Listing (<span id="teDayElekhaCount">0</span> rows)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-white text-indigo-900 hover:bg-indigo-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportSeparateDayWiseDataset('elekha', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                  </div>
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[820px]">
+                    <thead class="sticky top-0 bg-indigo-50 text-indigo-950 font-bold border-b border-indigo-200">
+                      <tr>
+                        <th class="p-2">From Date</th>
+                        <th class="p-2">DDO Code &amp; Name</th>
+                        <th class="p-2">HOA</th>
+                        <th class="p-2">Function Head Description</th>
+                        <th class="p-2 text-right">Expenditure (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teDayWiseElekhaBody" class="divide-y divide-slate-100">
+                      <tr><td colspan="5" class="p-4 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 5: ALL KINDS OF REPORTS & SANCTION STATEMENTS -->
+              <div id="reconSubViewReports" class="recon-sub-view hidden border border-slate-300 rounded-xl p-4 bg-slate-50 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                  <div>
+                    <h4 class="font-bold text-sm text-postRed-900 uppercase">📊 Reconciliation, Day-Wise, Month-Wise &amp; Sanction Reports</h4>
+                    <p class="text-[11px] text-slate-600">Preview with Zoom In/Out, Print (Segoe UI 10pt), or Export to Excel / PDF.</p>
+                  </div>
+                  <div class="flex items-center gap-3 flex-wrap text-xs">
+                    <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="teDdoSplitExport" checked class="accent-postRed-600">
+                      <span>DDO-Wise Separate Sheets / Pages</span>
+                    </label>
+                    <select id="tePdfOrientation" class="border border-slate-300 rounded px-2 py-1 bg-white font-semibold">
+                      <option value="landscape" selected>A4 Landscape</option>
+                      <option value="portrait">A4 Portrait</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                  <!-- Card 1: Current Reconciliation Report -->
+                  <div class="bg-white border border-postRed-200 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-postRed-900">1. DDO &amp; HOA Reconciliation Report</div>
+                    <p class="text-[11px] text-slate-600">Detailed or Difference-only reconciliation with remarks and nullified adjustments.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('comparison')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportDdoWiseRecon('current', 'excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+
+                  <!-- Card 2: Sanction Report (Nullified & Pending) -->
+                  <div class="bg-white border border-rose-300 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-rose-900">2. Sanction Report (Nullified &amp; Pending)</div>
+                    <p class="text-[11px] text-slate-600">Consolidated statement of manually nullified items and unresolved differences with comments.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('sanction')" class="bg-rose-800 hover:bg-rose-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportDdoWiseRecon('sanction', 'excel')" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+
+                  <!-- Card 3: Month-Wise Comparison Report -->
+                  <div class="bg-white border border-teal-300 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-teal-900">3. Month-Wise Comparison Report</div>
+                    <p class="text-[11px] text-slate-600">Monthly (YYYY-MM) Treasury + TE vs. eLekha totals, nullified amounts, and net differences.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('monthwise')" class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportMonthWiseRecon('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+
+                  <!-- Card 4: Day-Wise Treasury & TE Report -->
+                  <div class="bg-white border border-blue-300 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-blue-900">4. Day-Wise Treasury &amp; TE Report</div>
+                    <p class="text-[11px] text-slate-600">Day-wise listing of Treasury &amp; Transfer Entry rows with Posting Date, Src/Txn Date, GL Code &amp; Remarks.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportSeparateDayWiseDataset('treasury', 'excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+
+                  <!-- Card 5: Day-Wise eLekha Report -->
+                  <div class="bg-white border border-indigo-300 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-indigo-900">5. Day-Wise eLekha Report</div>
+                    <p class="text-[11px] text-slate-600">Day-wise eLekha expenditure and balance listing by DDO and Function Head / HOA.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('elekha_daywise')" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportSeparateDayWiseDataset('elekha', 'excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+
+                  <!-- Card 6: Accounting Month Wise Reconciliation Report -->
+                  <div class="bg-white border border-amber-400 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-amber-950">6. Accounting Month Wise Reconciliation</div>
+                    <p class="text-[11px] text-slate-600">Reconciles eLekha Accounting Month / FY against Treasury &amp; TE (including cross-month From Dates).</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('acct_monthwise')" class="bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportAcctMonthWiseRecon('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
 
         <!-- SUPERADMIN: OFFICE MASTER DATA -->
         <div id="masterDataManagementView" class="tab-content hidden bg-white p-5 rounded-xl shadow-md border border-amber-200 space-y-4">
@@ -3814,163 +3958,6 @@ function printOfficeWiseReport() {
         };
       <\/script>
     
-  <!-- RECONCILIATION AMOUNT DRILLDOWN MODAL (GL-WISE & ROW-WISE) -->
-  <div id="reconDrilldownModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconDrilldownModal()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col border-t-8 border-postRed-600">
-      <div class="flex justify-between items-center p-3.5 border-b border-amber-200 bg-amber-50 shrink-0 flex-wrap gap-2">
-        <div>
-          <h3 id="reconDrilldownTitle" class="font-bold text-sm text-postRed-800 uppercase">Transaction Breakdown</h3>
-          <p id="reconDrilldownSubtitle" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="exportReconDrilldown('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📊 Export Excel</button>
-          <button type="button" onclick="exportReconDrilldown('pdf')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📄 Export PDF (10pt)</button>
-          <button type="button" onclick="closeReconDrilldownModal()" class="text-xl font-bold text-slate-500 hover:text-slate-800 cursor-pointer px-2">&times;</button>
-        </div>
-      </div>
-      <div class="p-3 overflow-auto flex-1 space-y-3">
-        <!-- GL CODE SUMMARY SUB-TABLE (SHOWN FOR TREASURY DRILLDOWN) -->
-        <div id="reconDrilldownGlSummaryBox" class="hidden border border-blue-200 rounded-lg overflow-hidden">
-          <div class="bg-blue-100 text-blue-950 px-3 py-1.5 font-bold text-xs">GL Code-Wise Summary Contributing to Amount</div>
-          <table class="w-full text-left text-[11px] border-collapse">
-            <thead class="bg-blue-50 text-slate-800 font-bold border-b border-blue-200">
-              <tr>
-                <th class="p-1.5">GL Code</th>
-                <th class="p-1.5">Account Code Description</th>
-                <th class="p-1.5">Source &amp; Type</th>
-                <th class="p-1.5 text-right">Rows</th>
-                <th class="p-1.5 text-right">Total Txns</th>
-                <th class="p-1.5 text-right">Total Amount (₹)</th>
-              </tr>
-            </thead>
-            <tbody id="reconDrilldownGlSummaryBody" class="divide-y divide-slate-200"></tbody>
-          </table>
-        </div>
-
-        <!-- ROW-WISE DETAIL TABLE WITH OFFICE & GL CODE FILTERS -->
-        <div class="border border-slate-200 rounded-lg overflow-hidden">
-          <div class="bg-slate-100 text-slate-800 px-3 py-2 font-bold text-xs flex flex-wrap items-center justify-between gap-2">
-            <span>Row-Wise Contributing Transactions</span>
-            <div id="reconDrilldownRowFilters" class="flex flex-wrap items-center gap-2 font-normal text-[11px]">
-              <label class="font-bold text-slate-700">Office:
-                <select id="ddFilterOffice" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
-                  <option value="">All Offices</option>
-                </select>
-              </label>
-              <label class="font-bold text-slate-700">GL Code:
-                <select id="ddFilterGlCode" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
-                  <option value="">All GL Codes</option>
-                </select>
-              </label>
-              <button type="button" onclick="resetReconDrilldownRowFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">Reset</button>
-            </div>
-          </div>
-          <div class="overflow-auto max-h-[48vh]">
-            <table class="w-full text-left text-[11px] border-collapse">
-              <thead id="reconDrilldownHead" class="sticky top-0 bg-slate-100 text-slate-800 font-bold border-b border-slate-300"></thead>
-              <tbody id="reconDrilldownBody" class="divide-y divide-slate-200"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      <div class="p-3 border-t border-slate-200 bg-slate-50 flex justify-between items-center text-xs shrink-0">
-        <span id="reconDrilldownFooterSummary" class="font-bold text-slate-800">0 rows | Total: ₹0.00</span>
-        <button type="button" onclick="closeReconDrilldownModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-1.5 rounded font-bold cursor-pointer">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- INTERACTIVE REPORT PREVIEW MODAL (ZOOM IN / OUT, PRINT, PDF & EXCEL) -->
-  <div id="reconReportPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconPreviewModal()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-7xl h-[94vh] overflow-hidden flex flex-col border-t-8 border-postRed-700">
-      <div class="p-3 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div>
-          <h3 id="reconPreviewModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Report Preview</h3>
-          <p id="reconPreviewModalSubtitle" class="text-[11px] text-slate-600">A4 Print-Ready Preview (Segoe UI 10pt)</p>
-        </div>
-        <div class="flex items-center gap-1.5 flex-wrap text-xs">
-          <div class="flex items-center bg-white border border-slate-300 rounded px-1.5 py-0.5 gap-1">
-            <button type="button" onclick="adjustReconPreviewZoom(-0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom Out">➖ Zoom Out</button>
-            <span id="reconPreviewZoomBadge" class="font-mono font-bold px-1.5 text-slate-800">100%</span>
-            <button type="button" onclick="adjustReconPreviewZoom(0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom In">➕ Zoom In</button>
-            <button type="button" onclick="resetReconPreviewZoom()" class="px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer">100%</button>
-          </div>
-          <button type="button" onclick="printReconPreviewContent()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded font-bold cursor-pointer">🖨️ Print</button>
-          <button type="button" onclick="downloadReconPreviewPdf()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📄 Download PDF (10pt)</button>
-          <button type="button" onclick="downloadReconPreviewExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Download Excel</button>
-          <button type="button" onclick="closeReconPreviewModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
-        </div>
-      </div>
-      <div class="flex-1 overflow-auto bg-slate-200/80 p-4 flex justify-center items-start">
-        <div id="reconPreviewZoomWrapper" style="transform: scale(1); transform-origin: top center; transition: transform 0.12s ease;" class="bg-white shadow-xl border border-slate-300 p-6 w-full max-w-[1120px] text-black">
-          <div id="reconPreviewPrintableArea" style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 10pt; color: #000;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- NULLIFY DIFFERENCE POPUP DIALOG MODAL -->
-  <div id="reconNullifyModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconNullifyModal()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border-t-8 border-amber-600 flex flex-col">
-      <div class="p-3.5 bg-amber-50 border-b border-amber-200 flex justify-between items-center">
-        <div>
-          <h3 id="nullifyModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Nullify Difference &amp; Remarks</h3>
-          <p id="nullifyModalMeta" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
-        </div>
-        <button type="button" onclick="closeReconNullifyModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
-      </div>
-
-      <form id="reconNullifyForm" onsubmit="saveReconNullifyFromModal(event)" class="p-4 space-y-3 text-xs">
-        <input type="hidden" id="nullifyReconKey">
-
-        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-center">
-          <div>
-            <span class="text-[10px] text-slate-500 font-bold block">Raw Diff (₹)</span>
-            <strong id="nullifyRawDiffDisplay" class="font-mono text-slate-900">₹0.00</strong>
-          </div>
-          <div>
-            <span class="text-[10px] text-emerald-700 font-bold block">Current Nullified (₹)</span>
-            <strong id="nullifyExistingAmtDisplay" class="font-mono text-emerald-800">₹0.00</strong>
-          </div>
-          <div>
-            <span class="text-[10px] text-rose-700 font-bold block">Remaining Diff (₹)</span>
-            <strong id="nullifyRemainingDiffDisplay" class="font-mono text-rose-800">₹0.00</strong>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label for="nullifyEntryMode" class="block font-bold text-slate-700 mb-1">Submission Mode</label>
-            <select id="nullifyEntryMode" onchange="onNullifyEntryModeChange()" class="w-full border border-slate-300 rounded p-1.5 bg-white font-semibold">
-              <option value="set">Set / Edit Total Nullified Amount</option>
-              <option value="add">Add Partial Adjustment Amount</option>
-            </select>
-          </div>
-          <div>
-            <label for="nullifyAmountInput" class="block font-bold text-slate-700 mb-1">Amount (₹) *</label>
-            <input type="number" step="0.01" id="nullifyAmountInput" required class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono font-bold">
-          </div>
-        </div>
-
-        <div>
-          <label for="nullifyVoucherInput" class="block font-bold text-slate-700 mb-1">Voucher / Sanction / Reference No (Optional)</label>
-          <input type="text" id="nullifyVoucherInput" placeholder="e.g. VO-2026-114" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
-        </div>
-
-        <div>
-          <label for="nullifyRemarksInput" class="block font-bold text-slate-700 mb-1">Remarks / Comments (Printed in Report &amp; Saved in DB) *</label>
-          <textarea id="nullifyRemarksInput" rows="4" required placeholder="Enter remarks / explanation / sanction details..." class="w-full border border-slate-300 rounded p-2 bg-white"></textarea>
-          <p class="text-[10px] text-slate-500 mt-0.5">When adding a partial amount, a new dated entry is appended; when setting/editing, you can edit the remarks directly.</p>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-          <button type="button" onclick="clearReconNullifyEntry()" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded font-bold cursor-pointer mr-auto">Clear Nullification</button>
-          <button type="button" onclick="closeReconNullifyModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">Cancel</button>
-          <button type="submit" id="btnSaveReconNullify" class="bg-postRed-700 hover:bg-postRed-800 text-white px-4 py-1.5 rounded font-bold cursor-pointer">Save &amp; Update</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
 </body>
     </html>
@@ -4498,6 +4485,10 @@ async function initApp() {
 
   // Toggle Cent Percent Verification Tab
   if ($('tabBtnClaimsHub')) $('tabBtnClaimsHub').classList.remove('hidden');
+  if ($('tabBtnReconHub')) $('tabBtnReconHub').classList.toggle('hidden', !isApproved);
+  document.querySelectorAll('[data-recon-admin-only="true"]').forEach(el => {
+    el.classList.toggle('hidden', !isAdmin);
+  });
   if ($('monthlyReportsTabBtn')) $('monthlyReportsTabBtn').classList.toggle('hidden', !isApproved);
   if ($('subBtnReports')) $('subBtnReports').classList.toggle('hidden', !isApproved);
   if ($('subBtnConverter') && !isAdmin) $('subBtnConverter').classList.add('hidden');
@@ -4524,7 +4515,7 @@ async function initApp() {
     currentActiveTab = 'claimsHub';
   }
   if (role !== 'superadmin' && currentActiveTab === 'masterDataManagement') currentActiveTab = 'claimsHub';
-  if (!isApproved && currentActiveTab === 'monthlyReports') {
+  if (!isApproved && (currentActiveTab === 'monthlyReports' || currentActiveTab === 'reconHub')) {
     currentActiveTab = 'claimsHub';
   }
   if (!canAccessCentVfn && (currentActiveTab === 'centVfnView' || currentActiveTab === 'centVfn')) {
@@ -4579,7 +4570,7 @@ function showTab(tabName) {
   const canAccessCentVfn = isApproved && (role === 'centvfn' || isAdmin);
   const claimsSubModules = ['track', 'registerClaim', 'converterTab', 'reports', 'adminDocuments'];
 
-  if (tabName === 'monthlyReports' && !isApproved) {
+  if ((tabName === 'monthlyReports' || tabName === 'reconHub') && !isApproved) {
     alert('Access pending: only Refund Claims Management is available until an administrator approves your account.');
     tabName = 'claimsHub';
   }
@@ -4635,6 +4626,7 @@ function showTab(tabName) {
   // 1. Hide all tab view containers
   const viewMap = {
     'claimsHub': 'claimsHubView',
+    'reconHub': 'reconHubView',
     'monthlyReports': 'monthlyReportsView',
     'bookingDash': 'bookingDashView',
     'adminRoleMgmt': 'adminRoleMgmtView',
@@ -4650,6 +4642,7 @@ function showTab(tabName) {
   // 2. Reset navigation button styles
   const btnMap = {
     'claimsHub': 'tabBtnClaimsHub',
+    'reconHub': 'tabBtnReconHub',
     'monthlyReports': 'monthlyReportsTabBtn',
     'bookingDash': 'adminBookingDashTabBtn',
     'adminRoleMgmt': 'adminTabBtn',
@@ -4678,6 +4671,12 @@ function showTab(tabName) {
   // 4. Activate the Claims Hub's persisted sub-view.
   if (tabName === 'claimsHub') {
     switchClaimsSubView(currentClaimsSubTab || 'track');
+  }
+
+  // 4b. Activate the Reconciliation Hub's persisted sub-view & load local store.
+  if (tabName === 'reconHub') {
+    switchReconSubView(currentReconSubTab || 'comparison');
+    if (typeof loadReconLocalData === 'function') loadReconLocalData('both');
   }
 
   // 5. Trigger on-demand loaders for selected tab
@@ -5934,14 +5933,47 @@ async function copyMonthlyReportsSetupSql() {
   }
 }
 
+let currentReconSubTab = sessionStorage.getItem('reconSubTab') || 'comparison';
+
+function switchReconSubView(subKey) {
+  const map = {
+    comparison: { view: 'reconSubViewComparison', btn: 'reconSubBtnComparison' },
+    monthwise: { view: 'reconSubViewMonthwise', btn: 'reconSubBtnMonthwise' },
+    dayTreasury: { view: 'reconSubViewDayTreasury', btn: 'reconSubBtnDayTreasury' },
+    dayElekha: { view: 'reconSubViewDayElekha', btn: 'reconSubBtnDayElekha' },
+    reports: { view: 'reconSubViewReports', btn: 'reconSubBtnReports' }
+  };
+  const active = map[subKey] || map.comparison;
+  currentReconSubTab = Object.keys(map).find(k => map[k] === active) || 'comparison';
+  sessionStorage.setItem('reconSubTab', currentReconSubTab);
+
+  Object.values(map).forEach(({ view, btn }) => {
+    $(view)?.classList.add('hidden');
+    const b = $(btn);
+    if (b) {
+      b.classList.remove('bg-postRed-600', 'text-white', 'font-bold', 'shadow-xs');
+      b.classList.add('text-slate-700', 'font-semibold', 'hover:bg-white');
+    }
+  });
+
+  $(active.view)?.classList.remove('hidden');
+  const activeBtn = $(active.btn);
+  if (activeBtn) {
+    activeBtn.classList.remove('text-slate-700', 'font-semibold', 'hover:bg-white');
+    activeBtn.classList.add('bg-postRed-600', 'text-white', 'font-bold', 'shadow-xs');
+  }
+}
+
 function showMonthlyReportPane(pane) {
+  if (pane === 'recon') {
+    showTab('reconHub');
+    return;
+  }
   const showReceipts = pane === 'receipts';
-  const showRecon = pane === 'recon';
-  const showBooking = !showReceipts && !showRecon;
+  const showBooking = !showReceipts;
 
   $('monthlyBookingPane')?.classList.toggle('hidden', !showBooking);
   $('monthlyReceiptsPane')?.classList.toggle('hidden', !showReceipts);
-  $('monthlyReconPane')?.classList.toggle('hidden', !showRecon);
 
   const setBtn = (id, active) => {
     const btn = $(id);
@@ -5955,10 +5987,8 @@ function showMonthlyReportPane(pane) {
 
   setBtn('monthlyBookingTabBtn', showBooking);
   setBtn('monthlyReceiptsTabBtn', showReceipts);
-  setBtn('monthlyReconTabBtn', showRecon);
 
   if (showReceipts) loadReceiptPaymentData();
-  if (showRecon && typeof loadReconLocalData === 'function') loadReconLocalData('both');
 }
 
 function switchClaimsSubView(subKey) {
@@ -20429,12 +20459,27 @@ function normalizeHoa13Or15(val) {
 
 let reconTeLocalRows = [];
 let reconMonthWiseViewRows = [];
+let reconAcctMonthWiseViewRows = [];
 let reconFilteredTreasuryRows = [];
 let reconFilteredElekhaRows = [];
+let reconElekhaMeta = { ddoCode: '', ddoName: '', accountingMonth: '', financialYear: '' };
+let selectedReconDdos = new Set();
+let reconDdoInitialized = false;
+let selectedReconGls = new Set();
+let reconGlInitialized = false;
+
+function parseTeAmountFlexible(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.abs(val) : 0;
+  if (val === null || val === undefined) return 0;
+  const cleaned = String(val).replace(/[₹$€,\s]/g, '').replace(/[()]/g, '').trim();
+  if (!cleaned) return 0;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? Math.abs(num) : 0;
+}
 
 function getSignedTreasuryAmount(row) {
-  const amt = Number(row.totalAmount) || 0;
-  const rtype = String(row.receiptType || '').trim().toLowerCase();
+  const amt = parseTeAmountFlexible(row.totalAmount ?? row.transferAmount ?? 0);
+  const rtype = String(row.receiptType || row.transferType || '').trim().toLowerCase();
   if (/payment|debit|pay(ment)?\s*side/.test(rtype)) {
     return -Math.abs(amt);
   }
@@ -20442,6 +20487,14 @@ function getSignedTreasuryAmount(row) {
     return Math.abs(amt);
   }
   return amt;
+}
+
+function formatTeRemarkWithAmount(rawRemark, amountVal) {
+  const clean = String(rawRemark || '').replace(/\s*\[Contra A\/c:[^\]]+\]/gi, '').trim();
+  if (!clean) return '';
+  const amtStr = `Rs.${parseTeAmountFlexible(amountVal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (/for\s+Rs\./i.test(clean)) return clean;
+  return `${clean} for ${amtStr}`;
 }
 
 function parseTeRows(rows, fileName) {
@@ -20461,7 +20514,8 @@ function parseTeRows(rows, fileName) {
     const createdDate = rpDate(rpGetValue(rec, ['created_date', 'createddate', 'try_posting_date', 'posting_date']));
     const accountCode = String(rpGetValue(rec, ['account_code', 'accountcode', 'gl_code', 'glcode']) || '').trim();
     const accountDesc = String(rpGetValue(rec, ['account_code_description', 'accountcodedescription']) || '').trim();
-    const transferAmount = Math.abs(rpNumber(rpGetValue(rec, ['transfer_amount', 'transferamount', 'amount'])));
+    const rawAmtVal = rpGetValue(rec, ['transfer_amount', 'transferamount', 'amount']);
+    const transferAmount = parseTeAmountFlexible(rawAmtVal);
     const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype']) || '').trim().toUpperCase();
     const approvalStatus = String(rpGetValue(rec, ['approval_status', 'approvalstatus']) || '').trim();
     const remarks = String(rpGetValue(rec, ['remarks', 'remark']) || '').trim();
@@ -20507,20 +20561,15 @@ function parseTeRows(rows, fileName) {
   });
 
   return rawEntries.map(item => {
-    let resolvedRemarks = item.remarks;
-    const sameTidPeers = item.transactionId ? rawEntries.filter(p => p.transactionId === item.transactionId && p.rowNumber !== item.rowNumber) : [];
-    const contraAccount = [...new Set(sameTidPeers.map(p => p.accountCode).filter(Boolean))].join(', ');
-    if (!resolvedRemarks) {
+    let baseRemark = item.remarks;
+    if (!baseRemark) {
       const fromTid = item.transactionId ? remarksByTranId.get(item.transactionId) : null;
       const fromDa = remarksByDateAmt.get(`${item.transactionDate}|${item.transferAmount.toFixed(2)}`);
-      const inherited = (fromTid && fromTid.join(' ; ')) || (fromDa && fromDa.join(' ; ')) || '';
-      if (inherited) {
-        resolvedRemarks = contraAccount ? `${inherited} [Contra A/c: ${contraAccount}]` : inherited;
-      }
+      baseRemark = (fromTid && fromTid.join(' ; ')) || (fromDa && fromDa.join(' ; ')) || '';
     }
+    const resolvedRemarks = baseRemark ? formatTeRemarkWithAmount(baseRemark, item.transferAmount) : '';
     return {
       ...item,
-      contraAccount,
       resolvedRemarks
     };
   });
@@ -20576,6 +20625,8 @@ function getCombinedTreasuryAndTeRows() {
     const gl = String(r.accountCode || '').trim();
     const mappedHoa = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
     const reconDate = r.transactionDate || r.createdDate || 'UNSPECIFIED_DATE';
+    const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
+    const formattedRem = formatTeRemarkWithAmount(r.resolvedRemarks || r.remarks || '', amt);
     return {
       ...r,
       postingDate: r.createdDate || r.transactionDate || '',
@@ -20587,8 +20638,8 @@ function getCombinedTreasuryAndTeRows() {
       treasuryTranId: r.transactionId || '',
       sourceTranId: r.transactionId || '',
       totalTxns: 1,
-      totalAmount: r.transferAmount,
-      remarks: r.resolvedRemarks || r.remarks || '',
+      totalAmount: amt,
+      remarks: formattedRem,
       _dataSource: 'TE',
       _ddoCode: ddo.ddoCode,
       _ddoName: ddo.ddoName,
@@ -20596,12 +20647,33 @@ function getCombinedTreasuryAndTeRows() {
       _reconDate: reconDate,
       _srcTxnDate: r.transactionDate || '',
       _postingDate: r.createdDate || '',
-      _signedAmt: getSignedTreasuryAmount(r),
-      _displayRemarks: r.resolvedRemarks || r.remarks || ''
+      _signedAmt: getSignedTreasuryAmount({ ...r, totalAmount: amt }),
+      _displayRemarks: formattedRem
     };
   });
 
   return [...treasuryUnified, ...teUnified];
+}
+
+function monthNameToYYYYMM(monthStr, fyStr = '') {
+  const mClean = String(monthStr || '').trim().toLowerCase();
+  const months = {
+    jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+    apr: '04', april: '04', may: '05', jun: '06', june: '06',
+    jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+    oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12'
+  };
+  const mm = months[mClean] || '';
+  if (!mm) return '';
+  const fyMatch = String(fyStr || '').match(/(\d{4})\s*-\s*(\d{4})/);
+  if (fyMatch) {
+    const y1 = Number(fyMatch[1]);
+    const y2 = Number(fyMatch[2]);
+    // Indian Financial Year: Apr (04) - Mar (03) -> y1, Jan-Mar -> y2
+    const yr = ['01', '02', '03'].includes(mm) ? y2 : y1;
+    return `${yr}-${mm}`;
+  }
+  return '';
 }
 
 function parseElekhaCsvOrSheet(rows, fileName) {
@@ -20613,17 +20685,38 @@ function parseElekhaCsvOrSheet(rows, fileName) {
 
   let bannerDdoCode = '';
   let bannerDdoName = '';
+  let bannerAcctMonth = '';
+  let bannerFy = '';
+
   for (let i = 0; i < headerIdx; i++) {
-    const line = (rows[i] || []).join(' ');
-    const m = line.match(/DDO\s*:?\s*,?\s*(\d+)\s*(?:\(([^)]+)\))?/i);
-    if (m) {
-      bannerDdoCode = m[1].trim();
-      bannerDdoName = (m[2] || '').trim();
+    const rawRow = rows[i] || [];
+    const cells = rawRow.map(c => String(c ?? '').trim()).filter(Boolean);
+    const line = cells.join(' ');
+    const ddoMatch = line.match(/DDO\s*:?\s*,?\s*(\d+)\s*(?:\(([^)]+)\))?/i);
+    if (ddoMatch) {
+      bannerDdoCode = ddoMatch[1].trim();
+      bannerDdoName = (ddoMatch[2] || '').trim();
+    }
+    // Check Accounting Month label in row or adjacent cells
+    const amIdx = cells.findIndex(c => /^accounting\s*month\s*:?$/i.test(c));
+    if (amIdx !== -1 && cells[amIdx + 1]) {
+      bannerAcctMonth = cells[amIdx + 1].trim();
+    } else {
+      const amMatch = line.match(/Accounting\s*Month\s*:?\s*,?\s*([A-Za-z0-9\s-]+)/i);
+      if (amMatch) bannerAcctMonth = amMatch[1].trim();
+    }
+    // Check Financial Year label in row or adjacent cells
+    const fyIdx = cells.findIndex(c => /^financial\s*year\s*:?$/i.test(c));
+    if (fyIdx !== -1 && cells[fyIdx + 1]) {
+      bannerFy = cells[fyIdx + 1].replace(/\s+/g, '').trim();
+    } else {
+      const fyMatch = line.match(/Financial\s*Year\s*:?\s*,?\s*(\d{4}\s*-\s*\d{4})/i);
+      if (fyMatch) bannerFy = fyMatch[1].replace(/\s+/g, '');
     }
   }
 
   const headers = rows[headerIdx].map((h, i) => String(h || `Col_${i}`).trim());
-  return rows.slice(headerIdx + 1).map((r, idx) => {
+  const parsedRows = rows.slice(headerIdx + 1).map((r, idx) => {
     const rec = Object.fromEntries(headers.map((h, i) => [h, r[i]]));
     const ddoCode = String(rpGetValue(rec, ['ddo', 'ddo_code']) || bannerDdoCode).trim();
     const ddoName = String(rpGetValue(rec, ['ddo_description', 'ddo_name']) || bannerDdoName).trim();
@@ -20631,9 +20724,13 @@ function parseElekhaCsvOrSheet(rows, fileName) {
     const toDate = rpDate(rpGetValue(rec, ['todate', 'to_date']));
     const hoa = normalizeHoa13Or15(rpGetValue(rec, ['function_head', 'functionhead', 'hoa']));
     const expenditure = rpNumber(rpGetValue(rec, ['expenditure', 'amount']));
-    const budget = rpNumber(rpGetValue(rec, ['budget']));
+    const budget = rpNumber(rpNumber(rpGetValue(rec, ['budget'])));
     const functionHeadDesc = String(rpGetValue(rec, ['functionhead_description', 'function_head_description', 'account_code_description']) || '').trim();
     const categoryDesc = String(rpGetValue(rec, ['category_description']) || '').trim();
+    const rowAcctMonth = String(rpGetValue(rec, ['accounting_month', 'accountingmonth']) || bannerAcctMonth).trim();
+    const rowFy = String(rpGetValue(rec, ['financial_year', 'financialyear']) || bannerFy).trim();
+    const acctMonthYm = monthNameToYYYYMM(rowAcctMonth, rowFy) || (fromDate && fromDate.length >= 7 ? fromDate.slice(0, 7) : '');
+
     if (!ddoCode && !hoa && !expenditure) return null;
     return {
       prao: String(rpGetValue(rec, ['prao']) || '').trim(),
@@ -20642,6 +20739,9 @@ function parseElekhaCsvOrSheet(rows, fileName) {
       ddoName,
       fromDate,
       toDate,
+      accountingMonth: rowAcctMonth,
+      financialYear: rowFy,
+      acctMonthYm,
       grantNo: String(rpGetValue(rec, ['grant_no', 'grantno']) || '').trim(),
       hoa,
       objectHead: String(rpGetValue(rec, ['object_head', 'objecthead']) || '').trim(),
@@ -20654,6 +20754,16 @@ function parseElekhaCsvOrSheet(rows, fileName) {
       rowNumber: headerIdx + idx + 2
     };
   }).filter(Boolean);
+
+  if (parsedRows.length) {
+    reconElekhaMeta = {
+      ddoCode: parsedRows[0].ddoCode || bannerDdoCode,
+      ddoName: parsedRows[0].ddoName || bannerDdoName,
+      accountingMonth: parsedRows[0].accountingMonth || bannerAcctMonth,
+      financialYear: parsedRows[0].financialYear || bannerFy
+    };
+  }
+  return parsedRows;
 }
 
 async function importReconTreasuryFiles(event) {
@@ -20779,6 +20889,23 @@ async function loadReconLocalData(target = 'both', msg = '') {
   if (target === 'elekha' || target === 'both') {
     reconElekhaLocalRows = await getAllReconStore('elekha');
   }
+  try {
+    const dbAdjs = await fetchAllReconTableRows('recon_nullifications');
+    if (dbAdjs && dbAdjs.length) {
+      const mapped = dbAdjs.map(a => ({
+        reconKey: a.recon_key,
+        ddoCode: a.ddo_code || '',
+        reconDate: a.recon_date || '',
+        hoa: a.hoa || '',
+        amount: Number(a.amount) || 0,
+        voucherNo: a.voucher_no || '',
+        sanctionNote: a.remarks || '',
+        updatedAt: a.updated_at || new Date().toISOString(),
+        updatedBy: a.updated_by || null
+      }));
+      await putReconStore('nullifications', mapped, false);
+    }
+  } catch (_) {}
   const adjRows = await getAllReconStore('nullifications');
   reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
 
@@ -20819,9 +20946,37 @@ async function saveReconTeToDb() {
   alert(`Saved ${payload.length.toLocaleString('en-IN')} Transfer Entry row(s) to Supabase.`);
 }
 
+function isReconAdminOrSuperadmin() {
+  const role = (userProfile?.role || 'user').toLowerCase();
+  return isProfileApproved() && (role === 'admin' || role === 'superadmin');
+}
+
+async function fetchAllReconTableRows(tableName) {
+  const allRows = [];
+  const pageSize = 1000;
+  let start = 0;
+  while (true) {
+    const { data, error } = await supabaseClient
+      .from(tableName)
+      .select('*')
+      .order('id', { ascending: true })
+      .range(start, start + pageSize - 1);
+    if (error) throw error;
+    if (!data || !data.length) break;
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    start += pageSize;
+  }
+  return allRows;
+}
+
 async function loadReconTeFromDb() {
-  const { data, error } = await supabaseClient.from('transfer_entry_records').select('*').order('id', { ascending: true });
-  if (error) return alert(`TE DB load failed: ${error.message}`);
+  let data;
+  try {
+    data = await fetchAllReconTableRows('transfer_entry_records');
+  } catch (error) {
+    return alert(`TE DB load failed: ${error.message}`);
+  }
   const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
@@ -20846,9 +21001,10 @@ async function loadReconTeFromDb() {
 }
 
 async function deleteReconTeFromDb() {
+  if (!isReconAdminOrSuperadmin()) return alert('Access Denied: Only Admin or Superadmin can delete records from the database.');
   if (!currentUser?.id) return alert('Please log in first.');
-  if (!confirm('Delete your saved Transfer Entry (TE) rows from Supabase? Local browser data stays intact.')) return;
-  const { error } = await supabaseClient.from('transfer_entry_records').delete().eq('imported_by', currentUser.id);
+  if (!confirm('Delete saved Transfer Entry (TE) rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('transfer_entry_records').delete().neq('id', 0);
   if (error) return alert(`Delete failed: ${error.message}`);
   alert('Deleted saved Transfer Entry rows from DB.');
 }
@@ -20888,8 +21044,12 @@ async function saveReconTreasuryToDb() {
 }
 
 async function loadReconTreasuryFromDb() {
-  const { data, error } = await supabaseClient.from('receipt_payment_records').select('*').order('id', { ascending: true });
-  if (error) return alert(`Treasury DB load failed: ${error.message}`);
+  let data;
+  try {
+    data = await fetchAllReconTableRows('receipt_payment_records');
+  } catch (error) {
+    return alert(`Treasury DB load failed: ${error.message}`);
+  }
   const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
@@ -20919,9 +21079,10 @@ async function loadReconTreasuryFromDb() {
 }
 
 async function deleteReconTreasuryFromDb() {
+  if (!isReconAdminOrSuperadmin()) return alert('Access Denied: Only Admin or Superadmin can delete records from the database.');
   if (!currentUser?.id) return alert('Please log in first.');
-  if (!confirm('Delete your saved Treasury rows from Supabase? Local browser data stays intact.')) return;
-  const { error } = await supabaseClient.from('receipt_payment_records').delete().eq('imported_by', currentUser.id);
+  if (!confirm('Delete saved Treasury rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('receipt_payment_records').delete().neq('id', 0);
   if (error) return alert(`Delete failed: ${error.message}`);
   alert('Deleted saved Treasury rows from DB.');
 }
@@ -20958,8 +21119,12 @@ async function saveReconElekhaToDb() {
 }
 
 async function loadReconElekhaFromDb() {
-  const { data, error } = await supabaseClient.from('elekha_records').select('*').order('id', { ascending: true });
-  if (error) return alert(`eLekha DB load failed: ${error.message}`);
+  let data;
+  try {
+    data = await fetchAllReconTableRows('elekha_records');
+  } catch (error) {
+    return alert(`eLekha DB load failed: ${error.message}`);
+  }
   const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
@@ -20986,9 +21151,10 @@ async function loadReconElekhaFromDb() {
 }
 
 async function deleteReconElekhaFromDb() {
+  if (!isReconAdminOrSuperadmin()) return alert('Access Denied: Only Admin or Superadmin can delete records from the database.');
   if (!currentUser?.id) return alert('Please log in first.');
-  if (!confirm('Delete your saved eLekha rows from Supabase? Local browser data stays intact.')) return;
-  const { error } = await supabaseClient.from('elekha_records').delete().eq('imported_by', currentUser.id);
+  if (!confirm('Delete saved eLekha rows from Supabase? Local browser data stays intact.')) return;
+  const { error } = await supabaseClient.from('elekha_records').delete().neq('id', 0);
   if (error) return alert(`Delete failed: ${error.message}`);
   alert('Deleted saved eLekha rows from DB.');
 }
@@ -21008,6 +21174,23 @@ function getHoaDescriptionMap() {
     const gl = String(r.accountCode || '').trim();
     const h = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
     if (h && r.accountDescription && !map.has(h)) map.set(h, r.accountDescription.trim());
+  });
+  return map;
+}
+
+function getGlDescriptionMap() {
+  const map = new Map();
+  reconTreasuryLocalRows.forEach(r => {
+    const gl = String(r.glCode || '').trim();
+    const desc = String(r.accountDescription || '').trim();
+    if (gl && !map.has(gl)) map.set(gl, desc);
+    else if (gl && desc && !map.get(gl)) map.set(gl, desc);
+  });
+  reconTeLocalRows.forEach(r => {
+    const gl = String(r.accountCode || '').trim();
+    const desc = String(r.accountDescription || '').trim();
+    if (gl && !map.has(gl)) map.set(gl, desc);
+    else if (gl && desc && !map.get(gl)) map.set(gl, desc);
   });
   return map;
 }
@@ -21040,16 +21223,27 @@ function populateTeFiltersAndHoaDescriptions() {
     if (!ddoNames.has(code)) ddoNames.set(code, name);
   });
 
-  const ddoSel = $('teFilterDdo');
-  if (ddoSel) {
-    const prev = ddoSel.value;
-    ddoSel.innerHTML = '<option value="">All DDOs</option>' + [...ddoNames.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([code, name]) => `<option value="${escapeMonthlyReportHtml(code)}">${escapeMonthlyReportHtml(code)} - ${escapeMonthlyReportHtml(name)}</option>`)
-      .join('');
-    if (ddoNames.has(prev)) ddoSel.value = prev;
+  // Populate DDO (Office Master) Checked Listbox
+  const allDdos = [...ddoNames.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!reconDdoInitialized && allDdos.length) {
+    selectedReconDdos = new Set(allDdos.map(([c]) => c));
+    reconDdoInitialized = true;
+  } else if (allDdos.length) {
+    allDdos.forEach(([c]) => { if (!selectedReconDdos.size) selectedReconDdos.add(c); });
   }
+  const ddoChecklist = $('teDdoChecklist');
+  if (ddoChecklist) {
+    ddoChecklist.innerHTML = allDdos.length ? allDdos.map(([code, name]) => {
+      const checked = !selectedReconDdos.size ? false : selectedReconDdos.has(code);
+      return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
+        <input type="checkbox" name="teDdoChk" value="${escapeMonthlyReportHtml(code)}" ${checked ? 'checked' : ''} onchange="onTeDdoCheckboxChange()" class="mt-0.5 accent-postRed-600">
+        <span><strong class="font-mono text-postRed-900">${escapeMonthlyReportHtml(code)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(name || 'No Name')}</span></span>
+      </label>`;
+    }).join('') : '<p class="text-slate-400">No DDOs found.</p>';
+  }
+  updateTeDdoSummaryText(allDdos.length);
 
+  // Populate Function Head / HOA Checked Listbox
   const hoaDescMap = getHoaDescriptionMap();
   const allHoas = [...hoaDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   if (!reconHoaInitialized && allHoas.length) {
@@ -21070,6 +21264,89 @@ function populateTeFiltersAndHoaDescriptions() {
     }).join('') : '<p class="text-slate-400">No HOAs found.</p>';
   }
   updateTeHoaSummaryText(allHoas.length);
+
+  // Populate GL Code + Account Code Description Checked Listbox
+  const glDescMap = getGlDescriptionMap();
+  const allGls = [...glDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!reconGlInitialized && allGls.length) {
+    selectedReconGls = new Set(allGls.map(([g]) => g));
+    reconGlInitialized = true;
+  } else if (allGls.length) {
+    allGls.forEach(([g]) => { if (!selectedReconGls.size) selectedReconGls.add(g); });
+  }
+  const glChecklist = $('teGlChecklist');
+  if (glChecklist) {
+    glChecklist.innerHTML = allGls.length ? allGls.map(([gl, desc]) => {
+      const checked = !selectedReconGls.size ? false : selectedReconGls.has(gl);
+      return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
+        <input type="checkbox" name="teGlChk" value="${escapeMonthlyReportHtml(gl)}" ${checked ? 'checked' : ''} onchange="onTeGlCheckboxChange()" class="mt-0.5 accent-postRed-600">
+        <span><strong class="font-mono text-blue-900">${escapeMonthlyReportHtml(gl)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(desc || 'No Description')}</span></span>
+      </label>`;
+    }).join('') : '<p class="text-slate-400">No GL Codes found.</p>';
+  }
+  updateTeGlSummaryText(allGls.length);
+}
+
+function onTeDdoCheckboxChange() {
+  const boxes = Array.from(document.querySelectorAll('input[name="teDdoChk"]'));
+  selectedReconDdos = new Set(boxes.filter(b => b.checked).map(b => b.value));
+  updateTeDdoSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function setAllTeDdos(checkAll) {
+  const boxes = Array.from(document.querySelectorAll('input[name="teDdoChk"]'));
+  boxes.forEach(b => { b.checked = checkAll; });
+  selectedReconDdos = new Set(checkAll ? boxes.map(b => b.value) : []);
+  updateTeDdoSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function filterTeDdoChecklist() {
+  const q = ($('teDdoSearchInput')?.value || '').trim().toLowerCase();
+  $('teDdoChecklist')?.querySelectorAll('label').forEach(lbl => {
+    lbl.classList.toggle('hidden', q && !lbl.textContent.toLowerCase().includes(q));
+  });
+}
+
+function updateTeDdoSummaryText(totalCount) {
+  const el = $('teDdoMultiSummary');
+  if (!el) return;
+  if (!totalCount) el.innerText = 'DDO (Office Master) (None)';
+  else if (selectedReconDdos.size === totalCount) el.innerText = `DDO (Office Master) (All ${totalCount})`;
+  else if (selectedReconDdos.size === 0) el.innerText = 'DDO (Office Master) (None Selected)';
+  else el.innerText = `DDOs (${selectedReconDdos.size}/${totalCount})`;
+}
+
+function onTeGlCheckboxChange() {
+  const boxes = Array.from(document.querySelectorAll('input[name="teGlChk"]'));
+  selectedReconGls = new Set(boxes.filter(b => b.checked).map(b => b.value));
+  updateTeGlSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function setAllTeGls(checkAll) {
+  const boxes = Array.from(document.querySelectorAll('input[name="teGlChk"]'));
+  boxes.forEach(b => { b.checked = checkAll; });
+  selectedReconGls = new Set(checkAll ? boxes.map(b => b.value) : []);
+  updateTeGlSummaryText(boxes.length);
+  renderTreasuryElekhaComparison();
+}
+
+function filterTeGlChecklist() {
+  const q = ($('teGlSearchInput')?.value || '').trim().toLowerCase();
+  $('teGlChecklist')?.querySelectorAll('label').forEach(lbl => {
+    lbl.classList.toggle('hidden', q && !lbl.textContent.toLowerCase().includes(q));
+  });
+}
+
+function updateTeGlSummaryText(totalCount) {
+  const el = $('teGlMultiSummary');
+  if (!el) return;
+  if (!totalCount) el.innerText = 'GL Code & Desc (None)';
+  else if (selectedReconGls.size === totalCount) el.innerText = `GL Code & Desc (All ${totalCount})`;
+  else if (selectedReconGls.size === 0) el.innerText = 'GL Code & Desc (None Selected)';
+  else el.innerText = `GL Codes (${selectedReconGls.size}/${totalCount})`;
 }
 
 function onTeHoaCheckboxChange() {
@@ -21167,6 +21444,7 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
         const sAmt = r._signedAmt;
         const isPay = sAmt < 0;
         const isTe = r._dataSource === 'TE';
+        const remText = isTe ? formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', Math.abs(sAmt)) : (r._displayRemarks || '-');
         return `<tr class="${isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40')}">
           <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._postingDate || '-')}</td>
           <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._srcTxnDate || '-')}</td>
@@ -21177,7 +21455,7 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
           <td class="p-1.5">${esc(r.accountDescription || '-')}</td>
           <td class="p-1.5 font-mono">${esc(r._normHoa || r.hoa || '-')}</td>
           <td class="p-1.5 text-right font-mono font-bold ${isPay ? 'text-rose-700' : ''}">${money(sAmt)}</td>
-          <td class="p-1.5 max-w-[200px]">${esc(r._displayRemarks || '-')}</td>
+          <td class="p-1.5 min-w-[260px]">${esc(remText)}</td>
         </tr>`;
       }).join('') + `<tr class="bg-blue-50 font-bold border-t-2 border-blue-300">
         <td colspan="8" class="p-1.5 text-right">SUB TOTAL (${tSorted.length} rows)</td>
@@ -21196,23 +21474,18 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   const eBody = $('teDayWiseElekhaBody');
   if (eBody) {
     if (!eSorted.length) {
-      eBody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>';
+      eBody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>';
     } else {
-      const eTot = eSorted.reduce((s, r) => ({
-        exp: s.exp + (Number(r.expenditure) || 0),
-        bal: s.bal + (Number(r.balance) || 0)
-      }), { exp: 0, bal: 0 });
+      const eTotExp = eSorted.reduce((s, r) => s + (Number(r.expenditure) || 0), 0);
       eBody.innerHTML = eSorted.map(r => `<tr class="hover:bg-indigo-50/40">
         <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.fromDate || r.toDate || '-')}</td>
         <td class="p-1.5"><span class="font-mono font-bold text-indigo-900">${esc(r.ddoCode || 'UNMAPPED')}</span> - ${esc(r.ddoName || '')}</td>
         <td class="p-1.5 font-mono font-bold">${esc(normalizeHoa13Or15(r.hoa))}</td>
         <td class="p-1.5">${esc(r.functionHeadDesc || '-')}</td>
         <td class="p-1.5 text-right font-mono font-bold">${money(r.expenditure)}</td>
-        <td class="p-1.5 text-right font-mono">${money(r.balance)}</td>
       </tr>`).join('') + `<tr class="bg-indigo-50 font-bold border-t-2 border-indigo-300">
         <td colspan="4" class="p-1.5 text-right">SUB TOTAL (${eSorted.length} rows)</td>
-        <td class="p-1.5 text-right font-mono">${money(eTot.exp)}</td>
-        <td class="p-1.5 text-right font-mono">${money(eTot.bal)}</td>
+        <td class="p-1.5 text-right font-mono">${money(eTotExp)}</td>
       </tr>`;
     }
   }
@@ -21254,7 +21527,7 @@ function renderMonthWiseComparison(dayWiseRows) {
   const tbody = $('teMonthWiseBody');
   if (!tbody) return;
   if (!mRows.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="p-3 text-center text-slate-400">No month-wise records for selected filters.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">No month-wise records for selected filters.</td></tr>';
     return;
   }
 
@@ -21288,14 +21561,209 @@ function renderMonthWiseComparison(dayWiseRows) {
   </tr>`;
 }
 
+function getAccountingMonthDateBounds(ym) {
+  if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return null;
+  const [yrStr, moStr] = ym.split('-');
+  const yr = Number(yrStr);
+  const mo = Number(moStr);
+  const start = `${yrStr}-${moStr}-01`;
+  const lastDay = new Date(yr, mo, 0).getDate();
+  const end = `${yrStr}-${moStr}-${String(lastDay).padStart(2, '0')}`;
+  return { start, end };
+}
+
+async function tallyAcctMonthRow(acctKey) {
+  const row = reconAcctMonthWiseViewRows.find(r => r.key === acctKey);
+  if (!row) return;
+  const diff = Number(row.pendingNetDiff) || 0;
+  if (Math.abs(diff) < 0.01) {
+    alert('This Accounting Month row is already tallied (Net Diff ₹0.00).');
+    return;
+  }
+  const existing = reconNullifications[acctKey] || null;
+  const existingAmt = existing ? (Number(existing.amount) || 0) : 0;
+  const newAmt = Number((existingAmt + diff).toFixed(2));
+  const defaultNote = `Tallied Accounting Month (${row.acctLabel}) for DDO ${row.ddoCode} / HOA ${row.hoa}`;
+  const noteInput = prompt(`Enter Tally / Adjustment Remarks for ₹${diff.toFixed(2)}:`, existing?.sanctionNote ? `${existing.sanctionNote} | ${defaultNote}` : defaultNote);
+  if (noteInput === null) return;
+  const finalNote = String(noteInput || '').trim() || defaultNote;
+
+  const item = {
+    reconKey: acctKey,
+    ddoCode: row.ddoCode,
+    reconDate: `${row.ym}-01`,
+    hoa: row.hoa,
+    amount: newAmt,
+    voucherNo: existing?.voucherNo || `ACCT-${row.ym}`,
+    sanctionNote: finalNote,
+    updatedAt: new Date().toISOString(),
+    updatedBy: currentUser?.id || null
+  };
+
+  await putReconStore('nullifications', [item], false);
+  reconNullifications[acctKey] = item;
+  try {
+    await supabaseClient.from('recon_nullifications').upsert([{
+      recon_key: item.reconKey,
+      ddo_code: item.ddoCode,
+      recon_date: item.reconDate,
+      hoa: item.hoa,
+      amount: item.amount,
+      voucher_no: item.voucherNo,
+      remarks: item.sanctionNote,
+      updated_by: item.updatedBy,
+      updated_at: item.updatedAt
+    }], { onConflict: 'recon_key' });
+  } catch (_) {}
+  renderTreasuryElekhaComparison();
+}
+
+function renderAcctMonthWiseComparison(filteredTreasury, filteredElekha, hoaDescMap, dateFrom = '', dateTo = '') {
+  const acctMap = new Map();
+  const ensureAcctEntry = (ym, label, ddoCode, ddoName, hoa, desc = '') => {
+    const key = `${ym}|${ddoCode}|${hoa}`;
+    if (!acctMap.has(key)) {
+      acctMap.set(key, {
+        key,
+        ym,
+        acctLabel: label || ym,
+        ddoCode,
+        ddoName: ddoName || ddoCode,
+        hoa,
+        headDesc: hoaDescMap.get(hoa) || desc || '',
+        treasuryAmount: 0,
+        elekhaAmount: 0,
+        nullifiedAmt: 0
+      });
+    }
+    const item = acctMap.get(key);
+    if (!item.headDesc && (hoaDescMap.get(hoa) || desc)) item.headDesc = hoaDescMap.get(hoa) || desc;
+    if (label && label.includes('/') && !item.acctLabel.includes('/')) item.acctLabel = label;
+    return item;
+  };
+
+  filteredElekha.forEach(r => {
+    const ym = r.acctMonthYm || (r.fromDate && r.fromDate.length >= 7 ? r.fromDate.slice(0, 7) : 'UNSPECIFIED');
+    const lbl = [r.accountingMonth, r.financialYear ? `FY ${r.financialYear}` : ''].filter(Boolean).join(' / ') || ym;
+    const item = ensureAcctEntry(ym, lbl, r._ddoCode, r.ddoName, r._normHoa, r.functionHeadDesc);
+    item.elekhaAmount += Number(r.expenditure) || 0;
+  });
+
+  filteredTreasury.forEach(r => {
+    const dt = r._reconDate;
+    const ym = (dt && dt !== 'UNSPECIFIED_DATE' && dt.length >= 7) ? dt.slice(0, 7) : 'UNSPECIFIED';
+    const item = ensureAcctEntry(ym, ym, r._ddoCode, r._ddoName, r._normHoa, r.accountDescription);
+    item.treasuryAmount += r._signedAmt;
+  });
+
+  // Apply From Date and To Date filter to Accounting Month Wise Reconciliation
+  const fromYm = dateFrom && dateFrom.length >= 7 ? dateFrom.slice(0, 7) : '';
+  const toYm = dateTo && dateTo.length >= 7 ? dateTo.slice(0, 7) : '';
+
+  let rows = [...acctMap.values()].filter(r => {
+    if (!r.ym || r.ym === 'UNSPECIFIED') return !(fromYm || toYm);
+    if (fromYm && r.ym < fromYm) return false;
+    if (toYm && r.ym > toYm) return false;
+    return true;
+  }).map(r => {
+    let nul = 0;
+    Object.values(reconNullifications || {}).forEach(adj => {
+      if (adj.reconKey === r.key) {
+        nul += Number(adj.amount) || 0;
+      } else {
+        const [dCode, dStr, hCode] = String(adj.reconKey || '').split('|');
+        const adjYm = (dStr && dStr.length >= 7) ? dStr.slice(0, 7) : '';
+        if (adjYm === r.ym && dCode === r.ddoCode && hCode === r.hoa) {
+          nul += Number(adj.amount) || 0;
+        }
+      }
+    });
+    const rawDiff = Number((r.treasuryAmount - r.elekhaAmount).toFixed(2));
+    const nullifiedAmt = Number(nul.toFixed(2));
+    const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
+    return {
+      ...r,
+      rawDiff,
+      nullifiedAmt,
+      pendingNetDiff
+    };
+  }).sort((a, b) => a.ym.localeCompare(b.ym) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa));
+
+  reconAcctMonthWiseViewRows = rows;
+
+  const banner = $('teAcctMonthBanner');
+  if (banner) {
+    const mInfo = [
+      reconElekhaMeta.ddoCode ? `DDO: ${reconElekhaMeta.ddoCode}${reconElekhaMeta.ddoName ? ` (${reconElekhaMeta.ddoName})` : ''}` : '',
+      reconElekhaMeta.accountingMonth ? `Accounting Month: ${reconElekhaMeta.accountingMonth}` : '',
+      reconElekhaMeta.financialYear ? `Financial Year: ${reconElekhaMeta.financialYear}` : '',
+      (dateFrom || dateTo) ? `Date Filter: ${dateFrom || 'Start'} to ${dateTo || 'End'}` : ''
+    ].filter(Boolean).join(' | ');
+    banner.innerText = mInfo
+      ? `${mInfo} — Reconciles eLekha rows under the Accounting Month against Treasury & TE in that month.`
+      : 'Reconciles eLekha rows by Accounting Month / Financial Year against Treasury & TE in that month.';
+  }
+
+  if ($('teAcctMonthCount')) $('teAcctMonthCount').innerText = rows.length.toLocaleString('en-IN');
+  const tbody = $('teAcctMonthBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">No Accounting Month Wise reconciliation records for selected filters.</td></tr>';
+    return;
+  }
+
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount,
+    el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff,
+    nul: s.nul + r.nullifiedAmt,
+    net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+  tbody.innerHTML = rows.map(r => {
+    const isPending = Math.abs(r.pendingNetDiff) >= 0.01;
+    const actionBtn = isPending
+      ? `<button type="button" onclick="tallyAcctMonthRow('${esc(r.key)}')" class="bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">✓ Tally</button>`
+      : `<span class="text-emerald-700 font-bold text-[10px]">✓ Tallied</span>`;
+    return `<tr class="${isPending ? 'bg-rose-50/30' : 'bg-emerald-50/30'}">
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.acctLabel)}</td>
+      <td class="p-1.5"><span class="font-mono font-bold text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+      <td class="p-1.5 font-mono font-bold">${esc(r.hoa)}</td>
+      <td class="p-1.5">${esc(r.headDesc || '—')}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.elekhaAmount)}</td>
+      <td class="p-1.5 text-right font-mono">${money(r.rawDiff)}</td>
+      <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
+      <td class="p-1.5 text-right font-mono font-extrabold ${isPending ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
+      <td class="p-1.5 text-center whitespace-nowrap">${actionBtn}</td>
+    </tr>`;
+  }).join('') + `<tr class="bg-amber-50 font-bold border-t-2 border-amber-300">
+    <td colspan="4" class="p-1.5 text-right">ACCOUNTING MONTH GRAND TOTAL</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
+    <td class="p-1.5"></td>
+  </tr>`;
+}
+
 function renderTreasuryElekhaComparison() {
-  const filterDdo = $('teFilterDdo')?.value || '';
   const dateFrom = $('teDateFrom')?.value || '';
   const dateTo = $('teDateTo')?.value || '';
   const mode = $('teReportMode')?.value || 'detailed';
   const hoaDescMap = getHoaDescriptionMap();
+
+  const totalDdoOptions = document.querySelectorAll('input[name="teDdoChk"]').length;
+  const restrictByDdo = reconDdoInitialized && totalDdoOptions > 0;
+
   const totalHoaOptions = document.querySelectorAll('input[name="teHoaChk"]').length;
   const restrictByHoa = reconHoaInitialized && totalHoaOptions > 0;
+
+  const totalGlOptions = document.querySelectorAll('input[name="teGlChk"]').length;
+  const restrictByGl = reconGlInitialized && totalGlOptions > 0;
 
   const combinedTreasuryAndTe = getCombinedTreasuryAndTeRows();
   const enrichedElekha = reconElekhaLocalRows.map(r => ({
@@ -21306,9 +21774,11 @@ function renderTreasuryElekhaComparison() {
 
   reconFilteredTreasuryRows = combinedTreasuryAndTe.filter(r => {
     const dt = r._reconDate;
+    const glVal = String(r.glCode || '').trim();
     return Boolean(r._normHoa) &&
-      (!filterDdo || r._ddoCode === filterDdo) &&
+      (!restrictByDdo || (selectedReconDdos.size > 0 && selectedReconDdos.has(r._ddoCode))) &&
       (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
+      (!restrictByGl || (selectedReconGls.size > 0 && (!glVal || selectedReconGls.has(glVal)))) &&
       (!dateFrom || (dt !== 'UNSPECIFIED_DATE' && dt >= dateFrom)) &&
       (!dateTo || (dt !== 'UNSPECIFIED_DATE' && dt <= dateTo));
   });
@@ -21316,13 +21786,27 @@ function renderTreasuryElekhaComparison() {
   reconFilteredElekhaRows = enrichedElekha.filter(r => {
     const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
     return Boolean(r._normHoa) &&
-      (!filterDdo || r._ddoCode === filterDdo) &&
+      (!restrictByDdo || (selectedReconDdos.size > 0 && selectedReconDdos.has(r._ddoCode))) &&
       (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
       (!dateFrom || (dt !== 'UNSPECIFIED_DATE' && dt >= dateFrom)) &&
       (!dateTo || (dt !== 'UNSPECIFIED_DATE' && dt <= dateTo));
   });
 
   renderDayWiseSeparateTables(reconFilteredTreasuryRows, reconFilteredElekhaRows);
+
+  const acctFilteredElekha = enrichedElekha.filter(r =>
+    Boolean(r._normHoa) &&
+    (!restrictByDdo || (selectedReconDdos.size > 0 && selectedReconDdos.has(r._ddoCode))) &&
+    (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa)))
+  );
+  const acctFilteredTreasury = combinedTreasuryAndTe.filter(r => {
+    const glVal = String(r.glCode || '').trim();
+    return Boolean(r._normHoa) &&
+      (!restrictByDdo || (selectedReconDdos.size > 0 && selectedReconDdos.has(r._ddoCode))) &&
+      (!restrictByHoa || (selectedReconHoas.size > 0 && selectedReconHoas.has(r._normHoa))) &&
+      (!restrictByGl || (selectedReconGls.size > 0 && (!glVal || selectedReconGls.has(glVal))));
+  });
+  renderAcctMonthWiseComparison(acctFilteredTreasury, acctFilteredElekha, hoaDescMap, dateFrom, dateTo);
 
   const map = new Map();
   const ensureEntry = (ddoCode, ddoName, date, hoa, desc = '') => {
@@ -21351,8 +21835,12 @@ function renderTreasuryElekhaComparison() {
     const item = ensureEntry(r._ddoCode, r._ddoName, dt, r._normHoa, r.accountDescription);
     item.treasuryAmount += r._signedAmt;
     if (r._srcTxnDate) item.srcDatesSet.add(r._srcTxnDate);
-    if (r._dataSource === 'TE' && r._displayRemarks) {
-      item.teRemarksSet.add(`TE (${r.transactionId || r.glCode}): ${r._displayRemarks}`);
+    if (r._dataSource === 'TE') {
+      const amtAbs = Math.abs(r._signedAmt);
+      const formattedRem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', amtAbs);
+      if (formattedRem) {
+        item.teRemarksSet.add(`TE [${r.transactionId || r.glCode}]: ${formattedRem}`);
+      }
     }
   });
 
@@ -21369,12 +21857,13 @@ function renderTreasuryElekhaComparison() {
     const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
     const isManuallyNullified = Boolean(adj) && Math.abs(pendingNetDiff) < 0.01;
     const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
-    const srcDatesText = [...r.srcDatesSet].sort().join(', ');
+    const srcDatesList = [...r.srcDatesSet].sort();
+    const srcDatesText = srcDatesList.join(', ');
     const teRemarksText = [...r.teRemarksSet].join(' | ');
     const suggestions = (!isManuallyNullified && isPendingRecon)
       ? suggestTreasuryEntriesForDiff(r.ddoCode, r.date, r.hoa, pendingNetDiff, combinedTreasuryAndTe)
       : [];
-    return { ...r, rawDiff, adj, nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesText, teRemarksText, suggestions };
+    return { ...r, rawDiff, adj, nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
   });
 
   if (mode === 'diff_only') rows = rows.filter(r => Math.abs(r.rawDiff) >= 0.01);
@@ -21412,38 +21901,42 @@ function renderTreasuryElekhaComparison() {
 
   const esc = escapeMonthlyReportHtml;
   tbody.innerHTML = rows.map(r => {
+    const srcDatesOneByOneHtml = (r.srcDatesList && r.srcDatesList.length)
+      ? r.srcDatesList.map(d => `<div>${esc(d)}</div>`).join('')
+      : `<div>${esc(r.date)}</div>`;
+
     const adjHtml = r.adj
-      ? `<div class="text-emerald-900 font-semibold whitespace-pre-wrap">${esc(r.adj.sanctionNote)}${r.adj.voucherNo ? ` [Ref: ${esc(r.adj.voucherNo)}]` : ''}</div>`
+      ? `<div class="text-emerald-900 font-semibold whitespace-pre-wrap leading-tight">${esc(r.adj.sanctionNote)}${r.adj.voucherNo ? ` [Ref: ${esc(r.adj.voucherNo)}]` : ''}</div>`
       : '';
     const teRemHtml = r.teRemarksText
-      ? `<div class="text-[10px] text-amber-950 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-0.5">${esc(r.teRemarksText)}</div>`
+      ? `<div class="text-[10px] text-amber-950 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-0.5 leading-tight">${esc(r.teRemarksText)}</div>`
       : '';
     const sugHtml = r.suggestions.length
-      ? r.suggestions.map(s => `<div class="text-[10px] text-blue-900 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mt-0.5">${esc(s)}</div>`).join('')
+      ? r.suggestions.map(s => `<div class="text-[10px] text-blue-900 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mt-0.5 leading-tight">${esc(s)}</div>`).join('')
       : '';
     const noteText = (adjHtml || teRemHtml || sugHtml)
       ? `${adjHtml}${teRemHtml}${sugHtml}`
       : (r.isPendingRecon ? '<span class="text-rose-700 font-semibold">Pending reconciliation</span>' : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
 
     return `<tr class="${r.isPendingRecon ? 'bg-rose-50/40' : (r.isManuallyNullified ? 'bg-emerald-50/40' : '')}">
-      <td class="p-2 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span><br><span class="text-[10px] text-slate-600">${esc(r.ddoName)}</span></td>
-      <td class="p-2 font-mono whitespace-nowrap">${esc(r.date)}</td>
-      <td class="p-2 font-mono whitespace-nowrap text-[10px] text-slate-700">${esc(r.srcDatesText || r.date)}</td>
-      <td class="p-2 font-mono font-bold">${esc(r.hoa)}</td>
-      <td class="p-2">${esc(r.headDesc || '—')}</td>
-      <td class="p-2 text-right font-mono">
+      <td class="p-1.5 font-semibold leading-tight"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span><br><span class="text-[10px] text-slate-600">${esc(r.ddoName)}</span></td>
+      <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.date)}</td>
+      <td class="p-1.5 font-mono whitespace-nowrap text-[10px] text-slate-700 leading-tight">${srcDatesOneByOneHtml}</td>
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.hoa)}</td>
+      <td class="p-1.5 leading-tight">${esc(r.headDesc || '—')}</td>
+      <td class="p-1.5 text-right font-mono whitespace-nowrap">
         <a href="javascript:void(0)" onclick="openReconDrilldown('treasury', '${esc(r.reconKey)}')" class="text-blue-700 hover:text-blue-950 underline font-bold cursor-pointer" title="Click to view GL Code, TE & row-wise Treasury details">${money(r.treasuryAmount)}</a>
       </td>
-      <td class="p-2 text-right font-mono">
+      <td class="p-1.5 text-right font-mono whitespace-nowrap">
         <a href="javascript:void(0)" onclick="openReconDrilldown('elekha', '${esc(r.reconKey)}')" class="text-postRed-700 hover:text-postRed-950 underline font-bold cursor-pointer" title="Click to view row-wise eLekha details">${money(r.elekhaAmount)}</a>
       </td>
-      <td class="p-2 text-right font-mono font-bold">${money(r.rawDiff)}</td>
-      <td class="p-2 text-right font-mono text-emerald-800">${r.adj ? money(r.nullifiedAmt) : '—'}</td>
-      <td class="p-2 text-right font-mono font-extrabold ${r.isPendingRecon ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
-      <td class="p-2 max-w-[270px]">${noteText}</td>
-      <td class="p-2 text-center whitespace-nowrap">
-        <button type="button" onclick="promptNullifyReconRow('${esc(r.reconKey)}')" class="bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-1 rounded font-bold text-[10px] cursor-pointer">
-          ${r.adj ? 'Add / Edit Nullify' : 'Nullify Diff'}
+      <td class="p-1.5 text-right font-mono font-bold whitespace-nowrap">${money(r.rawDiff)}</td>
+      <td class="p-1.5 text-right font-mono text-emerald-800 whitespace-nowrap">${r.adj ? money(r.nullifiedAmt) : '—'}</td>
+      <td class="p-1.5 text-right font-mono font-extrabold whitespace-nowrap ${r.isPendingRecon ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
+      <td class="p-1.5 min-w-[340px]">${noteText}</td>
+      <td class="p-1.5 text-center whitespace-nowrap">
+        <button type="button" onclick="promptNullifyReconRow('${esc(r.reconKey)}')" class="bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded font-bold text-[10px] cursor-pointer">
+          ${r.adj ? 'Edit Nullify' : 'Nullify'}
         </button>
       </td>
     </tr>`;
@@ -21877,8 +22370,16 @@ async function saveReconNullifyFromModal(e) {
 }
 
 function resetTreasuryElekhaFilters() {
-  ['teFilterDdo', 'teDateFrom', 'teDateTo', 'teHoaSearchInput'].forEach(id => { if ($(id)) $(id).value = ''; });
+  ['teDateFrom', 'teDateTo', 'teDdoSearchInput', 'teHoaSearchInput', 'teGlSearchInput'].forEach(id => { if ($(id)) $(id).value = ''; });
   if ($('teReportMode')) $('teReportMode').value = 'detailed';
+  document.querySelectorAll('input[name="teDdoChk"]').forEach(b => { b.checked = true; });
+  selectedReconDdos = new Set(Array.from(document.querySelectorAll('input[name="teDdoChk"]')).map(b => b.value));
+  updateTeDdoSummaryText(document.querySelectorAll('input[name="teDdoChk"]').length);
+
+  document.querySelectorAll('input[name="teGlChk"]').forEach(b => { b.checked = true; });
+  selectedReconGls = new Set(Array.from(document.querySelectorAll('input[name="teGlChk"]')).map(b => b.value));
+  updateTeGlSummaryText(document.querySelectorAll('input[name="teGlChk"]').length);
+
   setAllTeHoas(true);
 }
 
@@ -21915,7 +22416,65 @@ function openReconPreviewModal(reportType = 'comparison') {
 
   const generatedStr = new Date().toLocaleString('en-IN');
 
-  if (reportType === 'monthwise') {
+  if (reportType === 'acct_monthwise') {
+    const rows = [...reconAcctMonthWiseViewRows];
+    if (!rows.length) return alert('No Accounting Month Wise reconciliation records available for preview.');
+    titleEl.innerText = 'Accounting Month Wise Reconciliation (eLekha & Treasury + TE) — Preview';
+    subEl.innerText = `Rows: ${rows.length} | Generated: ${generatedStr}`;
+    const tot = rows.reduce((s, r) => ({
+      tr: s.tr + r.treasuryAmount, el: s.el + r.elekhaAmount,
+      raw: s.raw + r.rawDiff, nul: s.nul + r.nullifiedAmt, net: s.net + r.pendingNetDiff
+    }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+    const hdrInfo = [
+      reconElekhaMeta.ddoCode ? `DDO: ${reconElekhaMeta.ddoCode}${reconElekhaMeta.ddoName ? ` (${reconElekhaMeta.ddoName})` : ''}` : '',
+      reconElekhaMeta.accountingMonth ? `Accounting Month: ${reconElekhaMeta.accountingMonth}` : '',
+      reconElekhaMeta.financialYear ? `Financial Year: ${reconElekhaMeta.financialYear}` : ''
+    ].filter(Boolean).join(' | ');
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">ACCOUNTING MONTH WISE RECONCILIATION REPORT (eLEKHA &amp; TREASURY + TE)</div>
+        ${hdrInfo ? `<div style="font-weight:bold; font-size:10pt;">${esc(hdrInfo)}</div>` : ''}
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)} | Total Rows: ${rows.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Acct Month / FY</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">DDO Code &amp; Name</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Function Head Description</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Treasury + TE (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">eLekha (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Raw Diff (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Nullified (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Pending Net (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.acctLabel)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.ddoCode)} - ${esc(r.ddoName)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.hoa)}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.headDesc || '-')}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.treasuryAmount)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.elekhaAmount)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.rawDiff)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.nullifiedAmt)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.pendingNetDiff)}</td>
+          </tr>`).join('')}
+          <tr style="font-weight:bold;">
+            <td colspan="4" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.tr)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.el)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.raw)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.nul)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.net)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
+  } else if (reportType === 'monthwise') {
     const rows = [...reconMonthWiseViewRows];
     if (!rows.length) return alert('No month-wise records available for preview.');
     titleEl.innerText = 'Month-Wise Treasury (+ TE) vs. eLekha Comparison — Preview';
@@ -22045,7 +22604,6 @@ function openReconPreviewModal(reportType = 'comparison') {
             <th style="border:1px solid #000; padding:4px; text-align:left;">HOA</th>
             <th style="border:1px solid #000; padding:4px; text-align:left;">Function Head Description</th>
             <th style="border:1px solid #000; padding:4px; text-align:right;">Expenditure (₹)</th>
-            <th style="border:1px solid #000; padding:4px; text-align:right;">Balance (₹)</th>
           </tr>
         </thead>
         <tbody>
@@ -22055,12 +22613,10 @@ function openReconPreviewModal(reportType = 'comparison') {
             <td style="border:1px solid #000; padding:4px;">${esc(normalizeHoa13Or15(r.hoa))}</td>
             <td style="border:1px solid #000; padding:4px;">${esc(r.functionHeadDesc || '-')}</td>
             <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.expenditure)}</td>
-            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.balance)}</td>
           </tr>`).join('')}
           <tr style="font-weight:bold;">
             <td colspan="4" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
             <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.exp)}</td>
-            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.bal)}</td>
           </tr>
         </tbody>
       </table>
@@ -22180,7 +22736,8 @@ function printReconPreviewContent() {
 
 function downloadReconPreviewPdf() {
   const rt = reconPreviewState.reportType;
-  if (rt === 'monthwise') exportMonthWiseRecon('pdf');
+  if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('pdf');
+  else if (rt === 'monthwise') exportMonthWiseRecon('pdf');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'pdf');
   else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'pdf');
   else exportDdoWiseRecon(rt === 'sanction' ? 'sanction' : 'current', 'pdf');
@@ -22188,10 +22745,53 @@ function downloadReconPreviewPdf() {
 
 function downloadReconPreviewExcel() {
   const rt = reconPreviewState.reportType;
-  if (rt === 'monthwise') exportMonthWiseRecon('excel');
+  if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('excel');
+  else if (rt === 'monthwise') exportMonthWiseRecon('excel');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'excel');
   else if (rt === 'elekha_daywise') exportSeparateDayWiseDataset('elekha', 'excel');
   else exportDdoWiseRecon(rt === 'sanction' ? 'sanction' : 'current', 'excel');
+}
+
+function exportAcctMonthWiseRecon(format = 'excel') {
+  const rows = [...reconAcctMonthWiseViewRows];
+  if (!rows.length) return alert('No Accounting Month Wise reconciliation records to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+  const headers = ['Acct Month / FY', 'DDO Code', 'DDO Name', 'HOA', 'Function Head Description', 'Treasury + TE (₹)', 'eLekha (₹)', 'Raw Diff (₹)', 'Nullified (₹)', 'Pending Net Diff (₹)'];
+  const data = rows.map(r => [
+    r.acctLabel, r.ddoCode, r.ddoName, r.hoa, r.headDesc || '',
+    Number(r.treasuryAmount.toFixed(2)), Number(r.elekhaAmount.toFixed(2)),
+    Number(r.rawDiff.toFixed(2)), Number(r.nullifiedAmt.toFixed(2)), Number(r.pendingNetDiff.toFixed(2))
+  ]);
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount, el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff, nul: s.nul + r.nullifiedAmt, net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+  const totRow = ['TOTAL', '', '', '', '', Number(tot.tr.toFixed(2)), Number(tot.el.toFixed(2)), Number(tot.raw.toFixed(2)), Number(tot.nul.toFixed(2)), Number(tot.net.toFixed(2))];
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...data, totRow, [], ['*** END OF STATEMENT ***']]), 'AcctMonth_Recon');
+    XLSX.writeFile(wb, `AccountingMonth_Recon_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('Accounting Month Wise Reconciliation (eLekha & Treasury + TE)', m, 26);
+  doc.autoTable({
+    startY: 34, head: [headers],
+    body: [...data.map(r => r.map((v, i) => i >= 5 ? Number(v).toFixed(2) : String(v))), totRow.map((v, i) => i >= 5 ? Number(v).toFixed(2) : String(v))],
+    theme: 'plain', tableWidth: pw - m * 2,
+    styles: { font: 'helvetica', fontSize: 10, cellPadding: 2, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+    headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+    margin: { top: 24, bottom: 26, left: m, right: m }
+  });
+  const pc = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+  doc.save(`AccountingMonth_Recon_${stamp}.pdf`);
 }
 
 function exportMonthWiseRecon(format = 'excel') {
@@ -22598,5 +23198,163 @@ async function saveOfficeMasterRecord(event) {
 }
 
   </script>
+
+  <!-- RECONCILIATION AMOUNT DRILLDOWN MODAL (GL-WISE & ROW-WISE) -->
+  <div id="reconDrilldownModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconDrilldownModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col border-t-8 border-postRed-600">
+      <div class="flex justify-between items-center p-3.5 border-b border-amber-200 bg-amber-50 shrink-0 flex-wrap gap-2">
+        <div>
+          <h3 id="reconDrilldownTitle" class="font-bold text-sm text-postRed-800 uppercase">Transaction Breakdown</h3>
+          <p id="reconDrilldownSubtitle" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="exportReconDrilldown('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📊 Export Excel</button>
+          <button type="button" onclick="exportReconDrilldown('pdf')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📄 Export PDF (10pt)</button>
+          <button type="button" onclick="closeReconDrilldownModal()" class="text-xl font-bold text-slate-500 hover:text-slate-800 cursor-pointer px-2">&times;</button>
+        </div>
+      </div>
+      <div class="p-3 overflow-auto flex-1 space-y-3">
+        <!-- GL CODE SUMMARY SUB-TABLE (SHOWN FOR TREASURY DRILLDOWN) -->
+        <div id="reconDrilldownGlSummaryBox" class="hidden border border-blue-200 rounded-lg overflow-hidden">
+          <div class="bg-blue-100 text-blue-950 px-3 py-1.5 font-bold text-xs">GL Code-Wise Summary Contributing to Amount</div>
+          <table class="w-full text-left text-[11px] border-collapse">
+            <thead class="bg-blue-50 text-slate-800 font-bold border-b border-blue-200">
+              <tr>
+                <th class="p-1.5">GL Code</th>
+                <th class="p-1.5">Account Code Description</th>
+                <th class="p-1.5">Source &amp; Type</th>
+                <th class="p-1.5 text-right">Rows</th>
+                <th class="p-1.5 text-right">Total Txns</th>
+                <th class="p-1.5 text-right">Total Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="reconDrilldownGlSummaryBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+
+        <!-- ROW-WISE DETAIL TABLE WITH OFFICE & GL CODE FILTERS -->
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <div class="bg-slate-100 text-slate-800 px-3 py-2 font-bold text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>Row-Wise Contributing Transactions</span>
+            <div id="reconDrilldownRowFilters" class="flex flex-wrap items-center gap-2 font-normal text-[11px]">
+              <label class="font-bold text-slate-700">Office:
+                <select id="ddFilterOffice" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All Offices</option>
+                </select>
+              </label>
+              <label class="font-bold text-slate-700">GL Code:
+                <select id="ddFilterGlCode" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All GL Codes</option>
+                </select>
+              </label>
+              <button type="button" onclick="resetReconDrilldownRowFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">Reset</button>
+            </div>
+          </div>
+          <div class="overflow-auto max-h-[48vh]">
+            <table class="w-full text-left text-[11px] border-collapse">
+              <thead id="reconDrilldownHead" class="sticky top-0 bg-slate-100 text-slate-800 font-bold border-b border-slate-300"></thead>
+              <tbody id="reconDrilldownBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 border-t border-slate-200 bg-slate-50 flex justify-between items-center text-xs shrink-0">
+        <span id="reconDrilldownFooterSummary" class="font-bold text-slate-800">0 rows | Total: ₹0.00</span>
+        <button type="button" onclick="closeReconDrilldownModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-1.5 rounded font-bold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE REPORT PREVIEW MODAL (ZOOM IN / OUT, PRINT, PDF & EXCEL) -->
+  <div id="reconReportPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconPreviewModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-7xl h-[94vh] overflow-hidden flex flex-col border-t-8 border-postRed-700">
+      <div class="p-3 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="reconPreviewModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Report Preview</h3>
+          <p id="reconPreviewModalSubtitle" class="text-[11px] text-slate-600">A4 Print-Ready Preview (Segoe UI 10pt)</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap text-xs">
+          <div class="flex items-center bg-white border border-slate-300 rounded px-1.5 py-0.5 gap-1">
+            <button type="button" onclick="adjustReconPreviewZoom(-0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom Out">➖ Zoom Out</button>
+            <span id="reconPreviewZoomBadge" class="font-mono font-bold px-1.5 text-slate-800">100%</span>
+            <button type="button" onclick="adjustReconPreviewZoom(0.1)" class="px-2 py-0.5 font-bold hover:bg-slate-100 rounded cursor-pointer" title="Zoom In">➕ Zoom In</button>
+            <button type="button" onclick="resetReconPreviewZoom()" class="px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer">100%</button>
+          </div>
+          <button type="button" onclick="printReconPreviewContent()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded font-bold cursor-pointer">🖨️ Print</button>
+          <button type="button" onclick="downloadReconPreviewPdf()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📄 Download PDF (10pt)</button>
+          <button type="button" onclick="downloadReconPreviewExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Download Excel</button>
+          <button type="button" onclick="closeReconPreviewModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto bg-slate-200/80 p-4 flex justify-center items-start">
+        <div id="reconPreviewZoomWrapper" style="transform: scale(1); transform-origin: top center; transition: transform 0.12s ease;" class="bg-white shadow-xl border border-slate-300 p-6 w-full max-w-[1120px] text-black">
+          <div id="reconPreviewPrintableArea" style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 10pt; color: #000;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NULLIFY DIFFERENCE POPUP DIALOG MODAL -->
+  <div id="reconNullifyModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconNullifyModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border-t-8 border-amber-600 flex flex-col">
+      <div class="p-3.5 bg-amber-50 border-b border-amber-200 flex justify-between items-center">
+        <div>
+          <h3 id="nullifyModalTitle" class="font-bold text-sm text-postRed-900 uppercase">Nullify Difference &amp; Remarks</h3>
+          <p id="nullifyModalMeta" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeReconNullifyModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
+      </div>
+
+      <form id="reconNullifyForm" onsubmit="saveReconNullifyFromModal(event)" class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="nullifyReconKey">
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-center">
+          <div>
+            <span class="text-[10px] text-slate-500 font-bold block">Raw Diff (₹)</span>
+            <strong id="nullifyRawDiffDisplay" class="font-mono text-slate-900">₹0.00</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-emerald-700 font-bold block">Current Nullified (₹)</span>
+            <strong id="nullifyExistingAmtDisplay" class="font-mono text-emerald-800">₹0.00</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-rose-700 font-bold block">Remaining Diff (₹)</span>
+            <strong id="nullifyRemainingDiffDisplay" class="font-mono text-rose-800">₹0.00</strong>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="nullifyEntryMode" class="block font-bold text-slate-700 mb-1">Submission Mode</label>
+            <select id="nullifyEntryMode" onchange="onNullifyEntryModeChange()" class="w-full border border-slate-300 rounded p-1.5 bg-white font-semibold">
+              <option value="set">Set / Edit Total Nullified Amount</option>
+              <option value="add">Add Partial Adjustment Amount</option>
+            </select>
+          </div>
+          <div>
+            <label for="nullifyAmountInput" class="block font-bold text-slate-700 mb-1">Amount (₹) *</label>
+            <input type="number" step="0.01" id="nullifyAmountInput" required class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label for="nullifyVoucherInput" class="block font-bold text-slate-700 mb-1">Voucher / Sanction / Reference No (Optional)</label>
+          <input type="text" id="nullifyVoucherInput" placeholder="e.g. VO-2026-114" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+        </div>
+
+        <div>
+          <label for="nullifyRemarksInput" class="block font-bold text-slate-700 mb-1">Remarks / Comments (Printed in Report &amp; Saved in DB) *</label>
+          <textarea id="nullifyRemarksInput" rows="4" required placeholder="Enter remarks / explanation / sanction details..." class="w-full border border-slate-300 rounded p-2 bg-white"></textarea>
+          <p class="text-[10px] text-slate-500 mt-0.5">When adding a partial amount, a new dated entry is appended; when setting/editing, you can edit the remarks directly.</p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="clearReconNullifyEntry()" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded font-bold cursor-pointer mr-auto">Clear Nullification</button>
+          <button type="button" onclick="closeReconNullifyModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">Cancel</button>
+          <button type="submit" id="btnSaveReconNullify" class="bg-postRed-700 hover:bg-postRed-800 text-white px-4 py-1.5 rounded font-bold cursor-pointer">Save &amp; Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 </body>
-</html>
