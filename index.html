@@ -1675,6 +1675,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
 
               <!-- SUB-VIEW 3: DAY-WISE TREASURY & TE LISTING -->
               <div id="reconSubViewDayTreasury" class="recon-sub-view hidden border border-blue-200 rounded-lg overflow-hidden bg-white">
+                <div id="teDayTreasuryReceiptPaymentSummary" class="px-3 py-2 bg-blue-50/60 border-b border-blue-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
                 <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
                   <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
                   <div class="flex gap-1.5">
@@ -20611,18 +20612,22 @@ function parseTeRows(rows, fileName) {
     const createdDate = rpDate(rpGetValue(rec, ['created_date', 'createddate', 'try_posting_date', 'posting_date']));
     const accountCode = String(rpGetValue(rec, ['account_code', 'accountcode', 'gl_code', 'glcode']) || '').trim();
     const accountDesc = String(rpGetValue(rec, ['account_code_description', 'accountcodedescription']) || '').trim();
+    const rawHoa = normalizeHoa13Or15(rpGetValue(rec, ['hoa', 'head_of_account', 'function_head', 'functionhead']) || '');
     const rawAmtVal = rpGetValue(rec, ['transfer_amount', 'transferamount', 'amount']);
     const transferAmount = parseTeAmountFlexible(rawAmtVal);
-    const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype']) || '').trim().toUpperCase();
+    const rawSignedInput = Number(String(rawAmtVal ?? '').replace(/[₹$€,\\s]/g, '').replace(/\\((.+)\\)/, '-$1')) || 0;
+    const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype', 'receipt_or_payment', 'type']) || '').trim().toUpperCase();
     const approvalStatus = String(rpGetValue(rec, ['approval_status', 'approvalstatus']) || '').trim();
     const remarks = String(rpGetValue(rec, ['remarks', 'remark']) || '').trim();
 
     if (!transactionId && !accountCode && !transferAmount) return null;
     if (approvalStatus && /^rejected$/i.test(approvalStatus)) return null;
 
-    const ddoMatch = transactionId.match(/^(\d{6})/);
+    const ddoMatch = transactionId.match(/^(\\d{6})/);
     const ddoCode = ddoMatch ? ddoMatch[1] : '';
-    const receiptType = transferType === 'DEBIT' ? 'Payment' : (transferType === 'CREDIT' ? 'Receipt' : (transferType || 'Unspecified'));
+    let receiptType = 'Unspecified';
+    if (/DEBIT|PAYMENT|PAY/.test(transferType) || rawSignedInput < 0) receiptType = 'Payment';
+    else if (/CREDIT|RECEIPT/.test(transferType) || rawSignedInput > 0) receiptType = 'Receipt';
 
     return {
       transactionId,
@@ -20631,6 +20636,7 @@ function parseTeRows(rows, fileName) {
       ddoCode,
       accountCode,
       accountDescription: accountDesc,
+      hoa: rawHoa,
       transferAmount,
       transferType,
       receiptType,
@@ -20665,10 +20671,7 @@ function parseTeRows(rows, fileName) {
       baseRemark = (fromTid && fromTid.join(' ; ')) || (fromDa && fromDa.join(' ; ')) || '';
     }
     const resolvedRemarks = baseRemark ? formatTeRemarkWithAmount(baseRemark, item.transferAmount) : '';
-    return {
-      ...item,
-      resolvedRemarks
-    };
+    return { ...item, resolvedRemarks };
   });
 }
 
@@ -20676,6 +20679,11 @@ function getGlToHoaMap() {
   const map = new Map();
   reconTreasuryLocalRows.forEach(r => {
     const gl = String(r.glCode || '').trim();
+    const h = normalizeHoa13Or15(r.hoa);
+    if (gl && h && !map.has(gl)) map.set(gl, h);
+  });
+  (receiptPaymentRecords || []).forEach(r => {
+    const gl = String(r.glCode || r.gl_code || '').trim();
     const h = normalizeHoa13Or15(r.hoa);
     if (gl && h && !map.has(gl)) map.set(gl, h);
   });
@@ -20699,6 +20707,11 @@ function resolveTeDdo(row) {
 
 function getCombinedTreasuryAndTeRows() {
   const glToHoa = getGlToHoaMap();
+  reconTeLocalRows.forEach(r => {
+    const gl = String(r.accountCode || '').trim();
+    const h = normalizeHoa13Or15(r.hoa);
+    if (gl && h && !glToHoa.has(gl)) glToHoa.set(gl, h);
+  });
 
   const treasuryUnified = reconTreasuryLocalRows.map(r => {
     const ddo = resolveTreasuryDdo(r);
@@ -20720,7 +20733,8 @@ function getCombinedTreasuryAndTeRows() {
   const teUnified = reconTeLocalRows.map(r => {
     const ddo = resolveTeDdo(r);
     const gl = String(r.accountCode || '').trim();
-    const mappedHoa = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
+    const directHoa = normalizeHoa13Or15(r.hoa);
+    const mappedHoa = directHoa || glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
     const reconDate = r.transactionDate || r.createdDate || 'UNSPECIFIED_DATE';
     const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
     const formattedRem = formatTeRemarkWithAmount(r.resolvedRemarks || r.remarks || '', amt);
@@ -20734,7 +20748,7 @@ function getCombinedTreasuryAndTeRows() {
       hoa: mappedHoa,
       treasuryTranId: r.transactionId || '',
       sourceTranId: r.transactionId || '',
-      totalTxns: 1,
+      totalTxns: Number(r.totalTxns) || 1,
       totalAmount: amt,
       remarks: formattedRem,
       _dataSource: 'TE',
@@ -21015,6 +21029,26 @@ async function loadReconLocalData(target = 'both', msg = '') {
   renderTreasuryElekhaComparison();
 }
 
+function isCurrentUserSuperadminForRecon() {
+  const role = String(userProfile?.role || '').trim().toLowerCase();
+  return isProfileApproved() && role === 'superadmin';
+}
+
+async function getUserMappedDdoCode() {
+  if (!officeMasterRecords || !officeMasterRecords.length) {
+    try {
+      const { data, error } = await supabaseClient.from('offices').select('*');
+      if (!error && Array.isArray(data)) officeMasterRecords = data;
+    } catch (_) {}
+  }
+  const userOffice = String(userProfile?.office_name || '').trim().toLowerCase();
+  if (!userOffice) return '';
+  const matchedOffice = (officeMasterRecords || []).find(o =>
+    String(o.office_name || '').trim().toLowerCase() === userOffice
+  );
+  return String(matchedOffice?.ddo_code || '').trim();
+}
+
 async function saveReconTeToDb() {
   if (!currentUser?.id) return alert('Please log in first.');
   if (!reconTeLocalRows.length) return alert('No local Transfer Entry (TE) rows to save.');
@@ -21068,31 +21102,51 @@ async function fetchAllReconTableRows(tableName) {
 }
 
 async function loadReconTeFromDb() {
+  const isSuper = isCurrentUserSuperadminForRecon();
+  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
+  if (!isSuper && !mappedDdo) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   let data;
   try {
     data = await fetchAllReconTableRows('transfer_entry_records');
   } catch (error) {
     return alert(`TE DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
-    importId: r.import_id,
-    rowNumber: r.row_number || idx + 1,
-    transactionId: r.transaction_id || '',
-    transactionDate: r.transaction_date || '',
-    createdDate: r.created_date || '',
-    ddoCode: r.ddo_code || '',
-    accountCode: r.account_code || '',
-    accountDescription: r.account_description || '',
-    transferAmount: Number(r.transfer_amount) || 0,
-    transferType: r.transfer_type || '',
-    receiptType: r.receipt_type || '',
-    approvalStatus: r.approval_status || '',
-    remarks: r.remarks || '',
-    resolvedRemarks: r.remarks || '',
-    sourceFile: r.source_file || '',
-    importedBy: r.imported_by || null,
-    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
-  }));
+  let rows = (data || []).map((r, idx) => {
+    const tid = String(r.transaction_id || '').trim();
+    const ddoMatch = tid.match(/^(\\d{6})/);
+    const dc = String(r.ddo_code || (ddoMatch ? ddoMatch[1] : '') || '').trim();
+    return {
+      importId: r.import_id,
+      rowNumber: r.row_number || idx + 1,
+      transactionId: tid,
+      transactionDate: r.transaction_date || '',
+      createdDate: r.created_date || '',
+      ddoCode: dc,
+      accountCode: r.account_code || '',
+      accountDescription: r.account_description || '',
+      transferAmount: Number(r.transfer_amount) || 0,
+      transferType: r.transfer_type || '',
+      receiptType: r.receipt_type || '',
+      approvalStatus: r.approval_status || '',
+      remarks: r.remarks || '',
+      resolvedRemarks: r.remarks || '',
+      sourceFile: r.source_file || '',
+      importedBy: r.imported_by || null,
+      localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+    };
+  });
+  if (!isSuper) {
+    rows = rows.filter(r => String(r.ddoCode || '').trim() === mappedDdo);
+  }
+  if (!rows.length && !isSuper) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   await putReconStore('te', rows, true);
   await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) from DB into local store.`);
 }
@@ -21141,36 +21195,55 @@ async function saveReconTreasuryToDb() {
 }
 
 async function loadReconTreasuryFromDb() {
+  const isSuper = isCurrentUserSuperadminForRecon();
+  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
+  if (!isSuper && !mappedDdo) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   let data;
   try {
     data = await fetchAllReconTableRows('receipt_payment_records');
   } catch (error) {
     return alert(`Treasury DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
-    importId: r.import_id,
-    rowNumber: r.row_number || idx + 1,
-    postingDate: r.posting_date || '',
-    receiptType: r.receipt_type || 'Unspecified',
-    officeId: r.office_id || '',
-    officeName: r.office_name || '',
-    glCode: r.gl_code || '',
-    accountDescription: r.account_description || '',
-    hoa: r.hoa || '',
-    treasuryTranId: r.treasury_tran_id || '',
-    sourceTranId: r.source_tran_id || '',
-    sourceDate: r.source_date || '',
-    digitalCount: Number(r.digital_count) || 0,
-    digitalAmount: Number(r.digital_amount) || 0,
-    nonDigitalCount: Number(r.non_digital_count) || 0,
-    nonDigitalAmount: Number(r.non_digital_amount) || 0,
-    totalTxns: Number(r.total_txns) || 0,
-    totalAmount: Number(r.total_amount) || 0,
-    remarks: r.remarks || '',
-    sourceFile: r.source_file || '',
-    importedBy: r.imported_by || null,
-    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
-  }));
+  let rows = (data || []).map((r, idx) => {
+    const baseRow = {
+      importId: r.import_id,
+      rowNumber: r.row_number || idx + 1,
+      postingDate: r.posting_date || '',
+      receiptType: r.receipt_type || 'Unspecified',
+      officeId: r.office_id || '',
+      officeName: r.office_name || '',
+      glCode: r.gl_code || '',
+      accountDescription: r.account_description || '',
+      hoa: r.hoa || '',
+      treasuryTranId: r.treasury_tran_id || '',
+      sourceTranId: r.source_tran_id || '',
+      sourceDate: r.source_date || '',
+      digitalCount: Number(r.digital_count) || 0,
+      digitalAmount: Number(r.digital_amount) || 0,
+      nonDigitalCount: Number(r.non_digital_count) || 0,
+      non_digital_amount: Number(r.non_digital_amount) || 0,
+      totalTxns: Number(r.total_txns) || 0,
+      totalAmount: Number(r.total_amount) || 0,
+      remarks: r.remarks || '',
+      sourceFile: r.source_file || '',
+      importedBy: r.imported_by || null,
+      localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+    };
+    const resolvedDdo = resolveTreasuryDdo(baseRow);
+    return { ...baseRow, _ddoCode: resolvedDdo.ddoCode };
+  });
+  if (!isSuper) {
+    rows = rows.filter(r => String(r._ddoCode || '').trim() === mappedDdo);
+  }
+  if (!rows.length && !isSuper) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   await putReconStore('treasury', rows, true);
   await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) from DB into local store.`);
 }
@@ -21216,18 +21289,25 @@ async function saveReconElekhaToDb() {
 }
 
 async function loadReconElekhaFromDb() {
+  const isSuper = isCurrentUserSuperadminForRecon();
+  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
+  if (!isSuper && !mappedDdo) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   let data;
   try {
     data = await fetchAllReconTableRows('elekha_records');
   } catch (error) {
     return alert(`eLekha DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
+  let rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     prao: r.prao || '',
     pao: r.pao || '',
-    ddoCode: r.ddo_code || '',
+    ddoCode: String(r.ddo_code || '').trim(),
     ddoName: r.ddo_name || '',
     fromDate: r.from_date || '',
     toDate: r.to_date || '',
@@ -21243,6 +21323,14 @@ async function loadReconElekhaFromDb() {
     importedBy: r.imported_by || null,
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
+  if (!isSuper) {
+    rows = rows.filter(r => String(r.ddoCode || '').trim() === mappedDdo);
+  }
+  if (!rows.length && !isSuper) {
+    const msg = 'No data for your office mapped DDO, import data and proceed further';
+    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
+    return alert(msg);
+  }
   await putReconStore('elekha', rows, true);
   await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) from DB into local store.`);
 }
@@ -21496,98 +21584,143 @@ let reconTeDayMatrixRows = [];
 
 function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasuryAndTe) {
   if (Math.abs(rawDiff) < 0.01) return { hints: [], autoTeNullify: null };
-  const absDiff = Math.abs(rawDiff);
+  const targetDiff = Number(rawDiff.toFixed(2));
+  const absDiff = Math.abs(targetDiff);
   const ym = (dateStr && dateStr !== 'UNSPECIFIED_DATE' && dateStr.length >= 7) ? dateStr.slice(0, 7) : '';
 
-  // Strictly check TE entries for the same DDO + HOA (matching either Src/Txn Date/Month or Created/Posting Date/Month)
-  const tePool = combinedTreasuryAndTe.filter(r =>
+  const allHoaTe = combinedTreasuryAndTe.filter(r =>
     r._dataSource === 'TE' &&
-    r._ddoCode === ddoCode &&
-    r._normHoa === hoa
+    String(r._ddoCode || '').trim() === String(ddoCode || '').trim() &&
+    String(r._normHoa || '').trim() === String(hoa || '').trim()
   );
 
-  const hints = [];
-  let matchedTe = null;
+  const exactDatePool = allHoaTe.filter(r =>
+    r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr
+  );
+  const monthPool = ym ? allHoaTe.filter(r => {
+    const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
+    const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
+    return srcYm === ym || crtYm === ym;
+  }) : [];
 
-  // 1. Exact date match on TE (Src/Txn Date or Created Date === dateStr)
-  for (const r of tePool) {
-    const amt = Number(r._signedAmt) || 0;
-    const matchesDate = (r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr);
-    if (matchesDate && Math.abs(Math.abs(amt) - absDiff) < 0.01) {
-      matchedTe = r;
-      break;
+  const candidatePools = [];
+  if (exactDatePool.length) candidatePools.push(exactDatePool);
+  if (monthPool.length && monthPool !== exactDatePool) candidatePools.push(monthPool);
+  if (allHoaTe.length && allHoaTe.length <= 60) candidatePools.push(allHoaTe);
+
+  const getTeSign = (entry) => {
+    const rType = String(entry.receiptType || entry.transferType || '').trim().toLowerCase();
+    if (/payment|debit|pay(ment)?\\s*side/.test(rType)) return -1;
+    if (/receipt|credit|receipt\\s*side/.test(rType)) return 1;
+    return (Number(entry._signedAmt) || 0) < 0 ? -1 : 1;
+  };
+
+  const formatTeRowDetail = (entry, indexNo) => {
+    const sign = getTeSign(entry);
+    const absVal = Math.abs(Number(entry._signedAmt ?? entry.transferAmount ?? entry.totalAmount) || 0);
+    const signedVal = sign * absVal;
+    const headLabel = sign < 0 ? 'Payment' : 'Receipt';
+    const gl = String(entry.glCode || entry.accountCode || '-').trim();
+    const desc = String(entry.accountDescription || '-').trim();
+    const rowHoa = String(entry._normHoa || entry.hoa || '-').trim();
+    const tid = String(entry.transactionId || entry.treasuryTranId || '-').trim();
+    const cnt = Number(entry.totalTxns) || 1;
+    const amtFmt = `₹${signedVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const remNote = String(entry._displayRemarks || entry.remarks || '').trim();
+    return `${indexNo}. [${headLabel}] ${gl} | ${desc} | ${rowHoa} | ${tid} | ${cnt} | ${amtFmt}${remNote ? ` (${remNote})` : ''}`;
+  };
+
+  const findMatchingTeSubset = (pool) => {
+    // 1. Single TE entry match
+    for (const r of pool) {
+      const sign = getTeSign(r);
+      const absVal = Math.abs(Number(r._signedAmt ?? r.transferAmount ?? r.totalAmount) || 0);
+      const signedVal = Number((sign * absVal).toFixed(2));
+      if (Math.abs(signedVal - targetDiff) < 0.01 || Math.abs(absVal - absDiff) < 0.01) {
+        return { items: [r], voucherNo: r.transactionId || r.glCode || 'TE-MATCH' };
+      }
+    }
+
+    // 2. Pairwise Receipt / Payment combination match (fast & exact for 2 entries)
+    for (let i = 0; i < pool.length; i++) {
+      const a = pool[i];
+      const absA = Math.abs(Number(a._signedAmt ?? a.transferAmount ?? a.totalAmount) || 0);
+      const signA = getTeSign(a);
+      for (let j = i + 1; j < pool.length; j++) {
+        const b = pool[j];
+        const absB = Math.abs(Number(b._signedAmt ?? b.transferAmount ?? b.totalAmount) || 0);
+        const signB = getTeSign(b);
+        const naturalSum = Number((signA * absA + signB * absB).toFixed(2));
+        const magDiff = Number(Math.abs(absA - absB).toFixed(2));
+        const magSum = Number((absA + absB).toFixed(2));
+        if (
+          Math.abs(naturalSum - targetDiff) < 0.01 ||
+          Math.abs(Math.abs(naturalSum) - absDiff) < 0.01 ||
+          Math.abs(magDiff - absDiff) < 0.01 ||
+          Math.abs(magSum - absDiff) < 0.01
+        ) {
+          const ids = [a.transactionId || a.glCode, b.transactionId || b.glCode].filter(Boolean).join(',');
+          return { items: [a, b], voucherNo: ids ? `TE-${ids.slice(0, 28)}` : 'TE-PAIR' };
+        }
+      }
+    }
+
+    // 3. Larger combinations (3..6 entries) with receipt/payment signs
+    const cappedPool = pool.slice(0, 16);
+    const maxK = Math.min(cappedPool.length, 6);
+    let ops = 0;
+    const OP_LIMIT = 150000;
+
+    for (let k = 3; k <= maxK; k++) {
+      const indices = [];
+      const search = (startIdx) => {
+        if (++ops > OP_LIMIT) return null;
+        if (indices.length === k) {
+          const chosen = indices.map(i => cappedPool[i]);
+          let naturalSum = 0;
+          for (let j = 0; j < k; j++) {
+            const absVal = Math.abs(Number(chosen[j]._signedAmt ?? chosen[j].transferAmount ?? chosen[j].totalAmount) || 0);
+            naturalSum += getTeSign(chosen[j]) * absVal;
+          }
+          if (Math.abs(Number(naturalSum.toFixed(2)) - targetDiff) < 0.01 || Math.abs(Math.abs(naturalSum) - absDiff) < 0.01) {
+            const ids = chosen.map(x => x.transactionId || x.glCode).filter(Boolean).join(',');
+            return { items: chosen, voucherNo: ids ? `TE-${ids.slice(0, 28)}` : 'TE-COMBO' };
+          }
+          return null;
+        }
+        for (let i = startIdx; i <= cappedPool.length - (k - indices.length); i++) {
+          indices.push(i);
+          const found = search(i + 1);
+          if (found) return found;
+          indices.pop();
+        }
+        return null;
+      };
+      const foundCombo = search(0);
+      if (foundCombo) return foundCombo;
+    }
+    return null;
+  };
+
+  for (const pool of candidatePools) {
+    const match = findMatchingTeSubset(pool);
+    if (match) {
+      const ordered = [...match.items].sort((a, b) => getTeSign(a) - getTeSign(b));
+      const rowsText = ordered.map((item, idx) => formatTeRowDetail(item, idx + 1)).join('\n');
+      const netFmt = `₹${targetDiff.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const sanctionNote = `[Possible TE Match — Nullified] (Net: ${netFmt})\n${rowsText}`;
+      return {
+        hints: [sanctionNote],
+        autoTeNullify: {
+          amount: targetDiff,
+          voucherNo: match.voucherNo,
+          sanctionNote
+        }
+      };
     }
   }
 
-  // 2. Month match on TE (Src/Txn Month or Created Month === ym)
-  if (!matchedTe && ym) {
-    for (const r of tePool) {
-      const amt = Number(r._signedAmt) || 0;
-      const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
-      const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
-      if ((srcYm === ym || crtYm === ym) && Math.abs(Math.abs(amt) - absDiff) < 0.01) {
-        matchedTe = r;
-        break;
-      }
-    }
-  }
-
-  // 3. Check sum of TE entries in that date or month matching rawDiff
-  let matchedTeGroup = null;
-  if (!matchedTe && ym) {
-    const monthTeEntries = tePool.filter(r => {
-      const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
-      const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
-      return srcYm === ym || crtYm === ym;
-    });
-    if (monthTeEntries.length >= 2) {
-      const grpSum = monthTeEntries.reduce((s, r) => s + (Number(r._signedAmt) || 0), 0);
-      if (Math.abs(Math.abs(grpSum) - absDiff) < 0.01) {
-        matchedTeGroup = monthTeEntries;
-      }
-    }
-  }
-
-  if (matchedTe) {
-    const amt = Number(matchedTe._signedAmt) || 0;
-    const rem = formatTeRemarkWithAmount(matchedTe._displayRemarks || matchedTe.remarks || '', Math.abs(amt));
-    const label = `[Possible TE Match — Auto-Nullified] TE ${matchedTe.transactionId || matchedTe.glCode} | Src/Txn: ${matchedTe._srcTxnDate || '-'} → Post/Crt: ${matchedTe._postingDate || '-'} | ${rem || `₹${amt.toFixed(2)}`}`;
-    hints.push(label);
-    return {
-      hints,
-      autoTeNullify: {
-        amount: rawDiff,
-        voucherNo: matchedTe.transactionId || matchedTe.glCode || 'TE-AUTO',
-        sanctionNote: label
-      }
-    };
-  }
-
-  if (matchedTeGroup) {
-    const ids = matchedTeGroup.map(x => x.transactionId || x.glCode).filter(Boolean).join(', ');
-    const rems = matchedTeGroup.map(x => formatTeRemarkWithAmount(x._displayRemarks || x.remarks || '', Math.abs(Number(x._signedAmt) || 0))).filter(Boolean).join(' ; ');
-    const label = `[Possible TE Group Match — Auto-Nullified] TE [${ids}] (${matchedTeGroup.length} entries in ${ym}) | ${rems || `₹${rawDiff.toFixed(2)}`}`;
-    hints.push(label);
-    return {
-      hints,
-      autoTeNullify: {
-        amount: rawDiff,
-        voucherNo: `TE-GRP-${ym}`,
-        sanctionNote: label
-      }
-    };
-  }
-
-  // Fallback: single exact amount TE entry under same DDO + HOA (without noisy Treasury date-diff hints)
-  for (const r of tePool) {
-    const amt = Number(r._signedAmt) || 0;
-    if (Math.abs(Math.abs(amt) - absDiff) < 0.01) {
-      const rem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', Math.abs(amt));
-      hints.push(`[Possible TE Entry] TE ${r.transactionId || r.glCode} | Src/Txn: ${r._srcTxnDate || '-'} → Post/Crt: ${r._postingDate || '-'} | ${rem}`);
-    }
-  }
-
-  return { hints: hints.slice(0, 3), autoTeNullify: null };
+  return { hints: [], autoTeNullify: null };
 }
 
 function renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, restrictByHoa, restrictByGl, dateFrom, dateTo) {
@@ -21728,6 +21861,39 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   );
   if ($('teDayTreasuryCount')) $('teDayTreasuryCount').innerText = tSorted.length.toLocaleString('en-IN');
   const tBody = $('teDayWiseTreasuryBody');
+  const dwRpBox = $('teDayTreasuryReceiptPaymentSummary');
+  if (dwRpBox) {
+    let recCnt = 0, recAmt = 0, payCnt = 0, payAmt = 0, netAmt = 0;
+    tSorted.forEach(r => {
+      const sAmt = Number(r._signedAmt) || 0;
+      const absAmt = Math.abs(sAmt);
+      const rtype = String(r.receiptType || r.transferType || '').trim().toLowerCase();
+      const isPay = /payment|debit|pay(ment)?\\s*side/.test(rtype) || sAmt < 0;
+      if (isPay) {
+        payCnt += 1;
+        payAmt += absAmt;
+      } else {
+        recCnt += 1;
+        recAmt += absAmt;
+      }
+      netAmt += sAmt;
+    });
+    dwRpBox.innerHTML = `
+      <div class="bg-white border border-emerald-200 rounded p-2">
+        <span class="text-[10px] font-bold uppercase text-emerald-700 block">Receipt Total &amp; Count</span>
+        <div class="font-mono font-extrabold text-emerald-900">${money(recAmt)} <span class="text-[11px] font-semibold text-slate-600">(${recCnt} rows)</span></div>
+      </div>
+      <div class="bg-white border border-rose-200 rounded p-2">
+        <span class="text-[10px] font-bold uppercase text-rose-700 block">Payment Total &amp; Count</span>
+        <div class="font-mono font-extrabold text-rose-900">${money(-payAmt)} <span class="text-[11px] font-semibold text-slate-600">(${payCnt} rows)</span></div>
+      </div>
+      <div class="bg-white border border-blue-200 rounded p-2">
+        <span class="text-[10px] font-bold uppercase text-blue-800 block">Net Total &amp; Count</span>
+        <div class="font-mono font-extrabold text-blue-950">${money(netAmt)} <span class="text-[11px] font-semibold text-slate-600">(${tSorted.length} rows)</span></div>
+      </div>
+    `;
+  }
+
   if (tBody) {
     if (!tSorted.length) {
       tBody.innerHTML = '<tr><td colspan="10" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>';
@@ -22163,13 +22329,6 @@ function renderTreasuryElekhaComparison() {
     const item = ensureEntry(r._ddoCode, r._ddoName, dt, r._normHoa, r.accountDescription);
     item.treasuryAmount += r._signedAmt;
     if (r._srcTxnDate) item.srcDatesSet.add(r._srcTxnDate);
-    if (r._dataSource === 'TE') {
-      const amtAbs = Math.abs(r._signedAmt);
-      const formattedRem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', amtAbs);
-      if (formattedRem) {
-        item.teRemarksSet.add(`TE [${r.transactionId || r.glCode}]: ${formattedRem}`);
-      }
-    }
   });
 
   reconFilteredElekhaRows.forEach(r => {
@@ -22180,22 +22339,22 @@ function renderTreasuryElekhaComparison() {
 
   let rows = [...map.values()].map(r => {
     const rawDiff = Number((r.treasuryAmount - r.elekhaAmount).toFixed(2));
-    const teMatchResult = Math.abs(rawDiff) >= 0.01
+    const hasRawDiff = Math.abs(rawDiff) >= 0.01;
+    const teMatchResult = hasRawDiff
       ? suggestAndMatchTeForDiff(r.ddoCode, r.date, r.hoa, rawDiff, combinedTreasuryAndTe)
       : { hints: [], autoTeNullify: null };
 
-    // Use saved manual nullification if present; otherwise apply automatic TE nullification if matched
     const manualAdj = reconNullifications[r.reconKey] || null;
-    const effectiveAdj = manualAdj || teMatchResult.autoTeNullify || null;
+    const effectiveAdj = manualAdj || (hasRawDiff ? teMatchResult.autoTeNullify : null) || null;
     const nullifiedAmt = effectiveAdj ? Number(effectiveAdj.amount) || 0 : 0;
     const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
     const isManuallyNullified = Boolean(effectiveAdj) && Math.abs(pendingNetDiff) < 0.01;
     const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
     const srcDatesList = [...r.srcDatesSet].sort();
     const srcDatesText = srcDatesList.join(', ');
-    const teRemarksText = [...r.teRemarksSet].join(' | ');
-    const suggestions = (!isManuallyNullified && isPendingRecon) ? teMatchResult.hints : [];
-    return { ...r, rawDiff, adj: effectiveAdj, isAutoTeNullified: !manualAdj && Boolean(teMatchResult.autoTeNullify), nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
+    const teRemarksText = hasRawDiff && effectiveAdj ? (effectiveAdj.sanctionNote || '') : '';
+    const suggestions = hasRawDiff && !effectiveAdj ? teMatchResult.hints : [];
+    return { ...r, rawDiff, adj: effectiveAdj, isAutoTeNullified: hasRawDiff && !manualAdj && Boolean(teMatchResult.autoTeNullify), nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
   });
 
   if (mode === 'diff_only') rows = rows.filter(r => Math.abs(r.rawDiff) >= 0.01);
@@ -22263,15 +22422,11 @@ function renderTreasuryElekhaComparison() {
     const adjHtml = r.adj
       ? `<div class="text-emerald-900 font-semibold whitespace-pre-wrap leading-tight">${esc(r.adj.sanctionNote)}${r.adj.voucherNo ? ` [Ref: ${esc(r.adj.voucherNo)}]` : ''}</div>`
       : '';
-    const teRemHtml = r.teRemarksText
-      ? `<div class="text-[10px] text-amber-950 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-0.5 leading-tight">${esc(r.teRemarksText)}</div>`
-      : '';
-    const sugHtml = r.suggestions.length
-      ? r.suggestions.map(s => `<div class="text-[10px] text-blue-900 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mt-0.5 leading-tight">${esc(s)}</div>`).join('')
-      : '';
-    const noteText = (adjHtml || teRemHtml || sugHtml)
-      ? `${adjHtml}${teRemHtml}${sugHtml}`
-      : (r.isPendingRecon ? '<span class="text-rose-700 font-semibold">Pending reconciliation</span>' : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
+    const noteText = r.isPendingRecon
+      ? (adjHtml || '<span class="text-rose-700 font-semibold">Pending reconciliation</span>')
+      : (r.isManuallyNullified
+          ? (adjHtml || '<span class="text-emerald-700 font-semibold">✓ Tallied</span>')
+          : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
 
     return `<tr class="${r.isPendingRecon ? 'bg-rose-50/40' : (r.isManuallyNullified ? 'bg-emerald-50/40' : '')}">
       <td class="p-1.5 font-semibold leading-tight"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span><br><span class="text-[10px] text-slate-600">${esc(r.ddoName)}</span></td>
@@ -22360,6 +22515,41 @@ function openReconDrilldown(side, reconKey) {
     });
     const glSummaryRows = [...glMap.values()].sort((a, b) => a.gl.localeCompare(b.gl));
 
+    const rpBox = $('reconDrilldownReceiptPaymentSummary');
+    const rpGrid = $('reconDrilldownReceiptPaymentGrid');
+    let recCnt = 0, recAmt = 0, payCnt = 0, payAmt = 0, netAmt = 0;
+    matched.forEach(r => {
+      const sAmt = Number(r._signedAmt) || 0;
+      const absAmt = Math.abs(sAmt);
+      const rtype = String(r.receiptType || r.transferType || '').trim().toLowerCase();
+      const isPay = /payment|debit|pay(ment)?\\s*side/.test(rtype) || sAmt < 0;
+      if (isPay) {
+        payCnt += 1;
+        payAmt += absAmt;
+      } else {
+        recCnt += 1;
+        recAmt += absAmt;
+      }
+      netAmt += sAmt;
+    });
+    if (rpBox && rpGrid) {
+      rpBox.classList.remove('hidden');
+      rpGrid.innerHTML = `
+        <div class="bg-white border border-emerald-200 rounded p-2">
+          <span class="text-[10px] font-bold uppercase text-emerald-700 block">Receipt Total &amp; Count</span>
+          <div class="font-mono font-extrabold text-emerald-900">${money(recAmt)} <span class="text-[11px] font-semibold text-slate-600">(${recCnt} rows)</span></div>
+        </div>
+        <div class="bg-white border border-rose-200 rounded p-2">
+          <span class="text-[10px] font-bold uppercase text-rose-700 block">Payment Total &amp; Count</span>
+          <div class="font-mono font-extrabold text-rose-900">${money(-payAmt)} <span class="text-[11px] font-semibold text-slate-600">(${payCnt} rows)</span></div>
+        </div>
+        <div class="bg-white border border-blue-200 rounded p-2">
+          <span class="text-[10px] font-bold uppercase text-blue-800 block">Net Total &amp; Count</span>
+          <div class="font-mono font-extrabold text-blue-950">${money(netAmt)} <span class="text-[11px] font-semibold text-slate-600">(${matched.length} rows)</span></div>
+        </div>
+      `;
+    }
+
     if (glBox && glBody) {
       glBox.classList.remove('hidden');
       glBody.innerHTML = glSummaryRows.length
@@ -22388,6 +22578,7 @@ function openReconDrilldown(side, reconKey) {
     };
     renderReconDrilldownRowTable();
   } else {
+    if ($('reconDrilldownReceiptPaymentSummary')) $('reconDrilldownReceiptPaymentSummary').classList.add('hidden');
     if (glBox) glBox.classList.add('hidden');
     const matched = reconElekhaLocalRows.filter(r => {
       const dc = String(r.ddoCode || 'UNMAPPED').trim();
@@ -23679,6 +23870,10 @@ async function saveOfficeMasterRecord(event) {
       </div>
       <div class="p-3 overflow-auto flex-1 space-y-3">
         <!-- GL CODE SUMMARY SUB-TABLE (SHOWN FOR TREASURY DRILLDOWN) -->
+        <div id="reconDrilldownReceiptPaymentSummary" class="hidden border border-indigo-200 rounded-lg overflow-hidden bg-indigo-50/40">
+          <div class="bg-indigo-100 text-indigo-950 px-3 py-1.5 font-bold text-xs">Treasury &amp; TE Consolidation (Receipt vs. Payment)</div>
+          <div id="reconDrilldownReceiptPaymentGrid" class="p-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+        </div>
         <div id="reconDrilldownGlSummaryBox" class="hidden border border-blue-200 rounded-lg overflow-hidden">
           <div class="bg-blue-100 text-blue-950 px-3 py-1.5 font-bold text-xs">GL Code-Wise Summary Contributing to Amount</div>
           <table class="w-full text-left text-[11px] border-collapse">
