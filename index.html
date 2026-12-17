@@ -75,7 +75,7 @@
         <img id="navLogoImg" src="" alt="India Post Logo" class="h-8 w-12 object-contain bg-white p-0.5 rounded shadow-xs">
         <div>
           <div class="font-bold text-sm md:text-base tracking-wide text-white drop-shadow-xs leading-tight">Krishna's Portal</div>
-          <div class="text-postGold-300 text-[11px] font-semibold">email: krishnansmcgm@gmail.com &bull; ***</div>
+          <div class="text-postGold-300 text-[11px] font-semibold">--- Division &bull; ***</div>
         </div>
       </div>
       <div class="flex items-center gap-3 text-xs">
@@ -1339,6 +1339,42 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
             </div>
 
             <!-- DATA CONTROLS: DELETE FROM DB RESTRICTED TO ADMIN & SUPERADMIN ALONE -->
+            <div class="px-3 pt-2.5 pb-1 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <label for="reconDbDdoSelect" class="font-bold text-postRed-900">🎯 Supabase Load DDO (eLekha):</label>
+                <select id="reconDbDdoSelect" class="border border-postGold-400 rounded px-2 py-1 bg-white font-mono font-bold text-slate-800">
+                  <option value="">-- Select eLekha DDO --</option>
+                </select>
+                <span id="reconDbDdoScopeHint" class="text-[10px] text-slate-600">Select an eLekha DDO and click "☁️ Load DB" on any panel to fetch only that DDO's data.</span>
+              </div>
+              <button type="button" onclick="toggleReconBulkDdoMapper()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1 rounded font-bold text-[11px] cursor-pointer">🔗 Bulk Map DDO Office &harr; eLekha</button>
+            </div>
+            <div id="reconBulkDdoMapperPanel" class="hidden px-3 py-2.5 bg-indigo-50/80 border-b border-indigo-200 text-xs space-y-2">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="font-bold text-indigo-950 uppercase text-[11px]">🔗 Bulk Map DDO Office ID &harr; eLekha DDO Code (Updates All Offices Under DDO Office ID)</span>
+                <span id="reconBulkMapPreviewBadge" class="font-mono text-[11px] font-bold text-indigo-800 bg-white border border-indigo-300 px-2 py-0.5 rounded">0 matching offices</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end">
+                <div>
+                  <label for="reconBulkSourceDdoOfficeId" class="block text-[10px] font-bold text-slate-700 mb-0.5">DDO Office ID (Office Master)</label>
+                  <select id="reconBulkSourceDdoOfficeId" onchange="updateReconBulkMapPreview()" class="w-full border border-indigo-300 rounded p-1.5 bg-white font-mono text-xs">
+                    <option value="">-- Select DDO Office ID --</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="reconBulkElekhaDdoCode" class="block text-[10px] font-bold text-slate-700 mb-0.5">eLekha DDO Code (ddo_code_elekha) *</label>
+                  <input type="text" id="reconBulkElekhaDdoCode" oninput="updateReconBulkMapPreview()" placeholder="e.g. 303596" class="w-full border border-indigo-300 rounded p-1.5 bg-white font-mono text-xs">
+                </div>
+                <div>
+                  <label for="reconBulkTargetDdoOfficeId" class="block text-[10px] font-bold text-slate-700 mb-0.5">eLekha / Target DDO Office ID (Optional)</label>
+                  <input type="text" id="reconBulkTargetDdoOfficeId" placeholder="Defaults to selected DDO Office ID" class="w-full border border-indigo-300 rounded p-1.5 bg-white font-mono text-xs">
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" id="btnApplyReconBulkDdoMap" onclick="applyReconBulkDdoMapping()" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">Apply Bulk Map</button>
+                  <button type="button" onclick="toggleReconBulkDdoMapper(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2.5 py-1.5 rounded font-bold text-xs cursor-pointer">Hide</button>
+                </div>
+              </div>
+            </div>
             <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
               <div class="bg-white border border-emerald-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1382,6 +1418,17 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
 
             <div class="p-3 space-y-3">
               <p id="reconStatusBanner" class="text-[11px] text-slate-600 font-semibold">Both Treasury/TE and eLekha imports are stored locally in IndexedDB and reconciled automatically.</p>
+              <div id="reconMappingValidationBanner" class="hidden rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-[11px] text-amber-950"></div>
+              <div id="reconDbProgressBox" class="hidden rounded-xl border border-cyan-300 bg-cyan-50/90 p-3 space-y-1.5 text-xs text-cyan-950 shadow-2xs">
+                <div class="flex items-center justify-between font-bold">
+                  <span id="reconDbProgressTitle">⏳ Fetching records from Supabase database...</span>
+                  <span id="reconDbProgressCounter" class="font-mono text-cyan-800">0 rows fetched</span>
+                </div>
+                <div class="w-full bg-cyan-200 rounded-full h-2 overflow-hidden">
+                  <div id="reconDbProgressBar" class="bg-cyan-700 h-2 rounded-full transition-all duration-150" style="width: 15%"></div>
+                </div>
+                <div id="reconDbProgressSubtext" class="text-[11px] text-cyan-800">Please wait until all pages finish loading...</div>
+              </div>
 
               <!-- SHARED FILTERS: DDO CHECKED LISTBOX, HOA CHECKED LISTBOX, GL CODE + DESC CHECKED LISTBOX, DATES, SCOPE -->
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
@@ -2147,7 +2194,18 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
               <input type="search" id="mdmOfficeSearchInput" oninput="renderOfficeMasterTable()" placeholder="🔎 Search Office Name, ID, Type, PIN, DDO, Division, HO, CSI ID, Email..." class="flex-1 min-w-[260px] border border-amber-300 px-2.5 py-1.5 rounded bg-white">
-              <span id="mdmOfficeCountBadge" class="font-bold text-postRed-900">0 offices</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <label class="text-[11px] font-bold text-slate-700">Show Rows:</label>
+                <select id="mdmHierarchyRowLimit" onchange="renderOfficeMasterTable()" class="border border-amber-300 px-2 py-1 rounded bg-white font-semibold text-xs">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="all">All</option>
+                </select>
+                <button type="button" onclick="exportOfficeMasterFromDbExcel(true)" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded font-bold text-[11px] cursor-pointer">📊 Export Filtered Excel</button>
+                <span id="mdmOfficeCountBadge" class="font-bold text-postRed-900">0 offices</span>
+              </div>
             </div>
           </div>
 
@@ -4945,11 +5003,33 @@ window.addEventListener('DOMContentLoaded', () => {
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email: shadowEmail, password });
       if (error) return alert("Login failed: " + error.message);
 
-      const { data: profile } = await supabaseClient.from('profiles').select('is_active').eq('id', data.user.id).maybeSingle();
+      const { data: profile, error: profErr } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
       if (profile && profile.is_active === false) {
         await supabaseClient.auth.signOut();
         return alert("ACCESS DENIED: Your account is locked.");
       }
+
+      const roleLower = String(profile?.role || data.user.user_metadata?.role || '').trim().toLowerCase();
+      const isPendingApproval = profile && (profile.is_approved === false || String(profile.is_approved ?? '').trim().toLowerCase() === 'pending');
+      if (isPendingApproval && roleLower !== 'superadmin') {
+        await supabaseClient.auth.signOut();
+        return alert("ACCESS DENIED: Your account is Pending / Unapproved. You cannot log in until an administrator approves your account.");
+      }
+      if (profErr && roleLower !== 'superadmin') {
+        console.warn("Profile lookup error on login:", profErr);
+      }
+
+      try {
+        await supabaseClient
+          .from('profiles')
+          .update({ last_login: new Date().toISOString() })
+          .eq('id', data.user.id);
+      } catch (_) {}
 
       initApp();
     }
@@ -5011,25 +5091,29 @@ async function handleEmpIdRegister(e) {
     return alert(`An account associated with Employee ID ${emp_id} already exists. Please proceed to login.`);
   }
 
-  // 4. Insert initial user profile record with default 'viewer' role and unapproved status
+  // 4. Insert initial user profile record with default 'viewer' role and unapproved status (is_approved: false)
   if (data?.user?.id) {
-    const { error: profileErr } = await supabaseClient.from('profiles').insert([{
+    const profilePayload = {
       id: data.user.id,
       emp_id,
       emp_name,
-      mobile_number,
-      pincode,
       office_name,
       role: 'viewer',
-      is_active: true,
-      is_approved: false
-    }]);
-
+      mobile_number,
+      is_active: true
+    };
+    let { error: profileErr } = await supabaseClient.from('profiles').insert([profilePayload]);
+    if (profileErr) {
+      const { error: upsertErr } = await supabaseClient.from('profiles').upsert([profilePayload], { onConflict: 'id' });
+      if (!upsertErr) profileErr = null;
+    }
     if (profileErr) {
       console.error("Profile creation error:", profileErr);
-      return alert("Account created, but failed to save profile details. Please contact admin.");
+      await supabaseClient.auth.signOut();
+      return alert("Account created with Pending Approval status, but profile row could not be saved automatically. Login is blocked until Admin approves your account.");
     }
   }
+  await supabaseClient.auth.signOut();
 
   alert(`Account registered for Employee ID ${emp_id} with default VIEWER role. Access will be enabled only after admin approval.`);
   if (typeof showAuthView === 'function') showAuthView('login');
@@ -5042,8 +5126,13 @@ async function handleEmpIdRegister(e) {
     }
 
 function isProfileApproved(profile = userProfile) {
-  // Profiles created before approval tracking was added remain approved.
-  return profile?.is_approved !== false;
+  if (!profile) return false;
+  const r = String(profile.role || '').trim().toLowerCase();
+  if (r === 'superadmin') return true;
+  if (profile.is_approved === false || String(profile.is_approved ?? '').trim().toLowerCase() === 'pending') {
+    return false;
+  }
+  return true;
 }
 
 async function initApp() {
@@ -5066,11 +5155,12 @@ async function initApp() {
       role: user.user_metadata?.role || "viewer",
       office_name: user.user_metadata?.office_name || "Chennai GPO",
       mobile_number: user.user_metadata?.mobile_number || "",
-      is_approved: false
+      is_active: true
     };
   }
 
-  if (profile.is_approved === false) {
+  const initRoleLower = String(profile.role || '').trim().toLowerCase();
+  if (initRoleLower !== 'superadmin' && !isProfileApproved(profile)) {
     await supabaseClient.auth.signOut();
     alert("User will be allowed only after admin approves the request.");
     if ($('authSection')) $('authSection').classList.remove('hidden');
@@ -5302,10 +5392,13 @@ function showTab(tabName) {
     switchClaimsSubView(currentClaimsSubTab || 'track');
   }
 
-  // 4b. Activate the Reconciliation Hub's persisted sub-view & load local store.
+  // 4b. Activate the Reconciliation Hub without auto-loading large local/DB datasets on tab open
   if (tabName === 'reconHub') {
     switchReconSubView(currentReconSubTab || 'comparison');
-    if (typeof loadReconLocalData === 'function') loadReconLocalData('both');
+    if (typeof populateReconDbDdoDropdown === 'function') populateReconDbDdoDropdown();
+    if ($('reconStatusBanner')) {
+      $('reconStatusBanner').innerText = 'Reconciliation ready. Click "🔄 Local" to load local browser rows, or choose a DDO and click "☁️ Load DB" to fetch from Supabase.';
+    }
   }
 
   // 5. Trigger on-demand loaders for selected tab
@@ -10759,7 +10852,9 @@ async function loadAllUsers() {
 
 function isUserApprovalPending(user) {
   const value = user?.is_approved;
-  return value === false || value === 0 || ['false', 'f', '0', 'no', 'pending'].includes(String(value ?? '').trim().toLowerCase());
+  if (value === true) return false;
+  const s = String(value ?? '').trim().toLowerCase();
+  return !['true', 't', '1', 'yes', 'approved'].includes(s);
 }
 
 function filterUserAccounts() {
@@ -21081,6 +21176,14 @@ function openReconDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable.'));
   if (!reconDbPromise) {
     reconDbPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reconDbPromise = null;
+          reject(new Error('IndexedDB open timed out'));
+        }
+      }, 2500);
       const req = indexedDB.open('PostalTreasuryElekhaReconDB', 1);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -21089,8 +21192,29 @@ function openReconDb() {
         if (!db.objectStoreNames.contains('elekha')) db.createObjectStore('elekha', { keyPath: 'localKey' });
         if (!db.objectStoreNames.contains('nullifications')) db.createObjectStore('nullifications', { keyPath: 'reconKey' });
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onblocked = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reconDbPromise = null;
+          reject(new Error('IndexedDB blocked by another tab'));
+        }
+      };
+      req.onsuccess = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(req.result);
+        }
+      };
+      req.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reconDbPromise = null;
+          reject(req.error || new Error('IndexedDB open error'));
+        }
+      };
     });
   }
   return reconDbPromise;
@@ -21109,12 +21233,17 @@ async function putReconStore(storeName, items, clearFirst = false) {
 }
 
 async function getAllReconStore(storeName) {
-  const db = await openReconDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    const db = await openReconDb();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn(`Local store [${storeName}] read fallback:`, err);
+    return [];
+  }
 }
 
 function normalizeHoa13Or15(val) {
@@ -21585,26 +21714,48 @@ async function syncReconNullificationsFromDb() {
   reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
 }
 
+let reconLocalLoadSeq = 0;
+
 async function loadReconLocalData(target = 'both', msg = '') {
-  if (target === 'treasury' || target === 'both') {
-    reconTreasuryLocalRows = await getAllReconStore('treasury');
+  const seq = ++reconLocalLoadSeq;
+  if ($('reconStatusBanner') && !msg) {
+    $('reconStatusBanner').innerText = 'Checking local reconciliation store...';
   }
-  if (target === 'te' || target === 'both') {
-    reconTeLocalRows = await getAllReconStore('te');
-  }
-  if (target === 'elekha' || target === 'both') {
-    reconElekhaLocalRows = await getAllReconStore('elekha');
-  }
-  const adjRows = await getAllReconStore('nullifications');
-  reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
+
+  const [trRows, teRows, elRows, adjRows] = await Promise.all([
+    (target === 'treasury' || target === 'both') ? getAllReconStore('treasury') : Promise.resolve(reconTreasuryLocalRows),
+    (target === 'te' || target === 'both') ? getAllReconStore('te') : Promise.resolve(reconTeLocalRows),
+    (target === 'elekha' || target === 'both') ? getAllReconStore('elekha') : Promise.resolve(reconElekhaLocalRows),
+    getAllReconStore('nullifications')
+  ]);
+
+  if (seq !== reconLocalLoadSeq) return;
+
+  reconTreasuryLocalRows = trRows || [];
+  reconTeLocalRows = teRows || [];
+  reconElekhaLocalRows = elRows || [];
+  reconNullifications = Object.fromEntries((adjRows || []).map(a => [a.reconKey, a]));
 
   if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
   if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
   if ($('reconElekhaCountBadge')) $('reconElekhaCountBadge').innerText = `${reconElekhaLocalRows.length.toLocaleString('en-IN')} local rows`;
-  if ($('reconStatusBanner') && msg) $('reconStatusBanner').innerText = msg;
+  if ($('reconStatusBanner')) {
+    $('reconStatusBanner').innerText = msg || `Local store ready: ${reconTreasuryLocalRows.length.toLocaleString('en-IN')} Treasury, ${reconTeLocalRows.length.toLocaleString('en-IN')} TE, ${reconElekhaLocalRows.length.toLocaleString('en-IN')} eLekha row(s).`;
+  }
 
-  populateTeFiltersAndHoaDescriptions();
-  renderTreasuryElekhaComparison();
+  if (!reconTreasuryLocalRows.length && !reconTeLocalRows.length && !reconElekhaLocalRows.length) {
+    if ($('teDdoChecklist')) $('teDdoChecklist').innerHTML = '<p class="text-slate-400">Import or Load DB data to populate DDOs.</p>';
+    if ($('teHoaChecklist')) $('teHoaChecklist').innerHTML = '<p class="text-slate-400">Import or Load DB data to populate HOAs.</p>';
+    if ($('teGlChecklist')) $('teGlChecklist').innerHTML = '<p class="text-slate-400">Import or Load DB data to populate GL Codes.</p>';
+    if ($('teComparisonBody')) $('teComparisonBody').innerHTML = '<tr><td colspan="12" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha files (or click Load DB) to compare HOA-wise.</td></tr>';
+    return;
+  }
+
+  setTimeout(() => {
+    if (seq !== reconLocalLoadSeq) return;
+    populateTeFiltersAndHoaDescriptions();
+    renderTreasuryElekhaComparison();
+  }, 0);
 }
 
 async function saveReconTeToDb() {
@@ -21659,15 +21810,353 @@ async function fetchAllReconTableRows(tableName) {
   return allRows;
 }
 
-async function loadReconTeFromDb() {
-  await syncReconNullificationsFromDb();
-  let data;
+function getUserProfileReconScope() {
+  const uid = currentUser?.id || null;
+  const uOffRec = typeof getLoggedInUserOfficeRecord === 'function' ? getLoggedInUserOfficeRecord() : null;
+  const uOfficeId = String(userProfile?.office_id || uOffRec?.office_id || '').trim();
+  const uOfficeName = String(userProfile?.office_name || uOffRec?.office_name || '').trim().toLowerCase();
+  const uDivision = String(userProfile?.division_name || uOffRec?.division_name || '').trim().toLowerCase();
+  const mappedDdos = typeof getCurrentUserMappedDdos === 'function' ? getCurrentUserMappedDdos() : new Set();
+  const allowedOfficeIds = new Set();
+  const allowedOfficeNames = new Set();
+
+  if (uOfficeId) allowedOfficeIds.add(uOfficeId);
+  if (uOfficeName) allowedOfficeNames.add(uOfficeName);
+
+  (Array.isArray(officeMasterRecords) ? officeMasterRecords : []).forEach(o => {
+    const oDiv = String(o.division_name || '').trim().toLowerCase();
+    const oDdo = String(o.ddo_code_elekha || '').trim();
+    const oId = String(o.office_id || '').trim();
+    const oName = String(o.office_name || '').trim().toLowerCase();
+    const matchesDiv = uDivision && oDiv && oDiv === uDivision;
+    const matchesDdo = mappedDdos.size > 0 && oDdo && mappedDdos.has(oDdo);
+    const matchesOff = (uOfficeId && oId === uOfficeId) || (uOfficeName && oName === uOfficeName);
+    if (matchesDiv || matchesDdo || matchesOff) {
+      if (oId) allowedOfficeIds.add(oId);
+      if (oName) allowedOfficeNames.add(oName);
+      if (oDdo) mappedDdos.add(oDdo);
+    }
+  });
+
+  return { uid, uOfficeId, uOfficeName, uDivision, mappedDdos, allowedOfficeIds, allowedOfficeNames };
+}
+
+function rowBelongsToUserProfile(row, kind = 'te') {
+  const scope = getUserProfileReconScope();
+  const isSuper = typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin();
+  if (isSuper) return true;
+
+  if (scope.uid && row.imported_by && String(row.imported_by) === String(scope.uid)) {
+    return true;
+  }
+
+  if (kind === 'treasury') {
+    const oid = String(row.office_id || '').trim();
+    const oname = String(row.office_name || '').trim().toLowerCase();
+    if (oid && scope.allowedOfficeIds.has(oid)) return true;
+    if (oname && scope.allowedOfficeNames.has(oname)) return true;
+    if (scope.mappedDdos.size > 0 && typeof resolveTreasuryDdo === 'function') {
+      const resolved = resolveTreasuryDdo({ officeId: oid, officeName: row.office_name || '' });
+      if (resolved?.ddoCode && scope.mappedDdos.has(String(resolved.ddoCode).trim())) return true;
+    }
+    return false;
+  }
+
+  const ddo = String(row.ddo_code || '').trim();
+  if (ddo && scope.mappedDdos.size > 0 && scope.mappedDdos.has(ddo)) return true;
+  const oid = String(row.office_id || '').trim();
+  if (oid && scope.allowedOfficeIds.has(oid)) return true;
+  return false;
+}
+
+function setReconDbProgress(visible, title = '', counter = '', subtext = '', pct = 20) {
+  const box = $('reconDbProgressBox');
+  if (!box) return;
+  box.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  if ($('reconDbProgressTitle') && title) $('reconDbProgressTitle').innerText = title;
+  if ($('reconDbProgressCounter') && counter) $('reconDbProgressCounter').innerText = counter;
+  if ($('reconDbProgressSubtext') && subtext) $('reconDbProgressSubtext').innerText = subtext;
+  if ($('reconDbProgressBar')) {
+    const safePct = Math.max(5, Math.min(100, Number(pct) || 15));
+    $('reconDbProgressBar').style.width = `${safePct}%`;
+  }
+}
+
+async function fetchReconRowsWithProgress(tableName, options = {}) {
+  const { eqCol = null, eqVal = null, inCol = null, inVals = null, label = tableName } = options;
+  const pageSize = 1000;
+  let from = 0;
+  const collected = [];
+
+  setReconDbProgress(true, `⏳ Loading ${label} from Supabase...`, '0 row(s) fetched', 'Connecting to database...', 12);
+
+  while (true) {
+    let query = supabaseClient.from(tableName).select('*').order('id', { ascending: true });
+    if (eqCol && eqVal !== null && eqVal !== undefined && eqVal !== '') {
+      query = query.eq(eqCol, eqVal);
+    } else if (inCol && Array.isArray(inVals) && inVals.length > 0) {
+      query = query.in(inCol, inVals);
+    }
+
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      setReconDbProgress(false);
+      throw error;
+    }
+
+    const batch = data || [];
+    collected.push(...batch);
+    const pct = Math.min(95, 15 + Math.min(80, Math.round(collected.length / 125)));
+    setReconDbProgress(
+      true,
+      `⏳ Loading ${label} from Supabase...`,
+      `${collected.length.toLocaleString('en-IN')} row(s) fetched`,
+      `Fetched batch ${Math.floor(from / pageSize) + 1} (rows ${from + 1}–${from + batch.length})`,
+      pct
+    );
+
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+
+  setReconDbProgress(
+    true,
+    `✅ Finished fetching ${label}`,
+    `${collected.length.toLocaleString('en-IN')} total row(s) retrieved`,
+    'Saving to local store and updating reconciliation...',
+    100
+  );
+  return collected;
+}
+
+function toggleReconBulkDdoMapper(forceState) {
+  const panel = $('reconBulkDdoMapperPanel');
+  if (!panel) return;
+  const nextHidden = typeof forceState === 'boolean' ? !forceState : !panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', nextHidden);
+  if (!nextHidden) {
+    populateReconBulkDdoOfficeDropdown();
+    updateReconBulkMapPreview();
+  }
+}
+
+function populateReconBulkDdoOfficeDropdown() {
+  const sel = $('reconBulkSourceDdoOfficeId');
+  if (!sel) return;
+  const prev = sel.value;
+  const omList = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const ddoOffMap = new Map();
+
+  omList.forEach(o => {
+    const key = String(o.ddo_office_id || o.office_id || '').trim();
+    if (!key) return;
+    const offName = typeof getOfficeNameByOfficeId === 'function'
+      ? (getOfficeNameByOfficeId(key) || String(o.ho_name || o.office_name || '').trim())
+      : String(o.ho_name || o.office_name || '').trim();
+    const curElekha = String(o.ddo_code_elekha || '').trim();
+    if (!ddoOffMap.has(key)) {
+      ddoOffMap.set(key, { name: offName || 'Office', count: 1, elekhaSet: new Set(curElekha ? [curElekha] : []) });
+    } else {
+      const entry = ddoOffMap.get(key);
+      entry.count += 1;
+      if (curElekha) entry.elekhaSet.add(curElekha);
+    }
+  });
+
+  const sorted = [...ddoOffMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  sel.innerHTML = '<option value="">-- Select DDO Office ID --</option>' +
+    sorted.map(([key, info]) => {
+      const eCodes = [...info.elekhaSet].join(',');
+      const suffix = eCodes ? ` [eLekha: ${eCodes}]` : ' [Unmapped]';
+      return `<option value="${escapeMonthlyReportHtml(key)}">${escapeMonthlyReportHtml(key)} — ${escapeMonthlyReportHtml(info.name)} (${info.count} ofc)${escapeMonthlyReportHtml(suffix)}</option>`;
+    }).join('');
+
+  if (prev && Array.from(sel.options).some(opt => opt.value === prev)) {
+    sel.value = prev;
+  }
+}
+
+function getMatchingOfficesForBulkDdoOfficeId(ddoOffId) {
+  const target = String(ddoOffId || '').trim();
+  if (!target) return [];
+  return (Array.isArray(officeMasterRecords) ? officeMasterRecords : []).filter(o =>
+    String(o.ddo_office_id || '').trim() === target || String(o.office_id || '').trim() === target
+  );
+}
+
+function updateReconBulkMapPreview() {
+  const badge = $('reconBulkMapPreviewBadge');
+  if (!badge) return;
+  const ddoOffId = String($('reconBulkSourceDdoOfficeId')?.value || '').trim();
+  const elekhaCode = String($('reconBulkElekhaDdoCode')?.value || '').trim();
+  const matches = getMatchingOfficesForBulkDdoOfficeId(ddoOffId);
+  badge.innerText = ddoOffId
+    ? `${matches.length} office(s) under DDO Office ID ${ddoOffId}${elekhaCode ? ` -> eLekha DDO ${elekhaCode}` : ''}`
+    : '0 matching offices';
+}
+
+async function applyReconBulkDdoMapping() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  const sourceDdoOffId = String($('reconBulkSourceDdoOfficeId')?.value || '').trim();
+  const elekhaCode = String($('reconBulkElekhaDdoCode')?.value || '').trim();
+  const targetDdoOffId = String($('reconBulkTargetDdoOfficeId')?.value || '').trim() || sourceDdoOffId;
+
+  if (!sourceDdoOffId) return alert('Please select a DDO Office ID first.');
+  if (!elekhaCode) return alert('Please enter the eLekha DDO Code (ddo_code_elekha).');
+
+  const matches = getMatchingOfficesForBulkDdoOfficeId(sourceDdoOffId);
+  if (!matches.length) return alert('No offices found in Office Master for the selected DDO Office ID.');
+
+  if (!confirm(`Bulk-update ${matches.length} office(s) under DDO Office ID "${sourceDdoOffId}" to eLekha DDO "${elekhaCode}" (DDO Office ID: "${targetDdoOffId}")?`)) {
+    return;
+  }
+
+  const btn = $('btnApplyReconBulkDdoMap');
+  if (btn) btn.disabled = true;
+
   try {
-    data = await fetchAllReconTableRows('transfer_entry_records');
+    setReconDbProgress(true, '⏳ Updating Office Master DDO mappings...', `${matches.length} office(s)`, 'Saving bulk mapping to Supabase...', 45);
+    const ids = matches.map(m => m.id).filter(Boolean);
+    const { error } = await supabaseClient
+      .from('officemaster')
+      .update({
+        ddo_code_elekha: elekhaCode,
+        ddo_office_id: targetDdoOffId
+      })
+      .in('id', ids);
+
+    if (error) throw error;
+
+    if (typeof loadOfficeMasterConfig === 'function') {
+      await loadOfficeMasterConfig();
+    }
+    populateReconDbDdoDropdown();
+    populateReconBulkDdoOfficeDropdown();
+    if ($('reconDbDdoSelect')) {
+      $('reconDbDdoSelect').value = elekhaCode;
+    }
+    updateReconBulkMapPreview();
+    setReconDbProgress(false);
+    alert(`Updated ${matches.length} office(s) to eLekha DDO "${elekhaCode}". You can now select "${elekhaCode}" and click "☁️ Load DB".`);
+  } catch (err) {
+    setReconDbProgress(false);
+    alert(`Bulk mapping failed: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function getAvailableReconDbDdos() {
+  const omList = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const isSuper = typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin();
+  const userMapped = typeof getCurrentUserMappedDdos === 'function' ? getCurrentUserMappedDdos() : new Set();
+  const map = new Map();
+
+  // Primary: offices with explicit `ddo_code_elekha` in Office Master
+  omList.forEach(o => {
+    const code = String(o.ddo_code_elekha || '').trim();
+    if (!code) return;
+    if (!isSuper && userMapped.size > 0 && !userMapped.has(code)) return;
+    const name = typeof getOfficeNameByOfficeId === 'function'
+      ? (getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim())
+      : String(o.ho_name || o.office_name || '').trim();
+    if (!map.has(code)) map.set(code, name || code);
+  });
+
+  if (!isSuper && userMapped.size > 0) {
+    userMapped.forEach(code => {
+      if (!map.has(code)) map.set(code, code);
+    });
+  }
+
+  // Fallback 1: any DDO codes already present in loaded local eLekha/TE rows
+  (reconElekhaLocalRows || []).forEach(r => {
+    const code = String(r.ddoCode || '').trim();
+    if (code && !map.has(code)) map.set(code, r.ddoName || code);
+  });
+  (reconTeLocalRows || []).forEach(r => {
+    const code = String(r.ddoCode || '').trim();
+    if (code && !map.has(code)) map.set(code, code);
+  });
+
+  // Fallback 2: if still empty, list distinct `ddo_office_id` / `office_id` entries from Office Master so DDO Office ID can be mapped
+  if (!map.size && omList.length) {
+    omList.forEach(o => {
+      const ddoOffId = String(o.ddo_office_id || o.office_id || '').trim();
+      if (!ddoOffId) return;
+      const offName = typeof getOfficeNameByOfficeId === 'function'
+        ? (getOfficeNameByOfficeId(ddoOffId) || String(o.office_name || '').trim())
+        : String(o.office_name || '').trim();
+      if (!map.has(ddoOffId)) map.set(ddoOffId, `${offName || 'Office'} (DDO Office ID)`);
+    });
+  }
+
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+function populateReconDbDdoDropdown() {
+  const sel = $('reconDbDdoSelect');
+  if (!sel) return;
+  const prev = sel.value;
+  const entries = getAvailableReconDbDdos();
+  const isSuper = typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin();
+
+  if (!entries.length) {
+    sel.innerHTML = '<option value="">-- No eLekha DDO mapped --</option>';
+    if ($('reconDbDdoScopeHint')) {
+      $('reconDbDdoScopeHint').innerText = isSuper
+        ? 'No ddo_code_elekha found in Office Master yet.'
+        : 'No eLekha DDO mapped to your office/division in Office Master.';
+    }
+    return;
+  }
+
+  sel.innerHTML = (isSuper ? '<option value="__ALL__">All eLekha DDOs (Superadmin)</option>' : '') +
+    entries.map(([code, name]) => `<option value="${escapeMonthlyReportHtml(code)}">${escapeMonthlyReportHtml(code)} — ${escapeMonthlyReportHtml(name)}</option>`).join('');
+
+  if (prev && Array.from(sel.options).some(opt => opt.value === prev)) {
+    sel.value = prev;
+  } else if (!isSuper) {
+    sel.value = entries[0][0];
+  } else if ($('reconDbDdoSelect').value === '') {
+    sel.value = entries[0][0];
+  }
+
+  if ($('reconDbDdoScopeHint')) {
+    $('reconDbDdoScopeHint').innerText = isSuper
+      ? `Superadmin: ${entries.length} eLekha DDO(s) available.`
+      : `Profile-scoped: ${entries.length} eLekha DDO(s) mapped to your office/division.`;
+  }
+}
+
+function getSelectedReconDbDdo() {
+  const sel = $('reconDbDdoSelect');
+  if (!sel) return '';
+  if (!sel.options.length || (sel.options.length === 1 && !sel.options[0].value)) {
+    populateReconDbDdoDropdown();
+  }
+  return String(sel.value || '').trim();
+}
+
+async function loadReconTeFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  const selectedDdo = getSelectedReconDbDdo();
+  if (!selectedDdo) return alert('Please select an eLekha DDO code from the dropdown first.');
+  await syncReconNullificationsFromDb();
+  let data = [];
+  try {
+    data = await fetchReconRowsWithProgress('transfer_entry_records', {
+      eqCol: selectedDdo !== '__ALL__' ? 'ddo_code' : null,
+      eqVal: selectedDdo !== '__ALL__' ? selectedDdo : null,
+      label: 'Transfer Entry (TE) records'
+    });
   } catch (error) {
+    setReconDbProgress(false);
     return alert(`TE DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
+  const scoped = data;
+  const rows = scoped.map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     transactionId: r.transaction_id || '',
@@ -21687,7 +22176,8 @@ async function loadReconTeFromDb() {
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
   await putReconStore('te', rows, true);
-  await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) from DB into local store.`);
+  await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) for your profile from DB.`);
+  setReconDbProgress(false);
 }
 
 async function deleteReconTeFromDb() {
@@ -21734,14 +22224,28 @@ async function saveReconTreasuryToDb() {
 }
 
 async function loadReconTreasuryFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  const selectedDdo = getSelectedReconDbDdo();
+  if (!selectedDdo) return alert('Please select an eLekha DDO code from the dropdown first.');
   await syncReconNullificationsFromDb();
-  let data;
+  let data = [];
   try {
-    data = await fetchAllReconTableRows('receipt_payment_records');
+    const mappedOfficeIds = (selectedDdo !== '__ALL__')
+      ? [...new Set((officeMasterRecords || [])
+          .filter(o => String(o.ddo_code_elekha || '').trim() === selectedDdo && String(o.office_id || '').trim())
+          .map(o => String(o.office_id).trim()))]
+      : [];
+    data = await fetchReconRowsWithProgress('receipt_payment_records', {
+      inCol: mappedOfficeIds.length ? 'office_id' : null,
+      inVals: mappedOfficeIds.length ? mappedOfficeIds : null,
+      label: 'Treasury records'
+    });
   } catch (error) {
+    setReconDbProgress(false);
     return alert(`Treasury DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
+  const scopedTr = selectedDdo === '__ALL__' ? data : data.filter(r => rowBelongsToUserProfile(r, 'treasury'));
+  const rows = scopedTr.map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     postingDate: r.posting_date || '',
@@ -21766,7 +22270,8 @@ async function loadReconTreasuryFromDb() {
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
   await putReconStore('treasury', rows, true);
-  await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) from DB into local store.`);
+  await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) for your profile from DB.`);
+  setReconDbProgress(false);
 }
 
 async function deleteReconTreasuryFromDb() {
@@ -21810,14 +22315,23 @@ async function saveReconElekhaToDb() {
 }
 
 async function loadReconElekhaFromDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  const selectedDdo = getSelectedReconDbDdo();
+  if (!selectedDdo) return alert('Please select an eLekha DDO code from the dropdown first.');
   await syncReconNullificationsFromDb();
-  let data;
+  let data = [];
   try {
-    data = await fetchAllReconTableRows('elekha_records');
+    data = await fetchReconRowsWithProgress('elekha_records', {
+      eqCol: selectedDdo !== '__ALL__' ? 'ddo_code' : null,
+      eqVal: selectedDdo !== '__ALL__' ? selectedDdo : null,
+      label: 'eLekha records'
+    });
   } catch (error) {
+    setReconDbProgress(false);
     return alert(`eLekha DB load failed: ${error.message}`);
   }
-  const rows = (data || []).map((r, idx) => ({
+  const scopedEl = data;
+  const rows = scopedEl.map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     prao: r.prao || '',
@@ -21839,7 +22353,8 @@ async function loadReconElekhaFromDb() {
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
   await putReconStore('elekha', rows, true);
-  await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) from DB into local store.`);
+  await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) for your profile from DB.`);
+  setReconDbProgress(false);
 }
 
 async function deleteReconElekhaFromDb() {
@@ -21890,40 +22405,31 @@ function getGlDescriptionMap() {
 function populateTeFiltersAndHoaDescriptions() {
   const byOfficeId = new Map();
   const byOfficeName = new Map();
+  const masterDdoLookup = new Map();
   const ddoNames = new Map();
   const isSuper = isCurrentUserSuperadmin();
   const userMappedDdos = getCurrentUserMappedDdos();
 
-  const sourceOffices = isSuper
-    ? (officeMasterRecords || [])
-    : filterListToUserDivision([
-        ...(Array.isArray(officeMasterRecords) ? officeMasterRecords : []),
-        
-      ]);
-
-  sourceOffices.forEach(o => {
+  (Array.isArray(officeMasterRecords) ? officeMasterRecords : []).forEach(o => {
     const code = String(o.ddo_code_elekha || '').trim();
     const name = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim();
     if (o.office_id) byOfficeId.set(String(o.office_id).trim(), { ddoCode: code, ddoName: name });
     if (o.office_name) byOfficeName.set(String(o.office_name).trim().toLowerCase(), { ddoCode: code, ddoName: name });
-    // For non-superadmin users, only include user's mapped DDOs from office master; superadmin sees all mapped DDOs
-    if (code && name && (isSuper || userMappedDdos.has(code))) {
-      ddoNames.set(code, name);
-    }
+    if (code && !masterDdoLookup.has(code)) masterDdoLookup.set(code, name || code);
   });
 
-  // Add DDOs present in imported eLekha / TE / Treasury data (for non-superadmin, restrict to user's mapped DDOs if any exist in master)
+  // Only populate DDOs that actually appear in loaded eLekha / TE / Treasury data
   reconElekhaLocalRows.forEach(r => {
     const code = String(r.ddoCode || '').trim();
     if (!code) return;
     if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
-    if (!ddoNames.has(code)) ddoNames.set(code, r.ddoName || code);
+    if (!ddoNames.has(code)) ddoNames.set(code, masterDdoLookup.get(code) || r.ddoName || code);
   });
   reconTeLocalRows.forEach(r => {
     const code = String(r.ddoCode || '').trim();
     if (!code) return;
     if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
-    if (!ddoNames.has(code)) ddoNames.set(code, code);
+    if (!ddoNames.has(code)) ddoNames.set(code, masterDdoLookup.get(code) || code);
   });
   reconTreasuryLocalRows.forEach(r => {
     const oid = String(r.officeId || '').trim();
@@ -22141,16 +22647,16 @@ function findTeCombinationForDiff(tePool, targetDiff) {
     }
   }
 
-  // 2. Pair (2-item) match supporting:
-  //    (a) signed sum: a1 + a2 == targetDiff
-  //    (b) unsigned difference / reversal pair: |a1| - |a2| == targetDiff or |a2| - |a1| == targetDiff
-  //        (e.g., 1,57,96,333.00 and 63,18,533.00 -> 94,77,800.00 / -94,77,800.00)
-  const pool = candidates.slice(0, 120);
+  // 2. Pair (2-item) match supporting signed sum or reversal difference
+  const pool = candidates.slice(0, 50);
+  let steps = 0;
+  const maxSteps = 4000;
   for (let i = 0; i < pool.length; i++) {
     const a1 = Number(pool[i]._signedAmt) || 0;
     const c1 = Math.round(a1 * 100);
     const m1 = Math.abs(c1);
     for (let j = i + 1; j < pool.length; j++) {
+      if (++steps > maxSteps) return null;
       const a2 = Number(pool[j]._signedAmt) || 0;
       const c2 = Math.round(a2 * 100);
       const m2 = Math.abs(c2);
@@ -22164,12 +22670,12 @@ function findTeCombinationForDiff(tePool, targetDiff) {
     }
   }
 
-  // 3. Subset / combination match (3 to 6 TE rows) supporting signed sum or net signed/magnitude difference
-  const smallPool = pool.slice(0, 26);
+  // 3. Bounded subset / combination match (3 to 4 TE rows) with strict iteration guard
+  const smallPool = pool.slice(0, 14);
   let foundCombo = null;
 
   function dfs(startIdx, currentSum, chosen, targetLen) {
-    if (foundCombo) return;
+    if (foundCombo || ++steps > maxSteps) return;
     if (chosen.length === targetLen) {
       const sumCents = Math.round(currentSum * 100);
       if (Math.abs(sumCents - targetCents) <= 1 || Math.abs(Math.abs(sumCents) - absTargetCents) <= 1) {
@@ -22178,6 +22684,7 @@ function findTeCombinationForDiff(tePool, targetDiff) {
       return;
     }
     for (let i = startIdx; i < smallPool.length; i++) {
+      if (steps > maxSteps) return;
       const amt = Number(smallPool[i]._signedAmt) || 0;
       chosen.push(smallPool[i]);
       dfs(i + 1, Number((currentSum + amt).toFixed(2)), chosen, targetLen);
@@ -22186,10 +22693,11 @@ function findTeCombinationForDiff(tePool, targetDiff) {
     }
   }
 
-  for (let kLen = 3; kLen <= Math.min(6, smallPool.length); kLen++) {
+  for (let kLen = 3; kLen <= Math.min(4, smallPool.length); kLen++) {
     dfs(0, 0, [], kLen);
-    if (foundCombo) return foundCombo;
+    if (foundCombo || steps > maxSteps) break;
   }
+  return foundCombo;
 
   return null;
 }
@@ -22809,7 +23317,67 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   }
 }
 
+function validateElekhaAndOfficeMappingBeforeRecon() {
+  const banner = $('reconMappingValidationBanner');
+  if (!banner) return { ok: true, missingElekhaDdos: [], unmappedTreasuryTe: [] };
+
+  const omList = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const mappedElekhaDdos = new Set(
+    omList.map(o => String(o.ddo_code_elekha || '').trim()).filter(Boolean)
+  );
+  const mappedDdoOfficeIds = new Set(
+    omList
+      .filter(o => String(o.ddo_code_elekha || '').trim() && String(o.ddo_office_id || '').trim())
+      .map(o => String(o.ddo_code_elekha || '').trim())
+  );
+  const knownOfficeIds = new Set(omList.map(o => String(o.office_id || '').trim()).filter(Boolean));
+  const knownOfficeNames = new Set(omList.map(o => String(o.office_name || '').trim().toLowerCase()).filter(Boolean));
+
+  const elekhaCodesInData = [...new Set(
+    (reconElekhaLocalRows || []).map(r => String(r.ddoCode || '').trim()).filter(Boolean)
+  )];
+  const missingElekhaDdos = elekhaCodesInData.filter(code => !mappedElekhaDdos.has(code));
+  const missingDdoOfficeIdCodes = elekhaCodesInData.filter(code => mappedElekhaDdos.has(code) && !mappedDdoOfficeIds.has(code));
+
+  const unmappedTreasuryTe = [];
+  (reconTreasuryLocalRows || []).forEach(r => {
+    const oid = String(r.officeId || '').trim();
+    const oname = String(r.officeName || '').trim().toLowerCase();
+    const ok = (oid && knownOfficeIds.has(oid)) || (oname && knownOfficeNames.has(oname));
+    if (!ok) unmappedTreasuryTe.push(r.officeName || oid || 'Unknown Office');
+  });
+  (reconTeLocalRows || []).forEach(r => {
+    const dc = String(r.ddoCode || '').trim();
+    if (!dc || !mappedElekhaDdos.has(dc)) {
+      unmappedTreasuryTe.push(`TE DDO ${dc || 'Blank'}`);
+    }
+  });
+
+  const issues = [];
+  if (missingElekhaDdos.length) {
+    issues.push(`<strong>eLekha DDO not mapped in Office Master (ddo_code_elekha):</strong> ${missingElekhaDdos.join(', ')}`);
+  }
+  if (missingDdoOfficeIdCodes.length) {
+    issues.push(`<strong>eLekha DDO missing ddo_office_id mapping:</strong> ${missingDdoOfficeIdCodes.join(', ')}`);
+  }
+  if (unmappedTreasuryTe.length) {
+    const uniq = [...new Set(unmappedTreasuryTe)].slice(0, 8);
+    issues.push(`<strong>Unmapped Treasury/TE Office/DDO:</strong> ${uniq.join(', ')}${unmappedTreasuryTe.length > 8 ? ' (+more)' : ''}`);
+  }
+
+  if (!issues.length) {
+    banner.classList.add('hidden');
+    banner.innerHTML = '';
+    return { ok: true, missingElekhaDdos: [], unmappedTreasuryTe: [] };
+  }
+
+  banner.classList.remove('hidden');
+  banner.innerHTML = `<div class="font-bold text-rose-900 mb-0.5">⚠️ Mandatory DDO / ddo_office_id Mapping Check Before Reconciliation:</div><ul class="list-disc pl-4 space-y-0.5">${issues.map(i => `<li>${i}</li>`).join('')}</ul><div class="text-[10px] text-amber-800 mt-1">Please map <code>ddo_code_elekha</code> and <code>ddo_office_id</code> in <strong>Master Data Management</strong> (and ensure DDO Office ID matches an <code>office_id</code>) for accurate reconciliation.</div>`;
+  return { ok: false, missingElekhaDdos, unmappedTreasuryTe };
+}
+
 function renderTreasuryElekhaComparison() {
+  validateElekhaAndOfficeMappingBeforeRecon();
   const dateFrom = $('teDateFrom')?.value || '';
   const dateTo = $('teDateTo')?.value || '';
   const mode = $('teReportMode')?.value || 'detailed';
@@ -23023,7 +23591,9 @@ function renderTreasuryElekhaComparison() {
   }
 
   const esc = escapeMonthlyReportHtml;
-  tbody.innerHTML = rows.map(r => {
+  const maxDomRows = 200;
+  const visibleRows = rows.slice(0, maxDomRows);
+  tbody.innerHTML = visibleRows.map(r => {
     const srcDatesOneByOneHtml = (r.srcDatesList && r.srcDatesList.length)
       ? r.srcDatesList.map(d => `<div>${esc(d)}</div>`).join('')
       : `<div>${esc(r.date)}</div>`;
@@ -23062,7 +23632,7 @@ function renderTreasuryElekhaComparison() {
         </button>
       </td>
     </tr>`;
-  }).join('');
+  }).join('') + (rows.length > maxDomRows ? `<tr><td colspan="12" class="p-2 text-center text-amber-800 bg-amber-50 font-semibold">Showing first ${maxDomRows} of ${rows.length.toLocaleString('en-IN')} rows for fast UI responsiveness. Use filters or Excel export to inspect all rows.</td></tr>` : '');
 }
 
 let reconDrilldownState = {
@@ -24489,9 +25059,14 @@ function populateMdmHierarchyDropdowns(changedLevel = 'init') {
 
     const prevVal = sel.value;
     const pool = lvl.parentLevel ? getMdmHierarchyFilteredRows(lvl.parentLevel) : (officeMasterRecords || []);
-    const values = [...new Set(pool.map(o => String(o[lvl.field] || '').trim()).filter(Boolean))].sort();
-    sel.innerHTML = `<option value="">${lvl.allLabel}</option>` +
-      values.map(v => `<option value="${escapeMonthlyReportHtml(v)}">${escapeMonthlyReportHtml(v)}</option>`).join('');
+    const counts = new Map();
+    pool.forEach(o => {
+      const val = String(o[lvl.field] || '').trim();
+      if (val) counts.set(val, (counts.get(val) || 0) + 1);
+    });
+    const values = [...counts.keys()].sort();
+    sel.innerHTML = `<option value="">${lvl.allLabel} (${pool.length})</option>` +
+      values.map(v => `<option value="${escapeMonthlyReportHtml(v)}">${escapeMonthlyReportHtml(v)} (${counts.get(v)})</option>`).join('');
     sel.value = values.includes(prevVal) ? prevVal : '';
   });
 
@@ -24499,9 +25074,14 @@ function populateMdmHierarchyDropdowns(changedLevel = 'init') {
   if (typeSel) {
     const prevType = typeSel.value;
     const pool = getMdmHierarchyFilteredRows('bo');
-    const types = [...new Set(pool.map(o => String(o.office_type_code || '').trim().toUpperCase()).filter(Boolean))].sort();
-    typeSel.innerHTML = '<option value="">-- All Office Types --</option>' +
-      types.map(t => `<option value="${escapeMonthlyReportHtml(t)}">${escapeMonthlyReportHtml(t)}</option>`).join('');
+    const typeCounts = new Map();
+    pool.forEach(o => {
+      const t = String(o.office_type_code || '').trim().toUpperCase();
+      if (t) typeCounts.set(t, (typeCounts.get(t) || 0) + 1);
+    });
+    const types = [...typeCounts.keys()].sort();
+    typeSel.innerHTML = `<option value="">-- All Office Types -- (${pool.length})</option>` +
+      types.map(t => `<option value="${escapeMonthlyReportHtml(t)}">${escapeMonthlyReportHtml(t)} (${typeCounts.get(t)})</option>`).join('');
     typeSel.value = types.includes(prevType) ? prevType : '';
   }
 }
@@ -24540,17 +25120,19 @@ function renderOfficeMasterTable() {
   });
 
   mdmFilteredOfficesCache = filtered;
+  const limitRaw = String($('mdmHierarchyRowLimit')?.value || '10').trim().toLowerCase();
+  const displayRows = limitRaw === 'all' ? filtered : filtered.slice(0, Math.max(1, Number(limitRaw) || 10));
 
   if ($('mdmOfficeCountBadge')) {
-    $('mdmOfficeCountBadge').innerText = `Showing ${filtered.length} of ${officeMasterRecords.length} offices`;
+    $('mdmOfficeCountBadge').innerText = `Showing ${displayRows.length} of ${filtered.length} filtered (${officeMasterRecords.length} total)`;
   }
 
-  if (!filtered.length) {
+  if (!displayRows.length) {
     tbody.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No office records match the current filter.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered.map((office, idx) => {
+  tbody.innerHTML = displayRows.map((office, idx) => {
     const resolvedDdoOfficeName = getOfficeNameByOfficeId(office.ddo_office_id) || office.ho_name || '';
     const ddoDisplay = [
       office.ddo_code_elekha ? `eLekha DDO: ${office.ddo_code_elekha}` : '',
