@@ -75,7 +75,7 @@
         <img id="navLogoImg" src="" alt="India Post Logo" class="h-8 w-12 object-contain bg-white p-0.5 rounded shadow-xs">
         <div>
           <div class="font-bold text-sm md:text-base tracking-wide text-white drop-shadow-xs leading-tight">Krishna's Portal</div>
-          <div class="text-postGold-300 text-[11px] font-semibold">--- Division &bull; ***</div>
+          <div class="text-postGold-300 text-[11px] font-semibold">email: krishnansmcgm@gmail.com &bull; ***</div>
         </div>
       </div>
       <div class="flex items-center gap-3 text-xs">
@@ -137,9 +137,14 @@
               <input type="tel" id="regMobile" maxlength="10" minlength="10" oninput="cleanPhoneInput(this)" placeholder="10-digit mobile" required class="w-full border border-slate-300 p-1.5 rounded text-xs focus:ring-2 focus:ring-postRed-600 outline-none font-mono">
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-0.5">Office Name *</label>
+              <label for="regPincode" class="block text-xs font-bold text-slate-700 mb-0.5">Pincode (6 Digits) *</label>
+              <input type="text" id="regPincode" maxlength="6" pattern="\d{6}" oninput="handleRegPincodeInput(this)" placeholder="Enter 6-digit pincode" required class="w-full border border-slate-300 p-1.5 rounded text-xs focus:ring-2 focus:ring-postRed-600 outline-none font-mono bg-white">
+              <p id="regPincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Enter a 6-digit pincode to list available offices.</p>
+            </div>
+            <div>
+              <label for="regOfficeName" class="block text-xs font-bold text-slate-700 mb-0.5">Office Name *</label>
               <select id="regOfficeName" required class="w-full border border-slate-300 p-1.5 rounded text-xs bg-white focus:ring-2 focus:ring-postRed-600 outline-none">
-                <option value="">-- Loading Offices... --</option>
+                <option value="">-- Enter 6-digit pincode first --</option>
               </select>
             </div>
             <div>
@@ -1306,6 +1311,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
             <button type="button" id="reconSubBtnTeMatrix" onclick="switchReconSubView('teMatrix')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🔄 TE Created vs. Txn Date Consolidation</button>
             <button type="button" id="reconSubBtnDayTreasury" onclick="switchReconSubView('dayTreasury')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🏦 Day-Wise Treasury &amp; TE Listing</button>
             <button type="button" id="reconSubBtnDayElekha" onclick="switchReconSubView('dayElekha')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📒 Day-Wise eLekha Data Listing</button>
+            <button type="button" id="reconSubBtnDateSummary" onclick="switchReconSubView('dateSummary')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📅 Date-Wise Treasury / TE / eLekha</button>
             <button type="button" id="reconSubBtnReports" onclick="switchReconSubView('reports')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📊 Reconciliation &amp; Sanction Reports</button>
           </div>
 
@@ -1673,20 +1679,38 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                 </div>
               </div>
 
-              <!-- SUB-VIEW 3: DAY-WISE TREASURY & TE LISTING -->
+              <!-- SUB-VIEW 3: DAY-WISE TREASURY & TE LISTING + TE PAIRING CHECKBOXES -->
               <div id="reconSubViewDayTreasury" class="recon-sub-view hidden border border-blue-200 rounded-lg overflow-hidden bg-white">
-                <div id="teDayTreasuryReceiptPaymentSummary" class="px-3 py-2 bg-blue-50/60 border-b border-blue-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
                 <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
                   <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
-                  <div class="flex gap-1.5">
+                  <div class="flex gap-1.5 flex-wrap">
+                    <label class="inline-flex items-center gap-1 bg-blue-900 px-2 py-0.5 rounded text-[11px] cursor-pointer">
+                      <input type="checkbox" id="teOnlyFilterChk" onchange="renderTreasuryElekhaComparison()" class="accent-amber-400">
+                      <span>TE Entries Only</span>
+                    </label>
                     <button type="button" onclick="openReconPreviewModal('treasury_daywise')" class="bg-white text-blue-900 hover:bg-blue-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
                     <button type="button" onclick="exportSeparateDayWiseDataset('treasury', 'excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
                   </div>
                 </div>
+
+                <!-- LIVE TE CHECKBOX SELECTION & PAIRING BAR -->
+                <div class="p-2.5 bg-amber-50 border-b border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-amber-950">☑️ Selected TE Rows: <strong id="teSelectedCountBadge" class="font-mono text-postRed-800">0</strong></span>
+                    <span class="text-slate-400">|</span>
+                    <span class="font-bold text-amber-950">Selected TE Sum: <strong id="teSelectedSumBadge" class="font-mono text-emerald-800 text-sm">₹0.00</strong></span>
+                    <button type="button" onclick="clearAllSelectedTeCheckboxes()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded font-bold text-[11px] cursor-pointer">Clear Selection</button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="openTePairingModal()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1 rounded font-bold text-[11px] cursor-pointer shadow-2xs">🔗 Mark Selected TE(s) as Reflected in eLekha / Pair &amp; Save DB</button>
+                  </div>
+                </div>
+
                 <div class="max-h-[540px] overflow-auto">
-                  <table class="w-full text-left text-[11px] border-collapse min-w-[960px]">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[1060px]">
                     <thead class="sticky top-0 bg-blue-50 text-blue-950 font-bold border-b border-blue-200">
                       <tr>
+                        <th class="p-2 text-center w-9"><input type="checkbox" id="teSelectAllVisibleChk" onchange="toggleSelectAllVisibleTeRows(this.checked)" title="Select/Deselect all visible TE rows" class="accent-postRed-600"></th>
                         <th class="p-2">Posting / Created Date</th>
                         <th class="p-2">Src / Txn Date</th>
                         <th class="p-2">Source</th>
@@ -1696,11 +1720,11 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                         <th class="p-2">Account Description</th>
                         <th class="p-2">HOA</th>
                         <th class="p-2 text-right">Amount (₹)</th>
-                        <th class="p-2">Remarks</th>
+                        <th class="p-2">eLekha Pairing / Remarks</th>
                       </tr>
                     </thead>
                     <tbody id="teDayWiseTreasuryBody" class="divide-y divide-slate-100">
-                      <tr><td colspan="10" class="p-4 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>
+                      <tr><td colspan="11" class="p-4 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -1728,6 +1752,35 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                     </thead>
                     <tbody id="teDayWiseElekhaBody" class="divide-y divide-slate-100">
                       <tr><td colspan="5" class="p-4 text-center text-slate-400">No eLekha rows for selected filters.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- SUB-VIEW 4B: DATE-WISE TREASURY DATA | TE DATA | eLEKHA DATA | DIFF -->
+              <div id="reconSubViewDateSummary" class="recon-sub-view hidden border border-emerald-300 rounded-lg overflow-hidden bg-white">
+                <div class="bg-emerald-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
+                  <span>📅 Date-Wise Summary: Treasury Data | TE Data | eLekha Data | Diff (<span id="teDateSummaryCount">0</span> dates)</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openReconPreviewModal('date_summary')" class="bg-white text-emerald-950 hover:bg-emerald-50 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">👁️ Preview &amp; Print</button>
+                    <button type="button" onclick="exportDateWiseThreeColRecon('excel')" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📊 Excel</button>
+                    <button type="button" onclick="exportDateWiseThreeColRecon('pdf')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">📄 PDF</button>
+                  </div>
+                </div>
+                <div class="max-h-[540px] overflow-auto">
+                  <table class="w-full text-left text-[11px] border-collapse min-w-[780px]">
+                    <thead class="sticky top-0 bg-emerald-50 text-emerald-950 font-bold border-b border-emerald-200">
+                      <tr>
+                        <th class="p-2 text-center w-12">Sl.</th>
+                        <th class="p-2">Date</th>
+                        <th class="p-2 text-right">Treasury Data (₹)</th>
+                        <th class="p-2 text-right">TE Data (₹)</th>
+                        <th class="p-2 text-right">eLekha Data (₹)</th>
+                        <th class="p-2 text-right">Diff: (Treasury + TE) - eLekha (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teDateSummaryBody" class="divide-y divide-slate-100">
+                      <tr><td colspan="6" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha files to view date-wise summary.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -1812,47 +1865,310 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                       <button type="button" onclick="exportAcctMonthWiseRecon('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
                     </div>
                   </div>
+
+                  <!-- Card 7: Date-Wise Treasury | TE | eLekha | Diff Report -->
+                  <div class="bg-white border border-emerald-400 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                    <div class="font-bold text-emerald-950">7. Date-Wise Treasury / TE / eLekha &amp; Diff</div>
+                    <p class="text-[11px] text-slate-600">Date-wise 3-column comparison (Treasury Data, TE Data, eLekha Data) and Diff = (Treasury + TE) - eLekha.</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onclick="openReconPreviewModal('date_summary')" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
+                      <button type="button" onclick="exportDateWiseThreeColRecon('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </section>
         </div>
 
-        <!-- SUPERADMIN: OFFICE MASTER DATA -->
+<!-- SUPERADMIN: OFFICE MASTER DATA -->
         <div id="masterDataManagementView" class="tab-content hidden bg-white p-5 rounded-xl shadow-md border border-amber-200 space-y-4">
-          <div class="border-b border-amber-200 pb-2">
-            <h3 class="text-sm font-bold text-postRed-700 uppercase">⚙️ Master Data Management — Offices</h3>
-            <p class="text-[11px] text-slate-600">Maintain office short codes and SB‑46 sender/recipient details. Short codes are used in the notice reference number.</p>
+          <div class="border-b border-amber-200 pb-2 flex justify-between items-center flex-wrap gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-postRed-700 uppercase">⚙️ Master Data Management — Offices (Full Schema &amp; Bulk Import)</h3>
+              <p class="text-[11px] text-slate-600">Manage all 54 Office Master fields (CSI, Hierarchy, DDO, GSTN, PAO, Coordinates, Copy-To Rules, and SB-46 details). Short codes are non-unique.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <input type="file" id="mdmOfficeExcelInput" accept=".xlsx,.xls,.csv,.tsv" class="hidden" onchange="importOfficeMasterExcelToDb(event)">
+              <button type="button" onclick="downloadOfficeMasterTemplateExcel()" class="bg-amber-700 hover:bg-amber-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📄 Download Upload Template (.xlsx)</button>
+              <button type="button" onclick="$('mdmOfficeExcelInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📥 Import Excel / CSV to DB</button>
+              <button type="button" onclick="exportOfficeMasterFromDbExcel(true)" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Export Filtered Excel</button>
+              <button type="button" onclick="exportOfficeMasterFromDbExcel(false)" class="bg-blue-700 hover:bg-blue-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Export Full Excel</button>
+              <button type="button" onclick="loadOfficeMasterRecords()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">🔄 Refresh</button>
+            </div>
           </div>
-          <details class="border border-amber-200 rounded-lg bg-amber-50/50 p-2 text-[11px]">
-            <summary class="font-bold text-postRed-800 cursor-pointer">One-time offices table migration SQL</summary>
-            
-            <button type="button" onclick="copyOfficeMasterSetupSql()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📋 Copy Migration SQL</button>
+
+          <details class="border border-amber-200 rounded-lg bg-amber-50/50 p-2.5 text-[11px]">
+            <summary class="font-bold text-postRed-800 cursor-pointer">Supabase SQL Migration (Add all 54 columns &amp; remove unique constraint on short_code)</summary>
+            <pre id="officeMasterSetupSql" class="mt-2 whitespace-pre-wrap break-words bg-white border border-amber-200 rounded p-2 text-[10px] max-h-60 overflow-auto">-- 0. Create public.officemaster if it does not exist, or rename public.offices -> public.officemaster
+DO $$
+BEGIN
+  IF to_regclass('public.offices') IS NOT NULL AND to_regclass('public.officemaster') IS NULL THEN
+    ALTER TABLE public.offices RENAME TO officemaster;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.officemaster (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  office_id text NULL,
+  office_name text NOT NULL UNIQUE,
+  short_code text NULL,
+  sender_designation text NULL,
+  sender_division text NULL,
+  sender_address text NULL,
+  recipient_designation text NULL,
+  recipient_division text NULL,
+  recipient_address text NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1. Drop any unique constraint/index on short_code so multiple offices can share the same short_code
+DROP INDEX IF EXISTS public.offices_short_code_key;
+DROP INDEX IF EXISTS public.officemaster_short_code_key;
+ALTER TABLE public.officemaster DROP CONSTRAINT IF EXISTS offices_short_code_key;
+ALTER TABLE public.officemaster DROP CONSTRAINT IF EXISTS officemaster_short_code_key;
+CREATE INDEX IF NOT EXISTS officemaster_short_code_idx ON public.officemaster USING btree (short_code);
+CREATE UNIQUE INDEX IF NOT EXISTS officemaster_office_name_key ON public.officemaster USING btree (office_name);
+
+-- 2. Add all columns including city_name and state_name to public.officemaster
+ALTER TABLE public.officemaster
+  ADD COLUMN IF NOT EXISTS office_type_code text null,
+  ADD COLUMN IF NOT EXISTS email_id text null,
+  ADD COLUMN IF NOT EXISTS pincode text null,
+  ADD COLUMN IF NOT EXISTS contact_number text null,
+  ADD COLUMN IF NOT EXISTS reporting_office_id text null,
+  ADD COLUMN IF NOT EXISTS csi_facility_id text null,
+  ADD COLUMN IF NOT EXISTS admin_flag boolean null default false,
+  ADD COLUMN IF NOT EXISTS sol_id text null,
+  ADD COLUMN IF NOT EXISTS pli_id text null,
+  ADD COLUMN IF NOT EXISTS gstn_code text null,
+  ADD COLUMN IF NOT EXISTS pao_code text null,
+  ADD COLUMN IF NOT EXISTS weg_code text null,
+  ADD COLUMN IF NOT EXISTS dac text null,
+  ADD COLUMN IF NOT EXISTS delivery_office_flag boolean null default false,
+  ADD COLUMN IF NOT EXISTS office_class text null,
+  ADD COLUMN IF NOT EXISTS deleted_flag boolean null default false,
+  ADD COLUMN IF NOT EXISTS admin_office_id text null,
+  ADD COLUMN IF NOT EXISTS city_name text null,
+  ADD COLUMN IF NOT EXISTS state_name text null,
+  ADD COLUMN IF NOT EXISTS latitude double precision null,
+  ADD COLUMN IF NOT EXISTS longitude double precision null,
+  ADD COLUMN IF NOT EXISTS circle_name text null,
+  ADD COLUMN IF NOT EXISTS circle_code text null,
+  ADD COLUMN IF NOT EXISTS circle_office_id text null,
+  ADD COLUMN IF NOT EXISTS region_name text null,
+  ADD COLUMN IF NOT EXISTS region_office_id text null,
+  ADD COLUMN IF NOT EXISTS division_name text null,
+  ADD COLUMN IF NOT EXISTS division_office_id text null,
+  ADD COLUMN IF NOT EXISTS sub_division_name text null,
+  ADD COLUMN IF NOT EXISTS sub_division_office_id text null,
+  ADD COLUMN IF NOT EXISTS ho_id text null,
+  ADD COLUMN IF NOT EXISTS ho_name text null,
+  ADD COLUMN IF NOT EXISTS hro_id text null,
+  ADD COLUMN IF NOT EXISTS hro_name text null,
+  ADD COLUMN IF NOT EXISTS so_id text null,
+  ADD COLUMN IF NOT EXISTS so_name text null,
+  ADD COLUMN IF NOT EXISTS sro_id text null,
+  ADD COLUMN IF NOT EXISTS sro_name text null,
+  ADD COLUMN IF NOT EXISTS accounting_office_id text null,
+  ADD COLUMN IF NOT EXISTS bo_id text null,
+  ADD COLUMN IF NOT EXISTS bo_name text null,
+  ADD COLUMN IF NOT EXISTS ddo_code_elekha text null,
+  ADD COLUMN IF NOT EXISTS ddo_office_id text null,
+  ADD COLUMN IF NOT EXISTS urban_rural text null,
+  ADD COLUMN IF NOT EXISTS copy_to_enabled boolean null default false,
+  ADD COLUMN IF NOT EXISTS copy_to_address text null;
+
+-- 3. Ensure RLS allows authenticated & anon (for registration pincode lookup) to read, and authenticated to insert/update/delete
+ALTER TABLE public.officemaster ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated read offices" ON public.officemaster;
+DROP POLICY IF EXISTS "Allow authenticated read officemaster" ON public.officemaster;
+CREATE POLICY "Allow authenticated read officemaster" ON public.officemaster FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "Allow authenticated insert offices" ON public.officemaster;
+DROP POLICY IF EXISTS "Allow authenticated insert officemaster" ON public.officemaster;
+CREATE POLICY "Allow authenticated insert officemaster" ON public.officemaster FOR INSERT TO authenticated WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow authenticated update offices" ON public.officemaster;
+DROP POLICY IF EXISTS "Allow authenticated update officemaster" ON public.officemaster;
+CREATE POLICY "Allow authenticated update officemaster" ON public.officemaster FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow authenticated delete officemaster" ON public.officemaster;
+CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster FOR DELETE TO authenticated USING (true);</pre>
+            <button type="button" onclick="copyOfficeMasterSetupSql()" class="mt-2 bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📋 Copy Migration SQL</button>
           </details>
-     <form id="officeMasterForm" onsubmit="saveOfficeMasterRecord(event)" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+
+          <p id="mdmOfficeStatusBanner" class="text-[11px] font-semibold text-slate-600">Add or edit individual offices below, or import an Excel/CSV sheet with any subset of the 54 columns.</p>
+
+          <form id="officeMasterForm" onsubmit="saveOfficeMasterRecord(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3 text-xs">
             <input type="hidden" id="officeMasterEditingId">
-            <div><label for="officeMasterName" class="block font-bold mb-0.5">Office Name *</label><input id="officeMasterName" required class="w-full border p-1.5 rounded bg-white"></div>
-            <div><label for="officeMasterOfficeId" class="block font-bold mb-0.5">Office ID (Treasury / CSI)</label><input id="officeMasterOfficeId" placeholder="e.g. 21660001" class="w-full border p-1.5 rounded bg-white font-mono"></div>
-            <div><label for="officeMasterDdoCode" class="block font-bold mb-0.5">DDO Code (eLekha)</label><input id="officeMasterDdoCode" placeholder="e.g. 303596" class="w-full border p-1.5 rounded bg-white font-mono"></div>
-            <div><label for="officeMasterDdoName" class="block font-bold mb-0.5">DDO Name / Description</label><input id="officeMasterDdoName" placeholder="e.g. CHENNAI AIRMAIL SORTING" class="w-full border p-1.5 rounded bg-white uppercase"></div>
-            <div><label for="officeMasterCode" class="block font-bold mb-0.5">SB‑46 Short Code (exactly 3 chars) *</label><input id="officeMasterCode" maxlength="3" required placeholder="e.g. MYP" class="w-full border p-1.5 rounded bg-white font-mono uppercase"></div>
-            <div><label for="officeMasterSenderDesignation" class="block font-bold mb-0.5">From — Officer / Designation</label><input id="officeMasterSenderDesignation" placeholder="Senior Superintendent of Post Offices" class="w-full border p-1.5 rounded bg-white"></div>
-            <div><label for="officeMasterSenderDivision" class="block font-bold mb-0.5">From — Division / Office</label><input id="officeMasterSenderDivision" placeholder="Chennai City Central Division" class="w-full border p-1.5 rounded bg-white"></div>
-            <div><label for="officeMasterSenderAddress" class="block font-bold mb-0.5">From — Address</label><input id="officeMasterSenderAddress" placeholder="CHENNAI - 600017" class="w-full border p-1.5 rounded bg-white"></div>
-            <div><label for="officeMasterRecipientDesignation" class="block font-bold mb-0.5">Reply To — Officer / Designation</label><input id="officeMasterRecipientDesignation" placeholder="Senior Superintendent of Post Offices" class="w-full border p-1.5 rounded bg-white"></div>
-            <div><label for="officeMasterRecipientDivision" class="block font-bold mb-0.5">Reply To — Division / Office</label><input id="officeMasterRecipientDivision" placeholder="Chennai City Central Division" class="w-full border p-1.5 rounded bg-white"></div>
-            <div class="md:col-span-2"><label for="officeMasterRecipientAddress" class="block font-bold mb-0.5">Reply To — Address</label><input id="officeMasterRecipientAddress" placeholder="CHENNAI - 600017" class="w-full border p-1.5 rounded bg-white"></div>
-            <div class="xl:col-span-4 flex justify-end gap-2 border-t border-slate-200 pt-2">
+
+            <!-- Primary Identification & DDO -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <div><label for="officeMasterName" class="block font-bold mb-0.5">Office Name *</label><input id="officeMasterName" required class="w-full border p-1.5 rounded bg-white"></div>
+              <div><label for="officeMasterOfficeId" class="block font-bold mb-0.5">Office ID</label><input id="officeMasterOfficeId" placeholder="e.g. 29260015" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterTypeCode" class="block font-bold mb-0.5">Office Type Code</label><input id="officeMasterTypeCode" placeholder="HO / SO / BO / BPC / IDC / NDC" class="w-full border p-1.5 rounded bg-white uppercase"></div>
+              <div><label for="officeMasterOfficeClass" class="block font-bold mb-0.5">Office Class</label><input id="officeMasterOfficeClass" placeholder="e.g. RMS / PO / ADMIN" class="w-full border p-1.5 rounded bg-white uppercase"></div>
+              <div><label for="officeMasterCode" class="block font-bold mb-0.5">SB‑46 Short Code (Non-Unique)</label><input id="officeMasterCode" maxlength="10" placeholder="e.g. MYP" class="w-full border p-1.5 rounded bg-white font-mono uppercase"></div>
+
+              <div><label for="officeMasterPincode" class="block font-bold mb-0.5">Pincode</label><input id="officeMasterPincode" maxlength="6" placeholder="e.g. 600004" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterEmail" class="block font-bold mb-0.5">Email ID</label><input id="officeMasterEmail" placeholder="office.tn@indiapost.gov.in" class="w-full border p-1.5 rounded bg-white"></div>
+              <div><label for="officeMasterContact" class="block font-bold mb-0.5">Contact Number</label><input id="officeMasterContact" placeholder="e.g. 4429520805" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterDdoCodeElekha" class="block font-bold mb-0.5">DDO Code (eLekha)</label><input id="officeMasterDdoCodeElekha" placeholder="e.g. 303596" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterDdoOfficeId" class="block font-bold mb-0.5">DDO Office ID (HO/Office ID)</label><input id="officeMasterDdoOfficeId" placeholder="Matches office_id" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterUrbanRuralTop" class="block font-bold mb-0.5">Urban / Rural</label><input id="officeMasterUrbanRuralTop" placeholder="URBAN / RURAL" class="w-full border p-1.5 rounded bg-white uppercase"></div>
+              <div><label for="officeMasterHoId" class="block font-bold mb-0.5">HO ID</label><input id="officeMasterHoId" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterHoName" class="block font-bold mb-0.5">HO Name</label><input id="officeMasterHoName" class="w-full border p-1.5 rounded bg-white"></div>
+              <div><label for="officeMasterAccountingOfficeId" class="block font-bold mb-0.5">Accounting Office ID</label><input id="officeMasterAccountingOfficeId" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+
+              <div><label for="officeMasterDivisionName" class="block font-bold mb-0.5">Division Name</label><input id="officeMasterDivisionName" class="w-full border p-1.5 rounded bg-white"></div>
+              <div><label for="officeMasterDivisionOfficeId" class="block font-bold mb-0.5">Division Office ID</label><input id="officeMasterDivisionOfficeId" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterSubDivisionName" class="block font-bold mb-0.5">Sub Division Name</label><input id="officeMasterSubDivisionName" class="w-full border p-1.5 rounded bg-white"></div>
+              <div><label for="officeMasterSubDivisionOfficeId" class="block font-bold mb-0.5">Sub Division Office ID</label><input id="officeMasterSubDivisionOfficeId" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+              <div><label for="officeMasterReportingOfficeId" class="block font-bold mb-0.5">Reporting Office ID</label><input id="officeMasterReportingOfficeId" class="w-full border p-1.5 rounded bg-white font-mono"></div>
+            </div>
+
+            <!-- Copy-To & Flags -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center border-t border-slate-200 pt-2">
+              <div class="lg:col-span-6">
+                <label for="officeMasterCopyToAddress" class="block font-bold mb-0.5">Office-Specific Copy-To Address</label>
+                <input id="officeMasterCopyToAddress" placeholder="e.g. The Chief Postmaster, Anna Road H.O., Chennai - 600002 for kind information please." class="w-full border p-1.5 rounded bg-white">
+              </div>
+              <div class="lg:col-span-6 flex flex-wrap items-center gap-4 pt-3">
+                <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" id="officeMasterCopyToEnabled" class="accent-postRed-600"><span>Copy-To?</span></label>
+                <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" id="officeMasterDeliveryFlag" class="accent-postRed-600"><span>Delivery Office</span></label>
+                <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" id="officeMasterAdminFlag" class="accent-postRed-600"><span>Admin Flag</span></label>
+                <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" id="officeMasterDeletedFlag" class="accent-postRed-600"><span>Deleted Flag</span></label>
+              </div>
+            </div>
+
+            <!-- Collapsible Extended CSI / Hierarchy / Tax / Geo / SB-46 Fields -->
+            <details class="border border-slate-200 rounded-lg bg-white p-2.5">
+              <summary class="font-bold text-slate-700 cursor-pointer">Extended CSI, Hierarchy (Circle/Region/HRO/SO/SRO/BO), Tax, Geo &amp; SB-46 Fields</summary>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mt-2.5">
+                <div><label for="officeMasterCsiFacilityId" class="block font-bold mb-0.5">CSI Facility ID</label><input id="officeMasterCsiFacilityId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterSolId" class="block font-bold mb-0.5">SOL ID</label><input id="officeMasterSolId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterPliId" class="block font-bold mb-0.5">PLI ID</label><input id="officeMasterPliId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterGstnCode" class="block font-bold mb-0.5">GSTN Code</label><input id="officeMasterGstnCode" class="w-full border p-1.5 rounded font-mono uppercase"></div>
+                <div><label for="officeMasterPaoCode" class="block font-bold mb-0.5">PAO Code</label><input id="officeMasterPaoCode" class="w-full border p-1.5 rounded font-mono uppercase"></div>
+
+                <div><label for="officeMasterWegCode" class="block font-bold mb-0.5">WEG Code</label><input id="officeMasterWegCode" class="w-full border p-1.5 rounded font-mono uppercase"></div>
+                <div><label for="officeMasterDac" class="block font-bold mb-0.5">DAC</label><input id="officeMasterDac" class="w-full border p-1.5 rounded font-mono uppercase"></div>
+                <div><label for="officeMasterAdminOfficeId" class="block font-bold mb-0.5">Admin Office ID</label><input id="officeMasterAdminOfficeId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterCityName" class="block font-bold mb-0.5">City Name</label><input id="officeMasterCityName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterStateName" class="block font-bold mb-0.5">State Name</label><input id="officeMasterStateName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterUrbanRural" class="block font-bold mb-0.5">Urban / Rural</label><input id="officeMasterUrbanRural" class="w-full border p-1.5 rounded"></div>
+
+                <div><label for="officeMasterLatitude" class="block font-bold mb-0.5">Latitude</label><input id="officeMasterLatitude" type="number" step="any" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterLongitude" class="block font-bold mb-0.5">Longitude</label><input id="officeMasterLongitude" type="number" step="any" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterCircleName" class="block font-bold mb-0.5">Circle Name</label><input id="officeMasterCircleName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterCircleCode" class="block font-bold mb-0.5">Circle Code</label><input id="officeMasterCircleCode" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterCircleOfficeId" class="block font-bold mb-0.5">Circle Office ID</label><input id="officeMasterCircleOfficeId" class="w-full border p-1.5 rounded font-mono"></div>
+
+                <div><label for="officeMasterRegionName" class="block font-bold mb-0.5">Region Name</label><input id="officeMasterRegionName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterRegionOfficeId" class="block font-bold mb-0.5">Region Office ID</label><input id="officeMasterRegionOfficeId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterHroId" class="block font-bold mb-0.5">HRO ID</label><input id="officeMasterHroId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterHroName" class="block font-bold mb-0.5">HRO Name</label><input id="officeMasterHroName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterSoId" class="block font-bold mb-0.5">SO ID</label><input id="officeMasterSoId" class="w-full border p-1.5 rounded font-mono"></div>
+
+                <div><label for="officeMasterSoName" class="block font-bold mb-0.5">SO Name</label><input id="officeMasterSoName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterSroId" class="block font-bold mb-0.5">SRO ID</label><input id="officeMasterSroId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterSroName" class="block font-bold mb-0.5">SRO Name</label><input id="officeMasterSroName" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterBoId" class="block font-bold mb-0.5">BO ID</label><input id="officeMasterBoId" class="w-full border p-1.5 rounded font-mono"></div>
+                <div><label for="officeMasterBoName" class="block font-bold mb-0.5">BO Name</label><input id="officeMasterBoName" class="w-full border p-1.5 rounded"></div>
+
+                <div><label for="officeMasterSenderDesignation" class="block font-bold mb-0.5">From — Designation</label><input id="officeMasterSenderDesignation" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterSenderDivision" class="block font-bold mb-0.5">From — Division</label><input id="officeMasterSenderDivision" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterSenderAddress" class="block font-bold mb-0.5">From — Address</label><input id="officeMasterSenderAddress" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterRecipientDesignation" class="block font-bold mb-0.5">Reply To — Designation</label><input id="officeMasterRecipientDesignation" class="w-full border p-1.5 rounded"></div>
+                <div><label for="officeMasterRecipientDivision" class="block font-bold mb-0.5">Reply To — Division</label><input id="officeMasterRecipientDivision" class="w-full border p-1.5 rounded"></div>
+                <div class="sm:col-span-2"><label for="officeMasterRecipientAddress" class="block font-bold mb-0.5">Reply To — Address</label><input id="officeMasterRecipientAddress" class="w-full border p-1.5 rounded"></div>
+              </div>
+            </details>
+
+            <div class="flex justify-end gap-2 border-t border-slate-200 pt-2">
               <button type="button" id="officeMasterCancelEdit" onclick="resetOfficeMasterForm()" class="hidden bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded font-bold cursor-pointer">Cancel Edit</button>
               <button type="submit" id="officeMasterSaveButton" class="bg-postRed-600 hover:bg-postRed-700 text-white px-4 py-1.5 rounded font-bold cursor-pointer">Save Office</button>
             </div>
           </form>
-          <div class="overflow-auto border border-slate-200 rounded-lg">
-            <table class="w-full min-w-[1100px] text-left text-xs border-collapse">
-              <thead class="bg-postRed-700 text-white">
-                <tr><th class="p-2">Office</th><th class="p-2">Office ID</th><th class="p-2">DDO Mapping</th><th class="p-2">Code</th><th class="p-2">Sender</th><th class="p-2">Reply To</th><th class="p-2 text-center">Actions</th></tr>
+
+          <!-- Hierarchy-Wise Cascading Filter & Search Toolbar -->
+          <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200 space-y-2 text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-1">
+              <span class="font-bold text-postRed-900 uppercase text-[11px]">🏛️ Hierarchy-Wise Dependent Filters (Circle &rarr; Region &rarr; Division &rarr; Sub-Division &rarr; HO &rarr; SO &rarr; BO)</span>
+              <button type="button" onclick="resetMdmHierarchyFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2.5 py-1 rounded font-bold text-[11px] cursor-pointer">Reset Filters</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Circle Name</label>
+                <select id="mdmFilterCircle" onchange="onMdmHierarchyFilterChange('circle')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All Circles --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Region Name</label>
+                <select id="mdmFilterRegion" onchange="onMdmHierarchyFilterChange('region')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All Regions --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Division Name</label>
+                <select id="mdmFilterDivision" onchange="onMdmHierarchyFilterChange('division')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All Divisions --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Sub Division Name</label>
+                <select id="mdmFilterSubDivision" onchange="onMdmHierarchyFilterChange('subDivision')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All Sub Divisions --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Head Office (HO)</label>
+                <select id="mdmFilterHo" onchange="onMdmHierarchyFilterChange('ho')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All HOs --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Sub Office (SO)</label>
+                <select id="mdmFilterSo" onchange="onMdmHierarchyFilterChange('so')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All SOs --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Branch Office (BO)</label>
+                <select id="mdmFilterBo" onchange="onMdmHierarchyFilterChange('bo')" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All BOs --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Office Type</label>
+                <select id="mdmOfficeTypeFilter" onchange="renderOfficeMasterTable()" class="w-full border border-amber-300 p-1.5 rounded bg-white font-semibold">
+                  <option value="">-- All Office Types --</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <input type="search" id="mdmOfficeSearchInput" oninput="renderOfficeMasterTable()" placeholder="🔎 Search Office Name, ID, Type, PIN, DDO, Division, HO, CSI ID, Email..." class="flex-1 min-w-[260px] border border-amber-300 px-2.5 py-1.5 rounded bg-white">
+              <span id="mdmOfficeCountBadge" class="font-bold text-postRed-900">0 offices</span>
+            </div>
+          </div>
+
+          <div class="max-h-[520px] overflow-auto border border-slate-200 rounded-lg">
+            <table class="w-full min-w-[1450px] text-left text-xs border-collapse">
+              <thead class="sticky top-0 bg-postRed-700 text-white">
+                <tr>
+                  <th class="p-2 text-center">#</th>
+                  <th class="p-2">Office ID</th>
+                  <th class="p-2">Office Name</th>
+                  <th class="p-2">Type / Class</th>
+                  <th class="p-2">PIN / State</th>
+                  <th class="p-2">eLekha DDO / DDO Office ID (Name)</th>
+                  <th class="p-2">HO / Division / Sub-Div</th>
+                  <th class="p-2">CSI / SOL / GSTN / PAO</th>
+                  <th class="p-2">Short Code</th>
+                  <th class="p-2">Contact / Email / Copy-To</th>
+                  <th class="p-2 text-center">Actions</th>
+                </tr>
               </thead>
-              <tbody id="officeMasterTableBody"><tr><td colspan="7" class="p-3 text-center text-slate-400">Loading offices...</td></tr></tbody>
+              <tbody id="officeMasterTableBody"><tr><td colspan="11" class="p-3 text-center text-slate-400">Loading offices...</td></tr></tbody>
             </table>
           </div>
 
@@ -4055,14 +4371,160 @@ function printOfficeWiseReport() {
       <\/script>
     
 
+
+
+      <script>
+        window.onload = function() {
+          setTimeout(function() { window.print(); }, 400);
+        };
+      <\/script>
+    
+  <!-- TE PAIRING / REFLECTED IN eLEKHA MODAL -->
+  <div id="tePairingModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeTePairingModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border-t-8 border-postRed-700 flex flex-col">
+      <div class="p-3.5 bg-postRed-50 border-b border-postRed-200 flex justify-between items-center">
+        <div>
+          <h3 class="font-bold text-sm text-postRed-900 uppercase">🔗 Mark Selected TE(s) as Reflected in eLekha / Pair</h3>
+          <p id="tePairingModalSubtitle" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeTePairingModal()" class="text-xl font-bold text-slate-500 hover:text-slate-900 cursor-pointer px-2">&times;</button>
+      </div>
+
+      <form id="tePairingForm" onsubmit="saveTePairingAndNullify(event)" class="p-4 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-center">
+          <div>
+            <span class="text-[10px] text-slate-500 font-bold block">Selected TE Entries</span>
+            <strong id="tePairModalCount" class="font-mono text-slate-900 text-sm">0</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-emerald-700 font-bold block">Selected TE Net Sum (₹)</span>
+            <strong id="tePairModalSum" class="font-mono text-emerald-800 text-sm">₹0.00</strong>
+          </div>
+        </div>
+
+        <div id="tePairUnmappedNotice" class="hidden bg-rose-50 border border-rose-300 rounded-lg p-2.5 text-[11px] text-rose-900">
+          ⚠️ One or more selected TE rows have an <strong>UNMAPPED DDO or missing HOA</strong>. Specify the target DDO Code, Date, and HOA below to map and pair them cleanly.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="tePairTargetDdo" class="block font-bold text-slate-700 mb-1">Target DDO Code *</label>
+            <input type="text" id="tePairTargetDdo" list="tePairDdoDatalist" required placeholder="e.g. 303596" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+            <datalist id="tePairDdoDatalist"></datalist>
+          </div>
+          <div>
+            <label for="tePairTargetDate" class="block font-bold text-slate-700 mb-1">Target Recon Date *</label>
+            <input type="date" id="tePairTargetDate" required class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+          </div>
+          <div>
+            <label for="tePairTargetHoa" class="block font-bold text-slate-700 mb-1">Target HOA (13/15 digits) *</label>
+            <input type="text" id="tePairTargetHoa" required placeholder="e.g. 8782001020100" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="tePairVoucherNo" class="block font-bold text-slate-700 mb-1">TE ID / Sanction / Ref No</label>
+            <input type="text" id="tePairVoucherNo" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono">
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input type="checkbox" id="tePairAlsoNullifyChk" checked class="accent-postRed-600">
+              <span>Also record Nullified Amount &amp; Note against Date/HOA</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="tePairRemarks" class="block font-bold text-slate-700 mb-1">Pairing / eLekha Reflection Remarks (Saved to DB) *</label>
+          <textarea id="tePairRemarks" rows="3" required placeholder="e.g. Reflected in eLekha under HOA ...; paired and verified." class="w-full border border-slate-300 rounded p-2 bg-white"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeTePairingModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">Cancel</button>
+          <button type="submit" id="btnSaveTePairing" class="bg-postRed-700 hover:bg-postRed-800 text-white px-4 py-1.5 rounded font-bold cursor-pointer">💾 Save Pairing &amp; Sync DB</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </body>
     </html>
   `);
   printWindow.document.close();
 }
 
+function isCurrentUserSuperadmin() {
+  return String(userProfile?.role || '').trim().toLowerCase() === 'superadmin';
+}
 
-    function getStatusColor(status) {
+function getLoggedInUserOfficeRecord() {
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const uOffId = String(userProfile?.office_id || '').trim();
+  const uOffName = String(userProfile?.office_name || '').trim().toLowerCase();
+  if (uOffId) {
+    const byId = rows.find(o => String(o.office_id || '').trim() === uOffId);
+    if (byId) return byId;
+  }
+  if (uOffName) {
+    return rows.find(o => String(o.office_name || '').trim().toLowerCase() === uOffName) || null;
+  }
+  return null;
+}
+
+function getCurrentUserDivision() {
+  const profDiv = String(userProfile?.division_name || '').trim();
+  if (profDiv) return profDiv;
+  const uOffRec = getLoggedInUserOfficeRecord();
+  return String(uOffRec?.division_name || '').trim();
+}
+
+function getCurrentUserMappedDdos() {
+  const mapped = new Set();
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const uOffRec = getLoggedInUserOfficeRecord();
+  const uDiv = String(userProfile?.division_name || uOffRec?.division_name || '').trim().toLowerCase();
+  const uOffId = String(userProfile?.office_id || uOffRec?.office_id || '').trim();
+  const uOffName = String(userProfile?.office_name || uOffRec?.office_name || '').trim().toLowerCase();
+
+  rows.forEach(o => {
+    const elekhaDdo = String(o.ddo_code_elekha || '').trim();
+    if (!elekhaDdo) return;
+    const oDiv = String(o.division_name || '').trim().toLowerCase();
+    const oId = String(o.office_id || '').trim();
+    const oName = String(o.office_name || '').trim().toLowerCase();
+
+    if (uDiv) {
+      if (oDiv === uDiv) mapped.add(elekhaDdo);
+    } else if (uOffId && (oId === uOffId || String(o.ddo_office_id || '').trim() === uOffId)) {
+      mapped.add(elekhaDdo);
+    } else if (uOffName && oName === uOffName) {
+      mapped.add(elekhaDdo);
+    }
+  });
+
+  if (uOffRec?.ddo_code_elekha) {
+    mapped.add(String(uOffRec.ddo_code_elekha).trim());
+  }
+  return mapped;
+}
+
+function filterListToUserDivision(list) {
+  const rows = Array.isArray(list) ? list : [];
+  if (isCurrentUserSuperadmin()) return rows;
+  const userDiv = getCurrentUserDivision().toLowerCase();
+  const userOff = String(userProfile?.office_name || '').trim().toLowerCase();
+  return rows.filter(item => {
+    const itemDiv = String(item.division_name || '').trim().toLowerCase();
+    const itemOff = String(item.office_name || '').trim().toLowerCase();
+    if (userDiv) {
+      if (itemDiv) return itemDiv === userDiv;
+      return Boolean(userOff && itemOff === userOff);
+    }
+    return Boolean(userOff && itemOff === userOff);
+  });
+}
+
+function getStatusColor(status) {
       if (status === 'Pending') return 'bg-postGold-100 text-postGold-700 border border-postGold-300';
       if (status === 'In Progress') return 'bg-blue-100 text-blue-800 border border-blue-200';
       if (status === 'Settled') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
@@ -4269,7 +4731,7 @@ async function populateIssuerSignatureOffices() {
   const select = $('issuerSignatureOfficeSelect');
   if (!select) return;
   try {
-    const { data, error } = await supabaseClient.from('offices').select('office_name').order('office_name', { ascending: true });
+    const { data, error } = await supabaseClient.from('officemaster').select('office_name').order('office_name', { ascending: true });
     if (error) throw error;
     const offices = [...new Set((data || []).map(row => String(row.office_name || '').trim()).filter(Boolean))];
     select.innerHTML = offices.length
@@ -4395,15 +4857,46 @@ window.addEventListener('DOMContentLoaded', () => {
   populateIssuerSignatureOffices();
 });
 
-    // Load offices for New Staff Registration before login/authentication.
-    async function loadRegistrationOfficeDropdown() {
+    let regPincodeLookupTimer = null;
+
+    function handleRegPincodeInput(el) {
+      if (!el) return;
+      el.value = el.value.replace(/\D/g, '').slice(0, 6);
+      const pin = el.value.trim();
       const select = $('regOfficeName');
+      const statusEl = $('regPincodeStatus');
       if (!select) return;
+
+      clearTimeout(regPincodeLookupTimer);
+      if (pin.length < 6) {
+        select.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+        if (statusEl) statusEl.innerText = 'Enter a 6-digit pincode to list available offices.';
+        return;
+      }
+
+      select.innerHTML = '<option value="">-- Searching offices... --</option>';
+      if (statusEl) statusEl.innerText = `Searching offices for pincode ${pin}...`;
+
+      regPincodeLookupTimer = setTimeout(() => {
+        loadOfficesByPincode(pin);
+      }, 150);
+    }
+
+    async function loadOfficesByPincode(pin) {
+      const select = $('regOfficeName');
+      const statusEl = $('regPincodeStatus');
+      if (!select) return;
+      const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+      if (cleanPin.length !== 6) {
+        select.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+        return;
+      }
 
       try {
         const { data: offices, error } = await supabaseClient
-          .from('offices')
-          .select('office_name')
+          .from('officemaster')
+          .select('office_name, pincode')
+          .eq('pincode', cleanPin)
           .order('office_name', { ascending: true });
 
         if (error) throw error;
@@ -4412,14 +4905,33 @@ window.addEventListener('DOMContentLoaded', () => {
           .map(office => String(office.office_name || '').trim())
           .filter(Boolean))];
 
-        select.innerHTML = uniqueOffices.length
-          ? '<option value="">-- Select Office --</option>' + uniqueOffices
-              .map(office => `<option value="${office.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}">${office.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</option>`)
-              .join('')
-          : '<option value="">-- No Offices Found --</option>';
+        if (uniqueOffices.length) {
+          select.innerHTML = '<option value="">-- Select Office --</option>' + uniqueOffices
+            .map(office => {
+              const esc = office.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+              return `<option value="${esc}">${esc}</option>`;
+            })
+            .join('');
+          if (statusEl) statusEl.innerText = `${uniqueOffices.length} office(s) found for pincode ${cleanPin}.`;
+        } else {
+          select.innerHTML = '<option value="">-- Pincode Not Available --</option>';
+          const msg = `Pincode ${cleanPin} is not available in the portal. Please contact the Developer / Admin.`;
+          if (statusEl) statusEl.innerText = msg;
+          alert(msg);
+        }
       } catch (error) {
-        console.warn('Registration office load error:', error);
+        console.warn('Pincode office lookup failed:', error);
         select.innerHTML = '<option value="">-- Unable to Load Offices --</option>';
+        if (statusEl) statusEl.innerText = 'Unable to load offices for this pincode.';
+      }
+    }
+
+    async function loadRegistrationOfficeDropdown() {
+      const pinVal = ($('regPincode')?.value || '').trim();
+      if (pinVal.length === 6) {
+        await loadOfficesByPincode(pinVal);
+      } else if ($('regOfficeName')) {
+        $('regOfficeName').innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
       }
     }
 
@@ -4447,6 +4959,7 @@ async function handleEmpIdRegister(e) {
   const emp_id = $('regEmpId').value.trim().toUpperCase();
   const emp_name = $('regEmpName').value.trim();
   const mobile_number = $('regMobile').value.trim();
+  const pincode = ($('regPincode')?.value || '').trim();
   const office_name = $('regOfficeName').value;
   const password = $('regPassword').value;
   const confirmPassword = $('regConfirmPassword').value;
@@ -4454,6 +4967,12 @@ async function handleEmpIdRegister(e) {
   if (!emp_id) return alert("Please enter Employee ID!");
   if (!mobile_number || !/^\d{10}$/.test(mobile_number)) {
     return alert("Enter a valid 10-digit mobile number!");
+  }
+  if (!/^\d{6}$/.test(pincode)) {
+    return alert("Enter a valid 6-digit pincode!");
+  }
+  if (!office_name) {
+    return alert("Please select an Office Name from the pincode list!");
   }
   if (!password || password.length < 6) {
     return alert("Password must be at least 6 characters!");
@@ -4481,7 +5000,7 @@ async function handleEmpIdRegister(e) {
     email: shadowEmail,
     password: password,
     options: {
-      data: { emp_id, emp_name, mobile_number, office_name, role: 'user' }
+      data: { emp_id, emp_name, mobile_number, pincode, office_name, role: 'viewer' }
     }
   });
 
@@ -4492,15 +5011,16 @@ async function handleEmpIdRegister(e) {
     return alert(`An account associated with Employee ID ${emp_id} already exists. Please proceed to login.`);
   }
 
-  // 4. Insert initial user profile record
+  // 4. Insert initial user profile record with default 'viewer' role and unapproved status
   if (data?.user?.id) {
     const { error: profileErr } = await supabaseClient.from('profiles').insert([{
       id: data.user.id,
       emp_id,
       emp_name,
       mobile_number,
+      pincode,
       office_name,
-      role: 'user',
+      role: 'viewer',
       is_active: true,
       is_approved: false
     }]);
@@ -4511,7 +5031,7 @@ async function handleEmpIdRegister(e) {
     }
   }
 
-  alert(`Account registered successfully for Employee ID ${emp_id}! Please log in.`);
+  alert(`Account registered for Employee ID ${emp_id} with default VIEWER role. Access will be enabled only after admin approval.`);
   if (typeof showAuthView === 'function') showAuthView('login');
   if ($('loginEmpId')) $('loginEmpId').value = emp_id;
 }
@@ -4532,9 +5052,6 @@ async function initApp() {
   const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
   if (authError || !user) return;
 
-  appInitialized = true;
-  currentUser = user;
-
   let { data: profile } = await supabaseClient
     .from('profiles')
     .select('*')
@@ -4546,12 +5063,24 @@ async function initApp() {
       id: user.id,
       emp_id: user.user_metadata?.emp_id || "EMP",
       emp_name: user.user_metadata?.emp_name || "Staff",
-      role: user.user_metadata?.role || "user",
+      role: user.user_metadata?.role || "viewer",
       office_name: user.user_metadata?.office_name || "Chennai GPO",
-      mobile_number: user.user_metadata?.mobile_number || ""
+      mobile_number: user.user_metadata?.mobile_number || "",
+      is_approved: false
     };
   }
 
+  if (profile.is_approved === false) {
+    await supabaseClient.auth.signOut();
+    alert("User will be allowed only after admin approves the request.");
+    if ($('authSection')) $('authSection').classList.remove('hidden');
+    if ($('navbar')) $('navbar').classList.add('hidden');
+    if ($('mainDashboard')) $('mainDashboard').classList.add('hidden');
+    return;
+  }
+
+  appInitialized = true;
+  currentUser = user;
   userProfile = profile;
 
   $('authSection').classList.add('hidden');
@@ -4660,8 +5189,12 @@ async function initApp() {
 
 
 function showTab(tabName) {
-  const role = (userProfile?.role || 'user').toLowerCase();
+  const role = (userProfile?.role || 'viewer').toLowerCase();
   const isApproved = isProfileApproved();
+  if (!isApproved) {
+    alert("User will be allowed only after admin approves the request.");
+    return;
+  }
   const isAdmin = isApproved && (role === 'admin' || role === 'superadmin');
   const canAccessCentVfn = isApproved && (role === 'centvfn' || isAdmin);
   const claimsSubModules = ['track', 'registerClaim', 'converterTab', 'reports', 'adminDocuments'];
@@ -4820,7 +5353,7 @@ async function deleteOfficeMasterRecord(id) {
   if (!assertSuperadminForOfficeMaster()) return;
   const office = officeMasterRecords.find(row => String(row.id) === String(id));
   if (!office || !confirm(`Remove office “${office.office_name}” from the offices master? Existing verification accounts will not be deleted.`)) return;
-  const { error } = await supabaseClient.from('offices').delete().eq('id', id);
+  const { error } = await supabaseClient.from('officemaster').delete().eq('id', id);
   if (error) return alert(`Could not remove office: ${error.message}`);
   await loadOfficeMasterRecords();
   await loadFilterDropdowns();
@@ -4842,7 +5375,7 @@ async function populateMonthlyReportOffices() {
 
   try {
     const { data, error } = await supabaseClient
-      .from('offices')
+      .from('officemaster')
       .select('office_name')
       .order('office_name', { ascending: true });
     if (error) throw error;
@@ -6039,6 +6572,7 @@ function switchReconSubView(subKey) {
     teMatrix: { view: 'reconSubViewTeMatrix', btn: 'reconSubBtnTeMatrix' },
     dayTreasury: { view: 'reconSubViewDayTreasury', btn: 'reconSubBtnDayTreasury' },
     dayElekha: { view: 'reconSubViewDayElekha', btn: 'reconSubBtnDayElekha' },
+    dateSummary: { view: 'reconSubViewDateSummary', btn: 'reconSubBtnDateSummary' },
     reports: { view: 'reconSubViewReports', btn: 'reconSubBtnReports' }
   };
   const active = map[subKey] || map.comparison;
@@ -6059,6 +6593,9 @@ function switchReconSubView(subKey) {
   if (activeBtn) {
     activeBtn.classList.remove('text-slate-700', 'font-semibold', 'hover:bg-white');
     activeBtn.classList.add('bg-postRed-600', 'text-white', 'font-bold', 'shadow-xs');
+  }
+  if (currentReconSubTab === 'officeMaster' && typeof renderReconUnifiedOmTable === 'function') {
+    renderReconUnifiedOmTable();
   }
 }
 
@@ -6148,7 +6685,7 @@ window.switchTab = function(tabName) {
    async function loadFilterDropdowns() {
   try {
     const { data: offices, error: offErr } = await supabaseClient
-      .from('offices')
+      .from('officemaster')
       .select('office_name')
       .order('office_name', { ascending: true });
 
@@ -10270,9 +10807,15 @@ function renderUserAccounts(users) {
       ? `<button type="button" onclick="confirmDeleteUser('${u.id}', '${(u.emp_name || u.emp_id).replace(/'/g, "\\'")}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition shadow-2xs" title="Remove Account">🗑️ Remove</button>`
       : `<button type="button" disabled class="bg-slate-200 text-slate-400 px-2 py-0.5 rounded text-[10px] font-bold cursor-not-allowed" title="${isSelf ? 'Cannot remove your own logged-in account' : 'Protected Administrator Account'}">🗑️ Remove</button>`;
 
+    const canGrantOrReject = !isSelf && (callerRole === 'superadmin' || isApproved);
+    const rejectPendingBtnHtml = (!isApproved && !isSelf && callerRole === 'superadmin')
+      ? `<button type="button" onclick="rejectUserRequest('${u.id}', '${(u.emp_name || u.emp_id || '').replace(/'/g, "\'")}')" class="bg-rose-700 hover:bg-rose-800 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition shadow-2xs" title="Reject Request">❌ Reject</button>`
+      : '';
     const approvalBtnHtml = isSelf
       ? `<span class="text-[10px] text-slate-400 italic">Your account</span>`
-      : `<button type="button" onclick="setUserApproval('${u.id}', ${!isApproved})" class="${isApproved ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200' : 'bg-emerald-600 text-white hover:bg-emerald-700'} px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition">${isApproved ? '⛔ Revoke Access' : '✅ Approve Access'}</button>`;
+      : (!canGrantOrReject
+          ? `<span class="text-[10px] text-amber-800 font-semibold italic">Awaiting Superadmin</span>`
+          : `<button type="button" onclick="setUserApproval('${u.id}', ${!isApproved})" class="${isApproved ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200' : 'bg-emerald-600 text-white hover:bg-emerald-700'} px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition">${isApproved ? '⛔ Revoke Access' : '✅ Grant Access'}</button>${rejectPendingBtnHtml}`);
 
     htmlArr.push(`
       <tr class="hover:bg-amber-50/40 transition border-b border-slate-100">
@@ -10308,18 +10851,26 @@ async function setUserApproval(userId, approved) {
   if (!isProfileApproved() || !['admin', 'superadmin'].includes(callerRole)) {
     return alert('Access denied. Approved administrator privileges are required to change user approval.');
   }
+  const user = allLoadedUsers.find(item => String(item.id) === String(userId));
+  if (approved && callerRole !== 'superadmin') {
+    return alert('Only a superadmin can grant access to awaiting approval requests.');
+  }
   if (String(userId) === String(currentUser?.id)) {
     return alert('You cannot change approval for your own active account.');
   }
 
-  const user = allLoadedUsers.find(item => String(item.id) === String(userId));
   const label = user?.emp_name || user?.emp_id || 'this user';
-  const action = approved ? 'grant access to' : 'revoke access from';
+  const assignedRole = approved ? ((user?.role && String(user.role).trim()) ? String(user.role).trim().toLowerCase() : 'viewer') : (user?.role || 'viewer');
+  const action = approved ? `grant access (role: ${assignedRole.toUpperCase()}) to` : 'revoke access from';
   if (!confirm(`Are you sure you want to ${action} ${label}?`)) return;
+
+  const updatePayload = approved
+    ? { is_approved: true, role: assignedRole }
+    : { is_approved: false };
 
   const { error } = await supabaseClient
     .from('profiles')
-    .update({ is_approved: approved })
+    .update(updatePayload)
     .eq('id', userId);
 
   if (error) {
@@ -10328,6 +10879,28 @@ async function setUserApproval(userId, approved) {
   }
 
   await loadAllUsers();
+}
+
+async function rejectUserRequest(userId, userName) {
+  if (!userId) return;
+  const callerRole = (userProfile?.role || '').toLowerCase();
+  if (!isProfileApproved() || callerRole !== 'superadmin') {
+    return alert('Access denied. Only a superadmin can reject pending user requests.');
+  }
+  if (!confirm(`Reject and remove the registration request for "${userName || 'this user'}"?`)) return;
+
+  try {
+    const { error: rpcError } = await supabaseClient.rpc('admin_delete_user', { target_user_id: userId });
+    if (rpcError) {
+      const { error: delError } = await supabaseClient.from('profiles').delete().eq('id', userId);
+      if (delError) throw delError;
+    }
+    alert(`Request for "${userName || 'this user'}" has been rejected.`);
+    await loadAllUsers();
+  } catch (err) {
+    console.error("Reject request error:", err);
+    alert("Could not reject request: " + err.message);
+  }
 }
 
 async function confirmDeleteUser(userId, userName) {
@@ -20612,22 +21185,18 @@ function parseTeRows(rows, fileName) {
     const createdDate = rpDate(rpGetValue(rec, ['created_date', 'createddate', 'try_posting_date', 'posting_date']));
     const accountCode = String(rpGetValue(rec, ['account_code', 'accountcode', 'gl_code', 'glcode']) || '').trim();
     const accountDesc = String(rpGetValue(rec, ['account_code_description', 'accountcodedescription']) || '').trim();
-    const rawHoa = normalizeHoa13Or15(rpGetValue(rec, ['hoa', 'head_of_account', 'function_head', 'functionhead']) || '');
     const rawAmtVal = rpGetValue(rec, ['transfer_amount', 'transferamount', 'amount']);
     const transferAmount = parseTeAmountFlexible(rawAmtVal);
-    const rawSignedInput = Number(String(rawAmtVal ?? '').replace(/[₹$€,\\s]/g, '').replace(/\\((.+)\\)/, '-$1')) || 0;
-    const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype', 'receipt_or_payment', 'type']) || '').trim().toUpperCase();
+    const transferType = String(rpGetValue(rec, ['transfer_type', 'transfertype']) || '').trim().toUpperCase();
     const approvalStatus = String(rpGetValue(rec, ['approval_status', 'approvalstatus']) || '').trim();
     const remarks = String(rpGetValue(rec, ['remarks', 'remark']) || '').trim();
 
     if (!transactionId && !accountCode && !transferAmount) return null;
     if (approvalStatus && /^rejected$/i.test(approvalStatus)) return null;
 
-    const ddoMatch = transactionId.match(/^(\\d{6})/);
+    const ddoMatch = transactionId.match(/^(\d{6})/);
     const ddoCode = ddoMatch ? ddoMatch[1] : '';
-    let receiptType = 'Unspecified';
-    if (/DEBIT|PAYMENT|PAY/.test(transferType) || rawSignedInput < 0) receiptType = 'Payment';
-    else if (/CREDIT|RECEIPT/.test(transferType) || rawSignedInput > 0) receiptType = 'Receipt';
+    const receiptType = transferType === 'DEBIT' ? 'Payment' : (transferType === 'CREDIT' ? 'Receipt' : (transferType || 'Unspecified'));
 
     return {
       transactionId,
@@ -20636,7 +21205,6 @@ function parseTeRows(rows, fileName) {
       ddoCode,
       accountCode,
       accountDescription: accountDesc,
-      hoa: rawHoa,
       transferAmount,
       transferType,
       receiptType,
@@ -20671,7 +21239,10 @@ function parseTeRows(rows, fileName) {
       baseRemark = (fromTid && fromTid.join(' ; ')) || (fromDa && fromDa.join(' ; ')) || '';
     }
     const resolvedRemarks = baseRemark ? formatTeRemarkWithAmount(baseRemark, item.transferAmount) : '';
-    return { ...item, resolvedRemarks };
+    return {
+      ...item,
+      resolvedRemarks
+    };
   });
 }
 
@@ -20682,10 +21253,33 @@ function getGlToHoaMap() {
     const h = normalizeHoa13Or15(r.hoa);
     if (gl && h && !map.has(gl)) map.set(gl, h);
   });
-  (receiptPaymentRecords || []).forEach(r => {
-    const gl = String(r.glCode || r.gl_code || '').trim();
-    const h = normalizeHoa13Or15(r.hoa);
-    if (gl && h && !map.has(gl)) map.set(gl, h);
+  // Secondary inference: map unmapped GL codes (e.g. 1201016200 Deduct Rebate/Discount- Speed Post Document)
+  // to an existing HOA sharing the same 4-digit/6-digit GL prefix or matching service keywords
+  const hoaDescMap = getHoaDescriptionMap();
+  reconTeLocalRows.forEach(r => {
+    const gl = String(r.accountCode || '').trim();
+    if (!gl || map.has(gl)) return;
+    // Check same 4-digit GL prefix in Treasury (e.g. 1201xxxxxx -> Speed Post HOA)
+    if (gl.length >= 4) {
+      const prefix4 = gl.slice(0, 4);
+      for (const tr of reconTreasuryLocalRows) {
+        const tGl = String(tr.glCode || '').trim();
+        const tHoa = normalizeHoa13Or15(tr.hoa);
+        if (tGl.startsWith(prefix4) && tHoa) {
+          map.set(gl, tHoa);
+          return;
+        }
+      }
+    }
+    const desc = String(r.accountDescription || '').toLowerCase();
+    if (desc.includes('speed')) {
+      for (const [h, hDesc] of hoaDescMap.entries()) {
+        if (String(hDesc).toLowerCase().includes('speed')) {
+          map.set(gl, h);
+          return;
+        }
+      }
+    }
   });
   return map;
 }
@@ -20694,8 +21288,17 @@ function resolveTeDdo(row) {
   const dc = String(row.ddoCode || '').trim();
   if (dc) {
     for (const o of (officeMasterRecords || [])) {
-      if (String(o.ddo_code || '').trim() === dc) {
-        return { ddoCode: dc, ddoName: String(o.ddo_name || o.office_name || dc).trim() };
+      if (String(o.ddo_code_elekha || '').trim() === dc) {
+        const ddoOfficeName = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || dc).trim();
+        return { ddoCode: dc, ddoName: ddoOfficeName };
+      }
+    }
+    if (typeof getUnifiedOfficeMasterList === 'function') {
+      for (const o of getUnifiedOfficeMasterList()) {
+        if (String(o.ddo_code || '').trim() === dc) {
+          const ddoOfficeName = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || dc).trim();
+        return { ddoCode: dc, ddoName: ddoOfficeName };
+        }
       }
     }
     const elMatch = reconElekhaLocalRows.find(e => String(e.ddoCode || '').trim() === dc && e.ddoName);
@@ -20707,11 +21310,6 @@ function resolveTeDdo(row) {
 
 function getCombinedTreasuryAndTeRows() {
   const glToHoa = getGlToHoaMap();
-  reconTeLocalRows.forEach(r => {
-    const gl = String(r.accountCode || '').trim();
-    const h = normalizeHoa13Or15(r.hoa);
-    if (gl && h && !glToHoa.has(gl)) glToHoa.set(gl, h);
-  });
 
   const treasuryUnified = reconTreasuryLocalRows.map(r => {
     const ddo = resolveTreasuryDdo(r);
@@ -20733,8 +21331,7 @@ function getCombinedTreasuryAndTeRows() {
   const teUnified = reconTeLocalRows.map(r => {
     const ddo = resolveTeDdo(r);
     const gl = String(r.accountCode || '').trim();
-    const directHoa = normalizeHoa13Or15(r.hoa);
-    const mappedHoa = directHoa || glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
+    const mappedHoa = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
     const reconDate = r.transactionDate || r.createdDate || 'UNSPECIFIED_DATE';
     const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
     const formattedRem = formatTeRemarkWithAmount(r.resolvedRemarks || r.remarks || '', amt);
@@ -20748,7 +21345,7 @@ function getCombinedTreasuryAndTeRows() {
       hoa: mappedHoa,
       treasuryTranId: r.transactionId || '',
       sourceTranId: r.transactionId || '',
-      totalTxns: Number(r.totalTxns) || 1,
+      totalTxns: 1,
       totalAmount: amt,
       remarks: formattedRem,
       _dataSource: 'TE',
@@ -20764,27 +21361,6 @@ function getCombinedTreasuryAndTeRows() {
   });
 
   return [...treasuryUnified, ...teUnified];
-}
-
-function monthNameToYYYYMM(monthStr, fyStr = '') {
-  const mClean = String(monthStr || '').trim().toLowerCase();
-  const months = {
-    jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
-    apr: '04', april: '04', may: '05', jun: '06', june: '06',
-    jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09',
-    oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12'
-  };
-  const mm = months[mClean] || '';
-  if (!mm) return '';
-  const fyMatch = String(fyStr || '').match(/(\d{4})\s*-\s*(\d{4})/);
-  if (fyMatch) {
-    const y1 = Number(fyMatch[1]);
-    const y2 = Number(fyMatch[2]);
-    // Indian Financial Year: Apr (04) - Mar (03) -> y1, Jan-Mar -> y2
-    const yr = ['01', '02', '03'].includes(mm) ? y2 : y1;
-    return `${yr}-${mm}`;
-  }
-  return '';
 }
 
 function parseElekhaCsvOrSheet(rows, fileName) {
@@ -20987,31 +21563,7 @@ async function importReconElekhaFiles(event) {
   event.target.value = '';
 }
 
-async function loadReconLocalData(target = 'both', msg = '') {
-  if (!officeMasterRecords.length && typeof loadOfficeMasterConfig === 'function') {
-    try { await loadOfficeMasterConfig(); } catch (_) {}
-  }
-  const isSuper = isCurrentUserSuperadminForRecon();
-  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
-
-  if (target === 'treasury' || target === 'both') {
-    const rawTr = await getAllReconStore('treasury');
-    reconTreasuryLocalRows = isSuper
-      ? rawTr
-      : (mappedDdo ? rawTr.filter(r => String(resolveTreasuryDdo(r).ddoCode || '').trim() === mappedDdo) : []);
-  }
-  if (target === 'te' || target === 'both') {
-    const rawTe = await getAllReconStore('te');
-    reconTeLocalRows = isSuper
-      ? rawTe
-      : (mappedDdo ? rawTe.filter(r => String(resolveTeDdo(r).ddoCode || '').trim() === mappedDdo) : []);
-  }
-  if (target === 'elekha' || target === 'both') {
-    const rawEl = await getAllReconStore('elekha');
-    reconElekhaLocalRows = isSuper
-      ? rawEl
-      : (mappedDdo ? rawEl.filter(r => String(r.ddoCode || '').trim() === mappedDdo) : []);
-  }
+async function syncReconNullificationsFromDb() {
   try {
     const dbAdjs = await fetchAllReconTableRows('recon_nullifications');
     if (dbAdjs && dbAdjs.length) {
@@ -21031,55 +21583,28 @@ async function loadReconLocalData(target = 'both', msg = '') {
   } catch (_) {}
   const adjRows = await getAllReconStore('nullifications');
   reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
+}
+
+async function loadReconLocalData(target = 'both', msg = '') {
+  if (target === 'treasury' || target === 'both') {
+    reconTreasuryLocalRows = await getAllReconStore('treasury');
+  }
+  if (target === 'te' || target === 'both') {
+    reconTeLocalRows = await getAllReconStore('te');
+  }
+  if (target === 'elekha' || target === 'both') {
+    reconElekhaLocalRows = await getAllReconStore('elekha');
+  }
+  const adjRows = await getAllReconStore('nullifications');
+  reconNullifications = Object.fromEntries(adjRows.map(a => [a.reconKey, a]));
 
   if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
   if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
   if ($('reconElekhaCountBadge')) $('reconElekhaCountBadge').innerText = `${reconElekhaLocalRows.length.toLocaleString('en-IN')} local rows`;
-
-  const totalLoaded = reconTreasuryLocalRows.length + reconTeLocalRows.length + reconElekhaLocalRows.length;
-  if ($('reconStatusBanner')) {
-    if (msg) {
-      $('reconStatusBanner').innerText = msg;
-    } else if (!isSuper && (!mappedDdo || totalLoaded === 0)) {
-      $('reconStatusBanner').innerText = 'No data for your office mapped DDO, import data and proceed further';
-    } else {
-      $('reconStatusBanner').innerText = isSuper
-        ? 'Superadmin view: All DDOs accessible.'
-        : `Showing reconciliation data restricted to your office mapped DDO: ${mappedDdo}.`;
-    }
-  }
+  if ($('reconStatusBanner') && msg) $('reconStatusBanner').innerText = msg;
 
   populateTeFiltersAndHoaDescriptions();
   renderTreasuryElekhaComparison();
-}
-
-function isCurrentUserSuperadminForRecon() {
-  const role = String(userProfile?.role || '').trim().toLowerCase();
-  return isProfileApproved() && role === 'superadmin';
-}
-
-async function getUserMappedDdoCode() {
-  if (!officeMasterRecords || !officeMasterRecords.length) {
-    if (typeof loadOfficeMasterConfig === 'function') {
-      try { await loadOfficeMasterConfig(); } catch (_) {}
-    }
-    if (!officeMasterRecords || !officeMasterRecords.length) {
-      try {
-        const { data, error } = await supabaseClient.from('offices').select('*');
-        if (!error && Array.isArray(data)) officeMasterRecords = data;
-      } catch (_) {}
-    }
-  }
-  const userOffice = String(userProfile?.office_name || '').trim().toLowerCase();
-  if (!userOffice) return '';
-  const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const uNorm = norm(userOffice);
-  const matchedOffice = (officeMasterRecords || []).find(o => {
-    const oNorm = norm(o.office_name);
-    const dNorm = norm(o.ddo_name);
-    return (oNorm && oNorm === uNorm) || (dNorm && dNorm === uNorm);
-  });
-  return String(matchedOffice?.ddo_code || '').trim();
 }
 
 async function saveReconTeToDb() {
@@ -21115,21 +21640,16 @@ function isReconAdminOrSuperadmin() {
   return isProfileApproved() && (role === 'admin' || role === 'superadmin');
 }
 
-async function fetchAllReconTableRows(tableName, eqFilters = null) {
+async function fetchAllReconTableRows(tableName) {
   const allRows = [];
   const pageSize = 1000;
   let start = 0;
   while (true) {
-    let query = supabaseClient
+    const { data, error } = await supabaseClient
       .from(tableName)
       .select('*')
-      .order('id', { ascending: true });
-    if (eqFilters) {
-      Object.entries(eqFilters).forEach(([col, val]) => {
-        query = query.eq(col, val);
-      });
-    }
-    const { data, error } = await query.range(start, start + pageSize - 1);
+      .order('id', { ascending: true })
+      .range(start, start + pageSize - 1);
     if (error) throw error;
     if (!data || !data.length) break;
     allRows.push(...data);
@@ -21140,52 +21660,33 @@ async function fetchAllReconTableRows(tableName, eqFilters = null) {
 }
 
 async function loadReconTeFromDb() {
-  const isSuper = isCurrentUserSuperadminForRecon();
-  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
-  if (!isSuper && !mappedDdo) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
+  await syncReconNullificationsFromDb();
   let data;
   try {
     data = await fetchAllReconTableRows('transfer_entry_records');
   } catch (error) {
     return alert(`TE DB load failed: ${error.message}`);
   }
-  let rows = (data || []).map((r, idx) => {
-    const tid = String(r.transaction_id || '').trim();
-    const ddoMatch = tid.match(/^(\d{6})/);
-    const dc = String(r.ddo_code || (ddoMatch ? ddoMatch[1] : '') || '').trim();
-    return {
-      importId: r.import_id,
-      rowNumber: r.row_number || idx + 1,
-      transactionId: tid,
-      transactionDate: r.transaction_date || '',
-      createdDate: r.created_date || '',
-      ddoCode: dc,
-      accountCode: r.account_code || '',
-      accountDescription: r.account_description || '',
-      transferAmount: Number(r.transfer_amount) || 0,
-      transferType: r.transfer_type || '',
-      receiptType: r.receipt_type || '',
-      approvalStatus: r.approval_status || '',
-      remarks: r.remarks || '',
-      resolvedRemarks: r.remarks || '',
-      sourceFile: r.source_file || '',
-      importedBy: r.imported_by || null,
-      localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
-    };
-  });
-  if (!isSuper) {
-    rows = rows.filter(r => String(r.ddoCode || '').trim() === mappedDdo);
-  }
-  if (!rows.length && !isSuper) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
-  await putReconStore('te', rows, isSuper);
+  const rows = (data || []).map((r, idx) => ({
+    importId: r.import_id,
+    rowNumber: r.row_number || idx + 1,
+    transactionId: r.transaction_id || '',
+    transactionDate: r.transaction_date || '',
+    createdDate: r.created_date || '',
+    ddoCode: r.ddo_code || '',
+    accountCode: r.account_code || '',
+    accountDescription: r.account_description || '',
+    transferAmount: Number(r.transfer_amount) || 0,
+    transferType: r.transfer_type || '',
+    receiptType: r.receipt_type || '',
+    approvalStatus: r.approval_status || '',
+    remarks: r.remarks || '',
+    resolvedRemarks: r.remarks || '',
+    sourceFile: r.source_file || '',
+    importedBy: r.imported_by || null,
+    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+  }));
+  await putReconStore('te', rows, true);
   await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) from DB into local store.`);
 }
 
@@ -21233,56 +21734,38 @@ async function saveReconTreasuryToDb() {
 }
 
 async function loadReconTreasuryFromDb() {
-  const isSuper = isCurrentUserSuperadminForRecon();
-  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
-  if (!isSuper && !mappedDdo) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
+  await syncReconNullificationsFromDb();
   let data;
   try {
     data = await fetchAllReconTableRows('receipt_payment_records');
   } catch (error) {
     return alert(`Treasury DB load failed: ${error.message}`);
   }
-  let rows = (data || []).map((r, idx) => {
-    const baseRow = {
-      importId: r.import_id,
-      rowNumber: r.row_number || idx + 1,
-      postingDate: r.posting_date || '',
-      receiptType: r.receipt_type || 'Unspecified',
-      officeId: r.office_id || '',
-      officeName: r.office_name || '',
-      glCode: r.gl_code || '',
-      accountDescription: r.account_description || '',
-      hoa: r.hoa || '',
-      treasuryTranId: r.treasury_tran_id || '',
-      sourceTranId: r.source_tran_id || '',
-      sourceDate: r.source_date || '',
-      digitalCount: Number(r.digital_count) || 0,
-      digitalAmount: Number(r.digital_amount) || 0,
-      nonDigitalCount: Number(r.non_digital_count) || 0,
-      nonDigitalAmount: Number(r.non_digital_amount) || 0,
-      totalTxns: Number(r.total_txns) || 0,
-      totalAmount: Number(r.total_amount) || 0,
-      remarks: r.remarks || '',
-      sourceFile: r.source_file || '',
-      importedBy: r.imported_by || null,
-      localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
-    };
-    const resolvedDdo = resolveTreasuryDdo(baseRow);
-    return { ...baseRow, _ddoCode: resolvedDdo.ddoCode };
-  });
-  if (!isSuper) {
-    rows = rows.filter(r => String(r._ddoCode || '').trim() === mappedDdo);
-  }
-  if (!rows.length && !isSuper) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
-  await putReconStore('treasury', rows, isSuper);
+  const rows = (data || []).map((r, idx) => ({
+    importId: r.import_id,
+    rowNumber: r.row_number || idx + 1,
+    postingDate: r.posting_date || '',
+    receiptType: r.receipt_type || 'Unspecified',
+    officeId: r.office_id || '',
+    officeName: r.office_name || '',
+    glCode: r.gl_code || '',
+    accountDescription: r.account_description || '',
+    hoa: r.hoa || '',
+    treasuryTranId: r.treasury_tran_id || '',
+    sourceTranId: r.source_tran_id || '',
+    sourceDate: r.source_date || '',
+    digitalCount: Number(r.digital_count) || 0,
+    digitalAmount: Number(r.digital_amount) || 0,
+    nonDigitalCount: Number(r.non_digital_count) || 0,
+    nonDigitalAmount: Number(r.non_digital_amount) || 0,
+    totalTxns: Number(r.total_txns) || 0,
+    totalAmount: Number(r.total_amount) || 0,
+    remarks: r.remarks || '',
+    sourceFile: r.source_file || '',
+    importedBy: r.imported_by || null,
+    localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
+  }));
+  await putReconStore('treasury', rows, true);
   await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) from DB into local store.`);
 }
 
@@ -21327,25 +21810,19 @@ async function saveReconElekhaToDb() {
 }
 
 async function loadReconElekhaFromDb() {
-  const isSuper = isCurrentUserSuperadminForRecon();
-  const mappedDdo = isSuper ? '' : await getUserMappedDdoCode();
-  if (!isSuper && !mappedDdo) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
+  await syncReconNullificationsFromDb();
   let data;
   try {
-    data = await fetchAllReconTableRows('elekha_records', isSuper ? null : { ddo_code: mappedDdo });
+    data = await fetchAllReconTableRows('elekha_records');
   } catch (error) {
     return alert(`eLekha DB load failed: ${error.message}`);
   }
-  let rows = (data || []).map((r, idx) => ({
+  const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     prao: r.prao || '',
     pao: r.pao || '',
-    ddoCode: String(r.ddo_code || '').trim(),
+    ddoCode: r.ddo_code || '',
     ddoName: r.ddo_name || '',
     fromDate: r.from_date || '',
     toDate: r.to_date || '',
@@ -21361,15 +21838,7 @@ async function loadReconElekhaFromDb() {
     importedBy: r.imported_by || null,
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
-  if (!isSuper) {
-    rows = rows.filter(r => String(r.ddoCode || '').trim() === mappedDdo);
-  }
-  if (!rows.length && !isSuper) {
-    const msg = 'No data for your office mapped DDO, import data and proceed further';
-    if ($('reconStatusBanner')) $('reconStatusBanner').innerText = msg;
-    return alert(msg);
-  }
-  await putReconStore('elekha', rows, isSuper);
+  await putReconStore('elekha', rows, true);
   await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) from DB into local store.`);
 }
 
@@ -21422,20 +21891,39 @@ function populateTeFiltersAndHoaDescriptions() {
   const byOfficeId = new Map();
   const byOfficeName = new Map();
   const ddoNames = new Map();
+  const isSuper = isCurrentUserSuperadmin();
+  const userMappedDdos = getCurrentUserMappedDdos();
 
-  (officeMasterRecords || []).forEach(o => {
-    const code = String(o.ddo_code || '').trim();
-    const name = String(o.ddo_name || o.office_name || '').trim();
-    if (code && name) ddoNames.set(code, name);
+  const sourceOffices = isSuper
+    ? (officeMasterRecords || [])
+    : filterListToUserDivision([
+        ...(Array.isArray(officeMasterRecords) ? officeMasterRecords : []),
+        
+      ]);
+
+  sourceOffices.forEach(o => {
+    const code = String(o.ddo_code_elekha || '').trim();
+    const name = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim();
     if (o.office_id) byOfficeId.set(String(o.office_id).trim(), { ddoCode: code, ddoName: name });
     if (o.office_name) byOfficeName.set(String(o.office_name).trim().toLowerCase(), { ddoCode: code, ddoName: name });
+    // For non-superadmin users, only include user's mapped DDOs from office master; superadmin sees all mapped DDOs
+    if (code && name && (isSuper || userMappedDdos.has(code))) {
+      ddoNames.set(code, name);
+    }
   });
 
+  // Add DDOs present in imported eLekha / TE / Treasury data (for non-superadmin, restrict to user's mapped DDOs if any exist in master)
   reconElekhaLocalRows.forEach(r => {
-    if (r.ddoCode && !ddoNames.has(r.ddoCode)) ddoNames.set(r.ddoCode, r.ddoName || r.ddoCode);
+    const code = String(r.ddoCode || '').trim();
+    if (!code) return;
+    if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
+    if (!ddoNames.has(code)) ddoNames.set(code, r.ddoName || code);
   });
   reconTeLocalRows.forEach(r => {
-    if (r.ddoCode && !ddoNames.has(r.ddoCode)) ddoNames.set(r.ddoCode, r.ddoCode);
+    const code = String(r.ddoCode || '').trim();
+    if (!code) return;
+    if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
+    if (!ddoNames.has(code)) ddoNames.set(code, code);
   });
   reconTreasuryLocalRows.forEach(r => {
     const oid = String(r.officeId || '').trim();
@@ -21443,6 +21931,7 @@ function populateTeFiltersAndHoaDescriptions() {
     const mapped = (oid && byOfficeId.get(oid)) || (oname && byOfficeName.get(oname));
     const code = mapped?.ddoCode || 'UNMAPPED';
     const name = mapped?.ddoName || r.officeName || oid || 'Unmapped Office';
+    if (!isSuper && code !== 'UNMAPPED' && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
     if (!ddoNames.has(code)) ddoNames.set(code, name);
   });
 
@@ -21460,13 +21949,25 @@ function populateTeFiltersAndHoaDescriptions() {
       const checked = !selectedReconDdos.size ? false : selectedReconDdos.has(code);
       return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
         <input type="checkbox" name="teDdoChk" value="${escapeMonthlyReportHtml(code)}" ${checked ? 'checked' : ''} onchange="onTeDdoCheckboxChange()" class="mt-0.5 accent-postRed-600">
-        <span><strong class="font-mono text-postRed-900">${escapeMonthlyReportHtml(code)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(name || 'No Name')}</span></span>
+        <span class="leading-tight"><strong class="font-mono text-postRed-800">${escapeMonthlyReportHtml(code)}</strong> — ${escapeMonthlyReportHtml(name)}</span>
       </label>`;
-    }).join('') : '<p class="text-slate-400">No DDOs found.</p>';
+    }).join('') : '<p class="text-slate-400">Import Treasury, TE, or eLekha data to populate DDOs.</p>';
   }
-  updateTeDdoSummaryText(allDdos.length);
+function updateTeDdoSummary() {
+  const total = document.querySelectorAll('input[name="teDdoChk"]').length;
+  if (typeof updateTeDdoSummaryText === 'function') {
+    updateTeDdoSummaryText(total);
+  } else if ($('teDdoMultiSummary')) {
+    const checked = document.querySelectorAll('input[name="teDdoChk"]:checked').length;
+    $('teDdoMultiSummary').innerText = total
+      ? `DDO (Office Master) (${checked} of ${total} Selected)`
+      : 'DDO (Office Master) (None)';
+  }
+}
 
-  // Populate Function Head / HOA Checked Listbox
+  updateTeDdoSummary();
+
+// Populate Function Head / HOA Checked Listbox
   const hoaDescMap = getHoaDescriptionMap();
   const allHoas = [...hoaDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   if (!reconHoaInitialized && allHoas.length) {
@@ -21607,11 +22108,14 @@ function resolveTreasuryDdo(row) {
   const oid = String(row.officeId || '').trim();
   const oname = String(row.officeName || '').trim().toLowerCase();
   for (const o of (officeMasterRecords || [])) {
-    if (oid && String(o.office_id || '').trim() === oid && String(o.ddo_code || '').trim()) {
-      return { ddoCode: String(o.ddo_code).trim(), ddoName: String(o.ddo_name || o.office_name || '').trim() };
+    const elekhaDdo = String(o.ddo_code_elekha || '').trim();
+    if (oid && String(o.office_id || '').trim() === oid && elekhaDdo) {
+      const ddoOfficeName = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim();
+      return { ddoCode: elekhaDdo, ddoName: ddoOfficeName };
     }
-    if (oname && String(o.office_name || '').trim().toLowerCase() === oname && String(o.ddo_code || '').trim()) {
-      return { ddoCode: String(o.ddo_code).trim(), ddoName: String(o.ddo_name || o.office_name || '').trim() };
+    if (oname && String(o.office_name || '').trim().toLowerCase() === oname && elekhaDdo) {
+      const ddoOfficeName = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim();
+      return { ddoCode: elekhaDdo, ddoName: ddoOfficeName };
     }
   }
   return { ddoCode: 'UNMAPPED', ddoName: row.officeName || oid || 'Unmapped Office' };
@@ -21620,145 +22124,116 @@ function resolveTreasuryDdo(row) {
 let reconTeMonthMatrixRows = [];
 let reconTeDayMatrixRows = [];
 
-function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasuryAndTe) {
-  if (Math.abs(rawDiff) < 0.01) return { hints: [], autoTeNullify: null };
-  const targetDiff = Number(rawDiff.toFixed(2));
-  const absDiff = Math.abs(targetDiff);
-  const ym = (dateStr && dateStr !== 'UNSPECIFIED_DATE' && dateStr.length >= 7) ? dateStr.slice(0, 7) : '';
 
-  const allHoaTe = combinedTreasuryAndTe.filter(r =>
-    r._dataSource === 'TE' &&
-    String(r._ddoCode || '').trim() === String(ddoCode || '').trim() &&
-    String(r._normHoa || '').trim() === String(hoa || '').trim()
-  );
+function findTeCombinationForDiff(tePool, targetDiff) {
+  if (!tePool.length || Math.abs(targetDiff) < 0.01) return null;
+  const candidates = tePool.filter(r => Math.abs(Number(r._signedAmt) || 0) >= 0.01);
+  if (!candidates.length) return null;
 
-  const exactDatePool = allHoaTe.filter(r =>
-    r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr
-  );
-  const monthPool = ym ? allHoaTe.filter(r => {
-    const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
-    const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
-    return srcYm === ym || crtYm === ym;
-  }) : [];
+  const targetCents = Math.round(Number(targetDiff) * 100);
+  const absTargetCents = Math.abs(targetCents);
 
-  const candidatePools = [];
-  if (exactDatePool.length) candidatePools.push(exactDatePool);
-  if (monthPool.length && monthPool !== exactDatePool) candidatePools.push(monthPool);
-  if (allHoaTe.length && allHoaTe.length <= 60) candidatePools.push(allHoaTe);
-
-  const getTeSign = (entry) => {
-    const rType = String(entry.receiptType || entry.transferType || '').trim().toLowerCase();
-    if (/payment|debit|pay(ment)?\\s*side/.test(rType)) return -1;
-    if (/receipt|credit|receipt\\s*side/.test(rType)) return 1;
-    return (Number(entry._signedAmt) || 0) < 0 ? -1 : 1;
-  };
-
-  const formatTeRowDetail = (entry, indexNo) => {
-    const sign = getTeSign(entry);
-    const absVal = Math.abs(Number(entry._signedAmt ?? entry.transferAmount ?? entry.totalAmount) || 0);
-    const signedVal = sign * absVal;
-    const headLabel = sign < 0 ? 'Payment' : 'Receipt';
-    const gl = String(entry.glCode || entry.accountCode || '-').trim();
-    const desc = String(entry.accountDescription || '-').trim();
-    const rowHoa = String(entry._normHoa || entry.hoa || '-').trim();
-    const tid = String(entry.transactionId || entry.treasuryTranId || '-').trim();
-    const cnt = Number(entry.totalTxns) || 1;
-    const amtFmt = `₹${signedVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const remNote = String(entry._displayRemarks || entry.remarks || '').trim();
-    return `${indexNo}. [${headLabel}] ${gl} | ${desc} | ${rowHoa} | ${tid} | ${cnt} | ${amtFmt}${remNote ? ` (${remNote})` : ''}`;
-  };
-
-  const findMatchingTeSubset = (pool) => {
-    // 1. Single TE entry match
-    for (const r of pool) {
-      const sign = getTeSign(r);
-      const absVal = Math.abs(Number(r._signedAmt ?? r.transferAmount ?? r.totalAmount) || 0);
-      const signedVal = Number((sign * absVal).toFixed(2));
-      if (Math.abs(signedVal - targetDiff) < 0.01 || Math.abs(absVal - absDiff) < 0.01) {
-        return { items: [r], voucherNo: r.transactionId || r.glCode || 'TE-MATCH' };
-      }
-    }
-
-    // 2. Pairwise Receipt / Payment combination match (fast & exact for 2 entries)
-    for (let i = 0; i < pool.length; i++) {
-      const a = pool[i];
-      const absA = Math.abs(Number(a._signedAmt ?? a.transferAmount ?? a.totalAmount) || 0);
-      const signA = getTeSign(a);
-      for (let j = i + 1; j < pool.length; j++) {
-        const b = pool[j];
-        const absB = Math.abs(Number(b._signedAmt ?? b.transferAmount ?? b.totalAmount) || 0);
-        const signB = getTeSign(b);
-        const naturalSum = Number((signA * absA + signB * absB).toFixed(2));
-        const magDiff = Number(Math.abs(absA - absB).toFixed(2));
-        const magSum = Number((absA + absB).toFixed(2));
-        if (
-          Math.abs(naturalSum - targetDiff) < 0.01 ||
-          Math.abs(Math.abs(naturalSum) - absDiff) < 0.01 ||
-          Math.abs(magDiff - absDiff) < 0.01 ||
-          Math.abs(magSum - absDiff) < 0.01
-        ) {
-          const ids = [a.transactionId || a.glCode, b.transactionId || b.glCode].filter(Boolean).join(',');
-          return { items: [a, b], voucherNo: ids ? `TE-${ids.slice(0, 28)}` : 'TE-PAIR' };
-        }
-      }
-    }
-
-    // 3. Larger combinations (3..6 entries) with receipt/payment signs
-    const cappedPool = pool.slice(0, 16);
-    const maxK = Math.min(cappedPool.length, 6);
-    let ops = 0;
-    const OP_LIMIT = 150000;
-
-    for (let k = 3; k <= maxK; k++) {
-      const indices = [];
-      const search = (startIdx) => {
-        if (++ops > OP_LIMIT) return null;
-        if (indices.length === k) {
-          const chosen = indices.map(i => cappedPool[i]);
-          let naturalSum = 0;
-          for (let j = 0; j < k; j++) {
-            const absVal = Math.abs(Number(chosen[j]._signedAmt ?? chosen[j].transferAmount ?? chosen[j].totalAmount) || 0);
-            naturalSum += getTeSign(chosen[j]) * absVal;
-          }
-          if (Math.abs(Number(naturalSum.toFixed(2)) - targetDiff) < 0.01 || Math.abs(Math.abs(naturalSum) - absDiff) < 0.01) {
-            const ids = chosen.map(x => x.transactionId || x.glCode).filter(Boolean).join(',');
-            return { items: chosen, voucherNo: ids ? `TE-${ids.slice(0, 28)}` : 'TE-COMBO' };
-          }
-          return null;
-        }
-        for (let i = startIdx; i <= cappedPool.length - (k - indices.length); i++) {
-          indices.push(i);
-          const found = search(i + 1);
-          if (found) return found;
-          indices.pop();
-        }
-        return null;
-      };
-      const foundCombo = search(0);
-      if (foundCombo) return foundCombo;
-    }
-    return null;
-  };
-
-  for (const pool of candidatePools) {
-    const match = findMatchingTeSubset(pool);
-    if (match) {
-      const ordered = [...match.items].sort((a, b) => getTeSign(a) - getTeSign(b));
-      const rowsText = ordered.map((item, idx) => formatTeRowDetail(item, idx + 1)).join('\n');
-      const netFmt = `₹${targetDiff.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      const sanctionNote = `[Possible TE Match — Nullified] (Net: ${netFmt})\n${rowsText}`;
-      return {
-        hints: [sanctionNote],
-        autoTeNullify: {
-          amount: targetDiff,
-          voucherNo: match.voucherNo,
-          sanctionNote
-        }
-      };
+  // 1. Single TE entry exact match (signed or magnitude)
+  for (const r of candidates) {
+    const c = Math.round((Number(r._signedAmt) || 0) * 100);
+    if (Math.abs(c - targetCents) <= 1 || Math.abs(Math.abs(c) - absTargetCents) <= 1) {
+      return [r];
     }
   }
 
-  return { hints: [], autoTeNullify: null };
+  // 2. Pair (2-item) match supporting:
+  //    (a) signed sum: a1 + a2 == targetDiff
+  //    (b) unsigned difference / reversal pair: |a1| - |a2| == targetDiff or |a2| - |a1| == targetDiff
+  //        (e.g., 1,57,96,333.00 and 63,18,533.00 -> 94,77,800.00 / -94,77,800.00)
+  const pool = candidates.slice(0, 120);
+  for (let i = 0; i < pool.length; i++) {
+    const a1 = Number(pool[i]._signedAmt) || 0;
+    const c1 = Math.round(a1 * 100);
+    const m1 = Math.abs(c1);
+    for (let j = i + 1; j < pool.length; j++) {
+      const a2 = Number(pool[j]._signedAmt) || 0;
+      const c2 = Math.round(a2 * 100);
+      const m2 = Math.abs(c2);
+
+      if (Math.abs((c1 + c2) - targetCents) <= 1) {
+        return [pool[i], pool[j]];
+      }
+      if (Math.abs((m1 - m2) - absTargetCents) <= 1 || Math.abs((m2 - m1) - absTargetCents) <= 1) {
+        return [pool[i], pool[j]];
+      }
+    }
+  }
+
+  // 3. Subset / combination match (3 to 6 TE rows) supporting signed sum or net signed/magnitude difference
+  const smallPool = pool.slice(0, 26);
+  let foundCombo = null;
+
+  function dfs(startIdx, currentSum, chosen, targetLen) {
+    if (foundCombo) return;
+    if (chosen.length === targetLen) {
+      const sumCents = Math.round(currentSum * 100);
+      if (Math.abs(sumCents - targetCents) <= 1 || Math.abs(Math.abs(sumCents) - absTargetCents) <= 1) {
+        foundCombo = [...chosen];
+      }
+      return;
+    }
+    for (let i = startIdx; i < smallPool.length; i++) {
+      const amt = Number(smallPool[i]._signedAmt) || 0;
+      chosen.push(smallPool[i]);
+      dfs(i + 1, Number((currentSum + amt).toFixed(2)), chosen, targetLen);
+      chosen.pop();
+      if (foundCombo) return;
+    }
+  }
+
+  for (let kLen = 3; kLen <= Math.min(6, smallPool.length); kLen++) {
+    dfs(0, 0, [], kLen);
+    if (foundCombo) return foundCombo;
+  }
+
+  return null;
+}
+
+function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasuryAndTe) {
+  if (Math.abs(rawDiff) < 0.01) {
+    return { hints: [], matchedTeRows: [], autoTeNullify: null };
+  }
+  const ym = (dateStr && dateStr !== 'UNSPECIFIED_DATE' && dateStr.length >= 7) ? dateStr.slice(0, 7) : '';
+  const allTeForDdoHoa = combinedTreasuryAndTe.filter(r =>
+    r._dataSource === 'TE' &&
+    r._ddoCode === ddoCode &&
+    r._normHoa === hoa
+  );
+
+  // Prefer TE entries matching exact date or month first, then same DDO + HOA
+  const dateOrMonthPool = allTeForDdoHoa.filter(r => {
+    const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
+    const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
+    return r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr || (ym && (srcYm === ym || crtYm === ym));
+  });
+
+  const combo = findTeCombinationForDiff(dateOrMonthPool, rawDiff) || findTeCombinationForDiff(allTeForDdoHoa, rawDiff);
+  if (!combo || !combo.length) {
+    return { hints: [], matchedTeRows: [], autoTeNullify: null };
+  }
+
+  const formattedRows = combo.map(r => {
+    const amtAbs = Math.abs(Number(r._signedAmt) || 0);
+    const rem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || r.accountDescription || '', amtAbs);
+    const tid = r.transactionId || r.glCode || '-';
+    return rem ? `TE [${tid}]: ${rem}` : `TE [${tid}]: Rs.${amtAbs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  });
+
+  const summaryNote = formattedRows.join(' | ');
+  return {
+    hints: formattedRows,
+    matchedTeRows: combo,
+    autoTeNullify: {
+      amount: rawDiff,
+      voucherNo: combo.map(x => x.transactionId || x.glCode).filter(Boolean).join(','),
+      sanctionNote: summaryNote
+    }
+  };
 }
 
 function renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, restrictByHoa, restrictByGl, dateFrom, dateTo) {
@@ -21888,61 +22363,406 @@ function renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, res
   }
 }
 
+let selectedTeRowKeys = new Set();
+let reconDateSummaryRows = [];
+
+function getTeRowSelectionKey(r) {
+  return r.localKey || `${r.importId || 'te'}|${r.sourceFile || ''}|${r.rowNumber || 0}|${r.transactionId || ''}|${r.accountCode || ''}|${r._signedAmt || 0}`;
+}
+
+function updateSelectedTeSummaryBar() {
+  const glToHoa = getGlToHoaMap();
+  let count = 0;
+  let sum = 0;
+  (reconTeLocalRows || []).forEach(r => {
+    const k = getTeRowSelectionKey(r);
+    if (selectedTeRowKeys.has(k)) {
+      count++;
+      const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
+      sum += getSignedTreasuryAmount({ ...r, totalAmount: amt });
+    }
+  });
+  if ($('teSelectedCountBadge')) $('teSelectedCountBadge').innerText = String(count);
+  if ($('teSelectedSumBadge')) {
+    $('teSelectedSumBadge').innerText = `₹${sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
+function toggleTeRowCheckbox(key, checked) {
+  if (!key) return;
+  if (checked) selectedTeRowKeys.add(key);
+  else selectedTeRowKeys.delete(key);
+  updateSelectedTeSummaryBar();
+}
+
+function toggleSelectAllVisibleTeRows(checked) {
+  document.querySelectorAll('input[name="teRowSelectChk"]').forEach(chk => {
+    chk.checked = Boolean(checked);
+    const k = chk.value;
+    if (checked) selectedTeRowKeys.add(k);
+    else selectedTeRowKeys.delete(k);
+  });
+  updateSelectedTeSummaryBar();
+}
+
+function clearAllSelectedTeCheckboxes() {
+  selectedTeRowKeys.clear();
+  document.querySelectorAll('input[name="teRowSelectChk"]').forEach(chk => { chk.checked = false; });
+  if ($('teSelectAllVisibleChk')) $('teSelectAllVisibleChk').checked = false;
+  updateSelectedTeSummaryBar();
+}
+
+function openTePairingModal() {
+  const selectedRows = (reconTeLocalRows || []).filter(r => selectedTeRowKeys.has(getTeRowSelectionKey(r)));
+  if (!selectedRows.length) {
+    return alert('Select one or more Transfer Entry (TE) rows using the checkboxes first.');
+  }
+
+  const glToHoa = getGlToHoaMap();
+  let totalSum = 0;
+  let hasUnmapped = false;
+  let defaultDdo = '';
+  let defaultDate = '';
+  let defaultHoa = '';
+  const tranIds = [];
+  const existingNotes = [];
+
+  selectedRows.forEach(r => {
+    const ddoInfo = resolveTeDdo(r);
+    const gl = String(r.accountCode || '').trim();
+    const mappedHoa = glToHoa.get(gl) || normalizeHoa13Or15(gl) || '';
+    const dt = r.transactionDate || r.createdDate || '';
+    const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
+    const signed = getSignedTreasuryAmount({ ...r, totalAmount: amt });
+    totalSum += signed;
+
+    if (ddoInfo.ddoCode === 'UNMAPPED' || !mappedHoa) hasUnmapped = true;
+    if (!defaultDdo && ddoInfo.ddoCode !== 'UNMAPPED') defaultDdo = ddoInfo.ddoCode;
+    if (!defaultDate && dt) defaultDate = dt;
+    if (!defaultHoa && mappedHoa) defaultHoa = mappedHoa;
+    if (r.transactionId) tranIds.push(r.transactionId);
+    const rem = String(r.resolvedRemarks || r.remarks || '').trim();
+    if (rem) existingNotes.push(rem);
+  });
+
+  // Populate DDO datalist from public.officemaster
+  const dl = $('tePairDdoDatalist');
+  if (dl) {
+    const seen = new Set();
+    const opts = [];
+    (officeMasterRecords || []).forEach(o => {
+      const code = String(o.ddo_code || o.ddo_code_elekha || '').trim();
+      const name = String(o.ddo_name || o.office_name || '').trim();
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        opts.push(`<option value="${escapeMonthlyReportHtml(code)}">${escapeMonthlyReportHtml(name)}</option>`);
+      }
+    });
+    dl.innerHTML = opts.join('');
+  }
+
+  $('tePairModalCount').innerText = String(selectedRows.length);
+  $('tePairModalSum').innerText = `₹${totalSum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  $('tePairingModalSubtitle').innerText = `Pairing ${selectedRows.length} TE row(s) | Total: ₹${totalSum.toFixed(2)}`;
+  $('tePairUnmappedNotice')?.classList.toggle('hidden', !hasUnmapped);
+
+  $('tePairTargetDdo').value = defaultDdo || (selectedReconDdos.size === 1 ? [...selectedReconDdos][0] : '');
+  $('tePairTargetDate').value = defaultDate || ($('teDateFrom')?.value || new Date().toISOString().slice(0, 10));
+  $('tePairTargetHoa').value = defaultHoa || (selectedReconHoas.size === 1 ? [...selectedReconHoas][0] : '');
+  $('tePairVoucherNo').value = [...new Set(tranIds)].join(', ');
+  $('tePairRemarks').value = existingNotes.length
+    ? `Reflected in eLekha (${[...new Set(existingNotes)].join('; ')})`
+    : `Reflected in eLekha — Paired TE total ₹${totalSum.toFixed(2)}`;
+
+  $('tePairingModal')?.classList.remove('hidden');
+}
+
+function closeTePairingModal() {
+  $('tePairingModal')?.classList.add('hidden');
+}
+
+async function saveTePairingAndNullify(event) {
+  event.preventDefault();
+  const targetDdo = ($('tePairTargetDdo')?.value || '').trim();
+  const targetDate = ($('tePairTargetDate')?.value || '').trim();
+  const targetHoa = normalizeHoa13Or15(($('tePairTargetHoa')?.value || '').trim()) || ($('tePairTargetHoa')?.value || '').trim();
+  const voucherNo = ($('tePairVoucherNo')?.value || '').trim();
+  const remarks = ($('tePairRemarks')?.value || '').trim();
+  const alsoNullify = Boolean($('tePairAlsoNullifyChk')?.checked);
+
+  if (!targetDdo || !targetDate || !targetHoa || !remarks) {
+    return alert('Target DDO Code, Recon Date, HOA, and Remarks are required.');
+  }
+
+  const selectedRows = (reconTeLocalRows || []).filter(r => selectedTeRowKeys.has(getTeRowSelectionKey(r)));
+  if (!selectedRows.length) return alert('No TE rows selected.');
+
+  const btn = $('btnSaveTePairing');
+  if (btn) btn.disabled = true;
+
+  try {
+    let pairedSum = 0;
+    const updatedTeRows = [];
+
+    reconTeLocalRows = reconTeLocalRows.map(r => {
+      const k = getTeRowSelectionKey(r);
+      if (!selectedTeRowKeys.has(k)) return r;
+      const amt = parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0);
+      const signed = getSignedTreasuryAmount({ ...r, totalAmount: amt });
+      pairedSum += signed;
+
+      const pairBadge = `[PAIRED eLekha: DDO ${targetDdo} | Date ${targetDate} | HOA ${targetHoa}] ${remarks}`;
+      const baseRem = String(r.remarks || '').replace(/\[PAIRED eLekha:[^\]]*\]\s*/g, '').trim();
+      const mergedRem = baseRem ? `${baseRem} | ${pairBadge}` : pairBadge;
+
+      const updated = {
+        ...r,
+        ddoCode: (!r.ddoCode || String(r.ddoCode).toUpperCase() === 'UNMAPPED') ? targetDdo : r.ddoCode,
+        accountCode: (!r.accountCode) ? targetHoa : r.accountCode,
+        approvalStatus: 'REFLECTED_IN_ELEKHA',
+        resolvedRemarks: mergedRem,
+        remarks: mergedRem
+      };
+      updatedTeRows.push(updated);
+      return updated;
+    });
+
+    // 1. Persist updated TE rows locally (IndexedDB) & to Supabase `transfer_entry_records`
+    await putReconStore('te', reconTeLocalRows, true);
+
+    if (currentUser?.id && updatedTeRows.length) {
+      const tePayload = updatedTeRows.map(r => ({
+        import_id: r.importId || `te-${Date.now()}`,
+        row_number: Number(r.rowNumber) || 0,
+        transaction_id: r.transactionId || null,
+        transaction_date: r.transactionDate || null,
+        created_date: r.createdDate || null,
+        ddo_code: r.ddoCode || targetDdo,
+        account_code: r.accountCode || targetHoa,
+        account_description: r.accountDescription || null,
+        transfer_amount: Number(r.transferAmount) || 0,
+        transfer_type: r.transferType || null,
+        receipt_type: r.receiptType || null,
+        approval_status: 'REFLECTED_IN_ELEKHA',
+        remarks: r.resolvedRemarks || r.remarks || null,
+        source_file: r.sourceFile || null,
+        imported_by: currentUser.id
+      }));
+      for (let i = 0; i < tePayload.length; i += 400) {
+        const { error } = await supabaseClient
+          .from('transfer_entry_records')
+          .upsert(tePayload.slice(i, i + 400), { onConflict: 'import_id,source_file,row_number' });
+        if (error) console.warn('TE pairing DB upsert warning:', error.message);
+      }
+    }
+
+    // 2. Also record Nullification & Remarks against `DDO|Date|HOA` locally & in Supabase `recon_nullifications`
+    if (alsoNullify) {
+      const reconKey = `${targetDdo}|${targetDate}|${targetHoa}`;
+      const existing = reconNullifications[reconKey] || {};
+      const finalAmt = Number(((Number(existing.amount) || 0) + pairedSum).toFixed(2));
+      const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const entryLine = `[${stamp}${voucherNo ? ` | TE:${voucherNo}` : ''} | ₹${pairedSum.toFixed(2)}] ${remarks}`;
+      const combinedNote = existing.sanctionNote ? `${existing.sanctionNote}
+${entryLine}` : entryLine;
+
+      const nullItem = {
+        reconKey,
+        ddoCode: targetDdo,
+        reconDate: targetDate,
+        hoa: targetHoa,
+        amount: finalAmt,
+        voucherNo,
+        sanctionNote: combinedNote,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.id || null
+      };
+
+      await putReconStore('nullifications', [nullItem], false);
+      reconNullifications[reconKey] = nullItem;
+
+      try {
+        await supabaseClient.from('recon_nullifications').upsert([{
+          recon_key: nullItem.reconKey,
+          ddo_code: nullItem.ddoCode,
+          recon_date: nullItem.reconDate,
+          hoa: nullItem.hoa,
+          amount: nullItem.amount,
+          voucher_no: nullItem.voucherNo || null,
+          remarks: nullItem.sanctionNote,
+          updated_by: nullItem.updatedBy,
+          updated_at: nullItem.updatedAt
+        }], { onConflict: 'recon_key' });
+      } catch (dbErr) {
+        console.warn('Supabase recon_nullifications sync skipped:', dbErr?.message || dbErr);
+      }
+    }
+
+    clearAllSelectedTeCheckboxes();
+    closeTePairingModal();
+    populateTeFiltersAndHoaDescriptions();
+    renderTreasuryElekhaComparison();
+    alert(`Paired ${updatedTeRows.length} TE row(s) (₹${pairedSum.toFixed(2)}) as Reflected in eLekha and saved to database.`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderDateWiseThreeColSummary(filteredTreasury, filteredElekha) {
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const byDate = new Map();
+
+  const ensureDate = dt => {
+    const k = dt && dt !== 'UNSPECIFIED_DATE' ? dt : 'UNSPECIFIED_DATE';
+    if (!byDate.has(k)) {
+      byDate.set(k, { date: k, treasuryAmt: 0, teAmt: 0, elekhaAmt: 0, diffAmt: 0 });
+    }
+    return byDate.get(k);
+  };
+
+  (filteredTreasury || []).forEach(r => {
+    const row = ensureDate(r._reconDate);
+    if (r._dataSource === 'TE') row.teAmt += Number(r._signedAmt) || 0;
+    else row.treasuryAmt += Number(r._signedAmt) || 0;
+  });
+
+  (filteredElekha || []).forEach(r => {
+    const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
+    const row = ensureDate(dt);
+    row.elekhaAmt += Number(r.expenditure) || 0;
+  });
+
+  const rows = [...byDate.values()]
+    .map(r => ({
+      ...r,
+      diffAmt: Number(((r.treasuryAmt + r.teAmt) - r.elekhaAmt).toFixed(2))
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  reconDateSummaryRows = rows;
+  if ($('teDateSummaryCount')) $('teDateSummaryCount').innerText = rows.length.toLocaleString('en-IN');
+
+  const tbody = $('teDateSummaryBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha files to view date-wise summary.</td></tr>';
+    return;
+  }
+
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmt,
+    te: s.te + r.teAmt,
+    el: s.el + r.elekhaAmt,
+    diff: s.diff + r.diffAmt
+  }), { tr: 0, te: 0, el: 0, diff: 0 });
+
+  tbody.innerHTML = rows.map((r, idx) => {
+    const hasDiff = Math.abs(r.diffAmt) >= 0.01;
+    return `<tr class="${hasDiff ? 'bg-rose-50/40' : 'hover:bg-emerald-50/40'}">
+      <td class="p-1.5 text-center">${idx + 1}</td>
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.date)}</td>
+      <td class="p-1.5 text-right font-mono">${money(r.treasuryAmt)}</td>
+      <td class="p-1.5 text-right font-mono text-amber-900">${money(r.teAmt)}</td>
+      <td class="p-1.5 text-right font-mono text-blue-900">${money(r.elekhaAmt)}</td>
+      <td class="p-1.5 text-right font-mono font-extrabold ${hasDiff ? 'text-rose-700' : 'text-emerald-700'}">${money(r.diffAmt)}</td>
+    </tr>`;
+  }).join('') + `<tr class="bg-emerald-100 font-extrabold border-t-2 border-emerald-400">
+    <td colspan="2" class="p-1.5 text-right">GRAND TOTAL (${rows.length} Dates)</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.te)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
+    <td class="p-1.5 text-right font-mono ${Math.abs(tot.diff) >= 0.01 ? 'text-rose-800' : 'text-emerald-900'}">${money(tot.diff)}</td>
+  </tr>`;
+}
+
+function exportDateWiseThreeColRecon(format = 'excel') {
+  const rows = [...reconDateSummaryRows];
+  if (!rows.length) return alert('No date-wise summary rows to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+  const headers = ['Sl.', 'Date', 'Treasury Data (₹)', 'TE Data (₹)', 'eLekha Data (₹)', 'Diff: (Treasury + TE) - eLekha (₹)'];
+  const data = rows.map((r, i) => [
+    i + 1,
+    r.date,
+    Number(r.treasuryAmt.toFixed(2)),
+    Number(r.teAmt.toFixed(2)),
+    Number(r.elekhaAmt.toFixed(2)),
+    Number(r.diffAmt.toFixed(2))
+  ]);
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmt,
+    te: s.te + r.teAmt,
+    el: s.el + r.elekhaAmt,
+    diff: s.diff + r.diffAmt
+  }), { tr: 0, te: 0, el: 0, diff: 0 });
+  const totRow = ['', 'TOTAL', Number(tot.tr.toFixed(2)), Number(tot.te.toFixed(2)), Number(tot.el.toFixed(2)), Number(tot.diff.toFixed(2))];
+
+  if (format === 'excel') {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...data, totRow, [], ['*** END OF STATEMENT ***']]), 'DateWise_Treasury_TE_eLekha');
+    XLSX.writeFile(wb, `DateWise_Treasury_TE_eLekha_Diff_${stamp}.xlsx`);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('Date-Wise Treasury Data, TE Data, eLekha Data & Difference Report', m, 26);
+  doc.autoTable({
+    startY: 34,
+    head: [headers],
+    body: [
+      ...data.map(r => [String(r[0]), String(r[1]), r[2].toFixed(2), r[3].toFixed(2), r[4].toFixed(2), r[5].toFixed(2)]),
+      ['', 'TOTAL', totRow[2].toFixed(2), totRow[3].toFixed(2), totRow[4].toFixed(2), totRow[5].toFixed(2)]
+    ],
+    theme: 'plain',
+    tableWidth: pw - m * 2,
+    styles: { font: 'helvetica', fontSize: 10, cellPadding: 2.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3 },
+    headStyles: { fontStyle: 'bold', textColor: [0, 0, 0] },
+    margin: { top: 24, bottom: 26, left: m, right: m }
+  });
+  const pc = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Page ${p} of ${pc}`, pw - m, ph - 12, { align: 'right' }); }
+  doc.save(`DateWise_Treasury_TE_eLekha_Diff_${stamp}.pdf`);
+}
+
 function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   const esc = escapeMonthlyReportHtml;
   const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const teOnly = Boolean($('teOnlyFilterChk')?.checked);
 
-  const tSorted = [...filteredTreasury].sort((a, b) =>
-    (a._reconDate || '').localeCompare(b._reconDate || '') ||
-    (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
-    (a.glCode || '').localeCompare(b.glCode || '')
-  );
+  const tSorted = [...filteredTreasury]
+    .filter(r => !teOnly || r._dataSource === 'TE')
+    .sort((a, b) =>
+      (a._reconDate || '').localeCompare(b._reconDate || '') ||
+      (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
+      (a.glCode || '').localeCompare(b.glCode || '')
+    );
   if ($('teDayTreasuryCount')) $('teDayTreasuryCount').innerText = tSorted.length.toLocaleString('en-IN');
   const tBody = $('teDayWiseTreasuryBody');
-  const dwRpBox = $('teDayTreasuryReceiptPaymentSummary');
-  if (dwRpBox) {
-    let recCnt = 0, recAmt = 0, payCnt = 0, payAmt = 0, netAmt = 0;
-    tSorted.forEach(r => {
-      const sAmt = Number(r._signedAmt) || 0;
-      const absAmt = Math.abs(sAmt);
-      const rtype = String(r.receiptType || r.transferType || '').trim().toLowerCase();
-      const isPay = /payment|debit|pay(ment)?\\s*side/.test(rtype) || sAmt < 0;
-      if (isPay) {
-        payCnt += 1;
-        payAmt += absAmt;
-      } else {
-        recCnt += 1;
-        recAmt += absAmt;
-      }
-      netAmt += sAmt;
-    });
-    dwRpBox.innerHTML = `
-      <div class="bg-white border border-emerald-200 rounded p-2">
-        <span class="text-[10px] font-bold uppercase text-emerald-700 block">Receipt Total &amp; Count</span>
-        <div class="font-mono font-extrabold text-emerald-900">${money(recAmt)} <span class="text-[11px] font-semibold text-slate-600">(${recCnt} rows)</span></div>
-      </div>
-      <div class="bg-white border border-rose-200 rounded p-2">
-        <span class="text-[10px] font-bold uppercase text-rose-700 block">Payment Total &amp; Count</span>
-        <div class="font-mono font-extrabold text-rose-900">${money(-payAmt)} <span class="text-[11px] font-semibold text-slate-600">(${payCnt} rows)</span></div>
-      </div>
-      <div class="bg-white border border-blue-200 rounded p-2">
-        <span class="text-[10px] font-bold uppercase text-blue-800 block">Net Total &amp; Count</span>
-        <div class="font-mono font-extrabold text-blue-950">${money(netAmt)} <span class="text-[11px] font-semibold text-slate-600">(${tSorted.length} rows)</span></div>
-      </div>
-    `;
-  }
-
   if (tBody) {
     if (!tSorted.length) {
-      tBody.innerHTML = '<tr><td colspan="10" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>';
+      tBody.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No Treasury / TE rows for selected filters.</td></tr>';
     } else {
       const tTot = tSorted.reduce((s, r) => s + r._signedAmt, 0);
       tBody.innerHTML = tSorted.map(r => {
         const sAmt = r._signedAmt;
         const isPay = sAmt < 0;
         const isTe = r._dataSource === 'TE';
+        const teKey = isTe ? getTeRowSelectionKey(r) : '';
+        const isChecked = isTe && selectedTeRowKeys.has(teKey);
+        const isPaired = isTe && (r.approvalStatus === 'REFLECTED_IN_ELEKHA' || String(r._displayRemarks || '').includes('[PAIRED eLekha:'));
         const remText = isTe ? formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', Math.abs(sAmt)) : (r._displayRemarks || '-');
-        return `<tr class="${isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40')}">
+        const chkCell = isTe
+          ? `<input type="checkbox" name="teRowSelectChk" value="${esc(teKey)}" ${isChecked ? 'checked' : ''} onchange="toggleTeRowCheckbox(this.value, this.checked)" class="accent-postRed-600 cursor-pointer">`
+          : '<span class="text-slate-300">—</span>';
+        const pairedBadge = isPaired
+          ? '<span class="inline-block mr-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[9.5px]">✓ Reflected in eLekha</span>'
+          : '';
+        return `<tr class="${isPaired ? 'bg-emerald-50/50' : (isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40'))}">
+          <td class="p-1.5 text-center">${chkCell}</td>
           <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._postingDate || '-')}</td>
           <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._srcTxnDate || '-')}</td>
           <td class="p-1.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${isTe ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'}">${esc(r._dataSource)}</span></td>
@@ -21952,15 +22772,16 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
           <td class="p-1.5">${esc(r.accountDescription || '-')}</td>
           <td class="p-1.5 font-mono">${esc(r._normHoa || r.hoa || '-')}</td>
           <td class="p-1.5 text-right font-mono font-bold ${isPay ? 'text-rose-700' : ''}">${money(sAmt)}</td>
-          <td class="p-1.5 min-w-[260px]">${esc(remText)}</td>
+          <td class="p-1.5 min-w-[260px]">${pairedBadge}${esc(remText)}</td>
         </tr>`;
       }).join('') + `<tr class="bg-blue-50 font-bold border-t-2 border-blue-300">
-        <td colspan="8" class="p-1.5 text-right">SUB TOTAL (${tSorted.length} rows)</td>
+        <td colspan="9" class="p-1.5 text-right">SUB TOTAL (${tSorted.length} rows)</td>
         <td class="p-1.5 text-right font-mono">${money(tTot)}</td>
         <td class="p-1.5"></td>
       </tr>`;
     }
   }
+  updateSelectedTeSummaryBar();
 
   const eSorted = [...filteredElekha].sort((a, b) =>
     (a.fromDate || '').localeCompare(b.fromDate || '') ||
@@ -21988,265 +22809,6 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   }
 }
 
-function renderMonthWiseComparison(dayWiseRows) {
-  const mMap = new Map();
-  dayWiseRows.forEach(r => {
-    const month = (r.date && r.date !== 'UNSPECIFIED_DATE' && r.date.length >= 7) ? r.date.slice(0, 7) : 'UNSPECIFIED';
-    const key = `${month}|${r.ddoCode}|${r.hoa}`;
-    if (!mMap.has(key)) {
-      mMap.set(key, {
-        month,
-        ddoCode: r.ddoCode,
-        ddoName: r.ddoName,
-        hoa: r.hoa,
-        headDesc: r.headDesc || '',
-        treasuryAmount: 0,
-        elekhaAmount: 0,
-        rawDiff: 0,
-        nullifiedAmt: 0,
-        pendingNetDiff: 0
-      });
-    }
-    const item = mMap.get(key);
-    item.treasuryAmount += r.treasuryAmount;
-    item.elekhaAmount += r.elekhaAmount;
-    item.rawDiff += r.rawDiff;
-    item.nullifiedAmt += r.nullifiedAmt;
-    item.pendingNetDiff += r.pendingNetDiff;
-  });
-
-  const mRows = [...mMap.values()].sort((a, b) =>
-    a.month.localeCompare(b.month) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa)
-  );
-  reconMonthWiseViewRows = mRows;
-
-  if ($('teMonthWiseCount')) $('teMonthWiseCount').innerText = mRows.length.toLocaleString('en-IN');
-  const tbody = $('teMonthWiseBody');
-  if (!tbody) return;
-  if (!mRows.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">No month-wise records for selected filters.</td></tr>';
-    return;
-  }
-
-  const esc = escapeMonthlyReportHtml;
-  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const tot = mRows.reduce((s, r) => ({
-    tr: s.tr + r.treasuryAmount,
-    el: s.el + r.elekhaAmount,
-    raw: s.raw + r.rawDiff,
-    nul: s.nul + r.nullifiedAmt,
-    net: s.net + r.pendingNetDiff
-  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
-
-  tbody.innerHTML = mRows.map(r => `<tr class="${Math.abs(r.pendingNetDiff) >= 0.01 ? 'bg-rose-50/30' : 'bg-emerald-50/30'}">
-    <td class="p-1.5 font-mono font-bold">${esc(r.month)}</td>
-    <td class="p-1.5"><span class="font-mono font-bold text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
-    <td class="p-1.5 font-mono font-bold">${esc(r.hoa)}</td>
-    <td class="p-1.5">${esc(r.headDesc || '—')}</td>
-    <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
-    <td class="p-1.5 text-right font-mono font-bold">${money(r.elekhaAmount)}</td>
-    <td class="p-1.5 text-right font-mono">${money(r.rawDiff)}</td>
-    <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
-    <td class="p-1.5 text-right font-mono font-extrabold ${Math.abs(r.pendingNetDiff) >= 0.01 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
-  </tr>`).join('') + `<tr class="bg-teal-50 font-bold border-t-2 border-teal-300">
-    <td colspan="4" class="p-1.5 text-right">MONTH-WISE GRAND TOTAL</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
-  </tr>`;
-}
-
-function getAccountingMonthDateBounds(ym) {
-  if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return null;
-  const [yrStr, moStr] = ym.split('-');
-  const yr = Number(yrStr);
-  const mo = Number(moStr);
-  const start = `${yrStr}-${moStr}-01`;
-  const lastDay = new Date(yr, mo, 0).getDate();
-  const end = `${yrStr}-${moStr}-${String(lastDay).padStart(2, '0')}`;
-  return { start, end };
-}
-
-async function tallyAcctMonthRow(acctKey) {
-  const row = reconAcctMonthWiseViewRows.find(r => r.key === acctKey);
-  if (!row) return;
-  const diff = Number(row.pendingNetDiff) || 0;
-  if (Math.abs(diff) < 0.01) {
-    alert('This Accounting Month row is already tallied (Net Diff ₹0.00).');
-    return;
-  }
-  const existing = reconNullifications[acctKey] || null;
-  const existingAmt = existing ? (Number(existing.amount) || 0) : 0;
-  const newAmt = Number((existingAmt + diff).toFixed(2));
-  const defaultNote = `Tallied Accounting Month (${row.acctLabel}) for DDO ${row.ddoCode} / HOA ${row.hoa}`;
-  const noteInput = prompt(`Enter Tally / Adjustment Remarks for ₹${diff.toFixed(2)}:`, existing?.sanctionNote ? `${existing.sanctionNote} | ${defaultNote}` : defaultNote);
-  if (noteInput === null) return;
-  const finalNote = String(noteInput || '').trim() || defaultNote;
-
-  const item = {
-    reconKey: acctKey,
-    ddoCode: row.ddoCode,
-    reconDate: `${row.ym}-01`,
-    hoa: row.hoa,
-    amount: newAmt,
-    voucherNo: existing?.voucherNo || `ACCT-${row.ym}`,
-    sanctionNote: finalNote,
-    updatedAt: new Date().toISOString(),
-    updatedBy: currentUser?.id || null
-  };
-
-  await putReconStore('nullifications', [item], false);
-  reconNullifications[acctKey] = item;
-  try {
-    await supabaseClient.from('recon_nullifications').upsert([{
-      recon_key: item.reconKey,
-      ddo_code: item.ddoCode,
-      recon_date: item.reconDate,
-      hoa: item.hoa,
-      amount: item.amount,
-      voucher_no: item.voucherNo,
-      remarks: item.sanctionNote,
-      updated_by: item.updatedBy,
-      updated_at: item.updatedAt
-    }], { onConflict: 'recon_key' });
-  } catch (_) {}
-  renderTreasuryElekhaComparison();
-}
-
-function renderAcctMonthWiseComparison(filteredTreasury, filteredElekha, hoaDescMap, dateFrom = '', dateTo = '') {
-  const acctMap = new Map();
-  const ensureAcctEntry = (ym, label, ddoCode, ddoName, hoa, desc = '') => {
-    const key = `${ym}|${ddoCode}|${hoa}`;
-    if (!acctMap.has(key)) {
-      acctMap.set(key, {
-        key,
-        ym,
-        acctLabel: label || ym,
-        ddoCode,
-        ddoName: ddoName || ddoCode,
-        hoa,
-        headDesc: hoaDescMap.get(hoa) || desc || '',
-        treasuryAmount: 0,
-        elekhaAmount: 0,
-        nullifiedAmt: 0
-      });
-    }
-    const item = acctMap.get(key);
-    if (!item.headDesc && (hoaDescMap.get(hoa) || desc)) item.headDesc = hoaDescMap.get(hoa) || desc;
-    if (label && label.includes('/') && !item.acctLabel.includes('/')) item.acctLabel = label;
-    return item;
-  };
-
-  filteredElekha.forEach(r => {
-    const ym = r.acctMonthYm || (r.fromDate && r.fromDate.length >= 7 ? r.fromDate.slice(0, 7) : 'UNSPECIFIED');
-    const lbl = [r.accountingMonth, r.financialYear ? `FY ${r.financialYear}` : ''].filter(Boolean).join(' / ') || ym;
-    const item = ensureAcctEntry(ym, lbl, r._ddoCode, r.ddoName, r._normHoa, r.functionHeadDesc);
-    item.elekhaAmount += Number(r.expenditure) || 0;
-  });
-
-  filteredTreasury.forEach(r => {
-    const dt = r._reconDate;
-    const ym = (dt && dt !== 'UNSPECIFIED_DATE' && dt.length >= 7) ? dt.slice(0, 7) : 'UNSPECIFIED';
-    const item = ensureAcctEntry(ym, ym, r._ddoCode, r._ddoName, r._normHoa, r.accountDescription);
-    item.treasuryAmount += r._signedAmt;
-  });
-
-  // Apply From Date and To Date filter to Accounting Month Wise Reconciliation
-  const fromYm = dateFrom && dateFrom.length >= 7 ? dateFrom.slice(0, 7) : '';
-  const toYm = dateTo && dateTo.length >= 7 ? dateTo.slice(0, 7) : '';
-
-  let rows = [...acctMap.values()].filter(r => {
-    if (!r.ym || r.ym === 'UNSPECIFIED') return !(fromYm || toYm);
-    if (fromYm && r.ym < fromYm) return false;
-    if (toYm && r.ym > toYm) return false;
-    return true;
-  }).map(r => {
-    let nul = 0;
-    Object.values(reconNullifications || {}).forEach(adj => {
-      if (adj.reconKey === r.key) {
-        nul += Number(adj.amount) || 0;
-      } else {
-        const [dCode, dStr, hCode] = String(adj.reconKey || '').split('|');
-        const adjYm = (dStr && dStr.length >= 7) ? dStr.slice(0, 7) : '';
-        if (adjYm === r.ym && dCode === r.ddoCode && hCode === r.hoa) {
-          nul += Number(adj.amount) || 0;
-        }
-      }
-    });
-    const rawDiff = Number((r.treasuryAmount - r.elekhaAmount).toFixed(2));
-    const nullifiedAmt = Number(nul.toFixed(2));
-    const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
-    return {
-      ...r,
-      rawDiff,
-      nullifiedAmt,
-      pendingNetDiff
-    };
-  }).sort((a, b) => a.ym.localeCompare(b.ym) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa));
-
-  reconAcctMonthWiseViewRows = rows;
-
-  const banner = $('teAcctMonthBanner');
-  if (banner) {
-    const mInfo = [
-      reconElekhaMeta.ddoCode ? `DDO: ${reconElekhaMeta.ddoCode}${reconElekhaMeta.ddoName ? ` (${reconElekhaMeta.ddoName})` : ''}` : '',
-      reconElekhaMeta.accountingMonth ? `Accounting Month: ${reconElekhaMeta.accountingMonth}` : '',
-      reconElekhaMeta.financialYear ? `Financial Year: ${reconElekhaMeta.financialYear}` : '',
-      (dateFrom || dateTo) ? `Date Filter: ${dateFrom || 'Start'} to ${dateTo || 'End'}` : ''
-    ].filter(Boolean).join(' | ');
-    banner.innerText = mInfo
-      ? `${mInfo} — Reconciles eLekha rows under the Accounting Month against Treasury & TE in that month.`
-      : 'Reconciles eLekha rows by Accounting Month / Financial Year against Treasury & TE in that month.';
-  }
-
-  if ($('teAcctMonthCount')) $('teAcctMonthCount').innerText = rows.length.toLocaleString('en-IN');
-  const tbody = $('teAcctMonthBody');
-  if (!tbody) return;
-  if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">No Accounting Month Wise reconciliation records for selected filters.</td></tr>';
-    return;
-  }
-
-  const esc = escapeMonthlyReportHtml;
-  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const tot = rows.reduce((s, r) => ({
-    tr: s.tr + r.treasuryAmount,
-    el: s.el + r.elekhaAmount,
-    raw: s.raw + r.rawDiff,
-    nul: s.nul + r.nullifiedAmt,
-    net: s.net + r.pendingNetDiff
-  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
-
-  tbody.innerHTML = rows.map(r => {
-    const isPending = Math.abs(r.pendingNetDiff) >= 0.01;
-    const actionBtn = isPending
-      ? `<button type="button" onclick="tallyAcctMonthRow('${esc(r.key)}')" class="bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">✓ Tally</button>`
-      : `<span class="text-emerald-700 font-bold text-[10px]">✓ Tallied</span>`;
-    return `<tr class="${isPending ? 'bg-rose-50/30' : 'bg-emerald-50/30'}">
-      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.acctLabel)}</td>
-      <td class="p-1.5"><span class="font-mono font-bold text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
-      <td class="p-1.5 font-mono font-bold">${esc(r.hoa)}</td>
-      <td class="p-1.5">${esc(r.headDesc || '—')}</td>
-      <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
-      <td class="p-1.5 text-right font-mono font-bold">${money(r.elekhaAmount)}</td>
-      <td class="p-1.5 text-right font-mono">${money(r.rawDiff)}</td>
-      <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
-      <td class="p-1.5 text-right font-mono font-extrabold ${isPending ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
-      <td class="p-1.5 text-center whitespace-nowrap">${actionBtn}</td>
-    </tr>`;
-  }).join('') + `<tr class="bg-amber-50 font-bold border-t-2 border-amber-300">
-    <td colspan="4" class="p-1.5 text-right">ACCOUNTING MONTH GRAND TOTAL</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
-    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
-    <td class="p-1.5"></td>
-  </tr>`;
-}
-
 function renderTreasuryElekhaComparison() {
   const dateFrom = $('teDateFrom')?.value || '';
   const dateTo = $('teDateTo')?.value || '';
@@ -22262,25 +22824,12 @@ function renderTreasuryElekhaComparison() {
   const totalGlOptions = document.querySelectorAll('input[name="teGlChk"]').length;
   const restrictByGl = reconGlInitialized && totalGlOptions > 0;
 
-  const isSuperRecon = isCurrentUserSuperadminForRecon();
-  const userNormOffice = String(userProfile?.office_name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const userMatchedMaster = (officeMasterRecords || []).find(o => {
-    const oNorm = String(o.office_name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const dNorm = String(o.ddo_name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    return (oNorm && oNorm === userNormOffice) || (dNorm && dNorm === userNormOffice);
-  });
-  const allowedUserDdo = isSuperRecon ? '' : String(userMatchedMaster?.ddo_code || '').trim();
-
-  const combinedTreasuryAndTe = getCombinedTreasuryAndTeRows().filter(r =>
-    isSuperRecon || (allowedUserDdo && String(r._ddoCode || '').trim() === allowedUserDdo)
-  );
+  const combinedTreasuryAndTe = getCombinedTreasuryAndTeRows();
   const enrichedElekha = reconElekhaLocalRows.map(r => ({
     ...r,
     _ddoCode: String(r.ddoCode || 'UNMAPPED').trim(),
     _normHoa: normalizeHoa13Or15(r.hoa)
-  })).filter(r =>
-    isSuperRecon || (allowedUserDdo && r._ddoCode === allowedUserDdo)
-  );
+  }));
 
   const amtQueryRaw = String($('teSearchAmount')?.value || '').replace(/[₹$,\s]/g, '').trim();
   const amtNum = amtQueryRaw !== '' && Number.isFinite(Number(amtQueryRaw)) ? Math.abs(Number(amtQueryRaw)) : null;
@@ -22337,6 +22886,7 @@ function renderTreasuryElekhaComparison() {
   });
 
   renderDayWiseSeparateTables(reconFilteredTreasuryRows, reconFilteredElekhaRows);
+  renderDateWiseThreeColSummary(reconFilteredTreasuryRows, reconFilteredElekhaRows);
   renderTeConsolidationMatrices(combinedTreasuryAndTe, restrictByDdo, restrictByHoa, restrictByGl, dateFrom, dateTo);
 
   const acctFilteredElekha = enrichedElekha.filter(r =>
@@ -22380,6 +22930,13 @@ function renderTreasuryElekhaComparison() {
     const item = ensureEntry(r._ddoCode, r._ddoName, dt, r._normHoa, r.accountDescription);
     item.treasuryAmount += r._signedAmt;
     if (r._srcTxnDate) item.srcDatesSet.add(r._srcTxnDate);
+    if (r._dataSource === 'TE') {
+      const amtAbs = Math.abs(r._signedAmt);
+      const formattedRem = formatTeRemarkWithAmount(r._displayRemarks || r.remarks || '', amtAbs);
+      if (formattedRem) {
+        item.teRemarksSet.add(`TE [${r.transactionId || r.glCode}]: ${formattedRem}`);
+      }
+    }
   });
 
   reconFilteredElekhaRows.forEach(r => {
@@ -22393,18 +22950,19 @@ function renderTreasuryElekhaComparison() {
     const hasRawDiff = Math.abs(rawDiff) >= 0.01;
     const teMatchResult = hasRawDiff
       ? suggestAndMatchTeForDiff(r.ddoCode, r.date, r.hoa, rawDiff, combinedTreasuryAndTe)
-      : { hints: [], autoTeNullify: null };
+      : { hints: [], matchedTeRows: [], autoTeNullify: null };
 
     const manualAdj = reconNullifications[r.reconKey] || null;
-    const effectiveAdj = manualAdj || (hasRawDiff ? teMatchResult.autoTeNullify : null) || null;
+    const effectiveAdj = hasRawDiff ? (manualAdj || teMatchResult.autoTeNullify || null) : null;
     const nullifiedAmt = effectiveAdj ? Number(effectiveAdj.amount) || 0 : 0;
     const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
-    const isManuallyNullified = Boolean(effectiveAdj) && Math.abs(pendingNetDiff) < 0.01;
+    const isManuallyNullified = hasRawDiff && Boolean(effectiveAdj) && Math.abs(pendingNetDiff) < 0.01;
     const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
     const srcDatesList = [...r.srcDatesSet].sort();
     const srcDatesText = srcDatesList.join(', ');
-    const teRemarksText = hasRawDiff && effectiveAdj ? (effectiveAdj.sanctionNote || '') : '';
-    const suggestions = hasRawDiff && !effectiveAdj ? teMatchResult.hints : [];
+    // Only show matching combination TE remarks when Raw Diff is non-zero
+    const teRemarksText = hasRawDiff ? teMatchResult.hints.join(' | ') : '';
+    const suggestions = hasRawDiff ? teMatchResult.hints : [];
     return { ...r, rawDiff, adj: effectiveAdj, isAutoTeNullified: hasRawDiff && !manualAdj && Boolean(teMatchResult.autoTeNullify), nullifiedAmt, pendingNetDiff, isManuallyNullified, isPendingRecon, srcDatesList, srcDatesText, teRemarksText, suggestions };
   });
 
@@ -22470,14 +23028,17 @@ function renderTreasuryElekhaComparison() {
       ? r.srcDatesList.map(d => `<div>${esc(d)}</div>`).join('')
       : `<div>${esc(r.date)}</div>`;
 
-    const adjHtml = r.adj
+    const hasRawDiffRow = Math.abs(Number(r.rawDiff) || 0) >= 0.01;
+    const adjHtml = (hasRawDiffRow && r.adj)
       ? `<div class="text-emerald-900 font-semibold whitespace-pre-wrap leading-tight">${esc(r.adj.sanctionNote)}${r.adj.voucherNo ? ` [Ref: ${esc(r.adj.voucherNo)}]` : ''}</div>`
       : '';
-    const noteText = r.isPendingRecon
-      ? (adjHtml || '<span class="text-rose-700 font-semibold">Pending reconciliation</span>')
-      : (r.isManuallyNullified
-          ? (adjHtml || '<span class="text-emerald-700 font-semibold">✓ Tallied</span>')
-          : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
+    const teRemHtml = '';
+    const sugHtml = (hasRawDiffRow && !adjHtml && r.suggestions && r.suggestions.length)
+      ? r.suggestions.map(s => `<div class="text-[10px] text-blue-900 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mt-0.5 leading-tight">${esc(s)}</div>`).join('')
+      : '';
+    const noteText = (adjHtml || teRemHtml || sugHtml)
+      ? `${adjHtml}${teRemHtml}${sugHtml}`
+      : (r.isPendingRecon ? '<span class="text-rose-700 font-semibold">Pending reconciliation</span>' : '<span class="text-emerald-700 font-semibold">✓ Tallied</span>');
 
     return `<tr class="${r.isPendingRecon ? 'bg-rose-50/40' : (r.isManuallyNullified ? 'bg-emerald-50/40' : '')}">
       <td class="p-1.5 font-semibold leading-tight"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span><br><span class="text-[10px] text-slate-600">${esc(r.ddoName)}</span></td>
@@ -22566,41 +23127,6 @@ function openReconDrilldown(side, reconKey) {
     });
     const glSummaryRows = [...glMap.values()].sort((a, b) => a.gl.localeCompare(b.gl));
 
-    const rpBox = $('reconDrilldownReceiptPaymentSummary');
-    const rpGrid = $('reconDrilldownReceiptPaymentGrid');
-    let recCnt = 0, recAmt = 0, payCnt = 0, payAmt = 0, netAmt = 0;
-    matched.forEach(r => {
-      const sAmt = Number(r._signedAmt) || 0;
-      const absAmt = Math.abs(sAmt);
-      const rtype = String(r.receiptType || r.transferType || '').trim().toLowerCase();
-      const isPay = /payment|debit|pay(ment)?\\s*side/.test(rtype) || sAmt < 0;
-      if (isPay) {
-        payCnt += 1;
-        payAmt += absAmt;
-      } else {
-        recCnt += 1;
-        recAmt += absAmt;
-      }
-      netAmt += sAmt;
-    });
-    if (rpBox && rpGrid) {
-      rpBox.classList.remove('hidden');
-      rpGrid.innerHTML = `
-        <div class="bg-white border border-emerald-200 rounded p-2">
-          <span class="text-[10px] font-bold uppercase text-emerald-700 block">Receipt Total &amp; Count</span>
-          <div class="font-mono font-extrabold text-emerald-900">${money(recAmt)} <span class="text-[11px] font-semibold text-slate-600">(${recCnt} rows)</span></div>
-        </div>
-        <div class="bg-white border border-rose-200 rounded p-2">
-          <span class="text-[10px] font-bold uppercase text-rose-700 block">Payment Total &amp; Count</span>
-          <div class="font-mono font-extrabold text-rose-900">${money(-payAmt)} <span class="text-[11px] font-semibold text-slate-600">(${payCnt} rows)</span></div>
-        </div>
-        <div class="bg-white border border-blue-200 rounded p-2">
-          <span class="text-[10px] font-bold uppercase text-blue-800 block">Net Total &amp; Count</span>
-          <div class="font-mono font-extrabold text-blue-950">${money(netAmt)} <span class="text-[11px] font-semibold text-slate-600">(${matched.length} rows)</span></div>
-        </div>
-      `;
-    }
-
     if (glBox && glBody) {
       glBox.classList.remove('hidden');
       glBody.innerHTML = glSummaryRows.length
@@ -22629,7 +23155,6 @@ function openReconDrilldown(side, reconKey) {
     };
     renderReconDrilldownRowTable();
   } else {
-    if ($('reconDrilldownReceiptPaymentSummary')) $('reconDrilldownReceiptPaymentSummary').classList.add('hidden');
     if (glBox) glBox.classList.add('hidden');
     const matched = reconElekhaLocalRows.filter(r => {
       const dc = String(r.ddoCode || 'UNMAPPED').trim();
@@ -23138,6 +23663,53 @@ function openReconPreviewModal(reportType = 'comparison') {
       </table>
       <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
     `;
+  } else if (reportType === 'date_summary') {
+    const rows = [...reconDateSummaryRows];
+    if (!rows.length) return alert('No date-wise summary rows available for preview.');
+    titleEl.innerText = 'Date-Wise Treasury Data | TE Data | eLekha Data | Diff — Preview';
+    subEl.innerText = `Dates: ${rows.length} | Generated: ${generatedStr}`;
+    const tot = rows.reduce((s, r) => ({
+      tr: s.tr + r.treasuryAmt,
+      te: s.te + r.teAmt,
+      el: s.el + r.elekhaAmt,
+      diff: s.diff + r.diffAmt
+    }), { tr: 0, te: 0, el: 0, diff: 0 });
+    area.innerHTML = `
+      <div style="text-align:center; margin-bottom:10px;">
+        <div style="font-weight:bold; font-size:11pt;">DATE-WISE TREASURY DATA, TE DATA, eLEKHA DATA &amp; DIFFERENCE REPORT</div>
+        <div style="font-size:10pt;">Generated on: ${esc(generatedStr)} | Total Dates: ${rows.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #000; padding:4px; text-align:center;">Sl.</th>
+            <th style="border:1px solid #000; padding:4px; text-align:left;">Date</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Treasury Data (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">TE Data (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">eLekha Data (₹)</th>
+            <th style="border:1px solid #000; padding:4px; text-align:right;">Diff: (Treasury + TE) - eLekha (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((r, i) => `<tr>
+            <td style="border:1px solid #000; padding:4px; text-align:center;">${i + 1}</td>
+            <td style="border:1px solid #000; padding:4px;">${esc(r.date)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.treasuryAmt)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.teAmt)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.elekhaAmt)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(r.diffAmt)}</td>
+          </tr>`).join('')}
+          <tr style="font-weight:bold;">
+            <td colspan="2" style="border:1px solid #000; padding:4px; text-align:right;">TOTAL</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.tr)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.te)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.el)}</td>
+            <td style="border:1px solid #000; padding:4px; text-align:right;">${money(tot.diff)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="text-align:center; margin-top:10px; font-weight:bold; font-size:10pt;">*** END OF STATEMENT ***</div>
+    `;
   } else if (reportType === 'monthwise') {
     const rows = [...reconMonthWiseViewRows];
     if (!rows.length) return alert('No month-wise records available for preview.');
@@ -23400,7 +23972,8 @@ function printReconPreviewContent() {
 
 function downloadReconPreviewPdf() {
   const rt = reconPreviewState.reportType;
-  if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('pdf');
+  if (rt === 'date_summary') exportDateWiseThreeColRecon('pdf');
+  else if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('pdf');
   else if (rt === 'te_matrix') exportTeMatrixRecon('pdf');
   else if (rt === 'monthwise') exportMonthWiseRecon('pdf');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'pdf');
@@ -23410,7 +23983,8 @@ function downloadReconPreviewPdf() {
 
 function downloadReconPreviewExcel() {
   const rt = reconPreviewState.reportType;
-  if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('excel');
+  if (rt === 'date_summary') exportDateWiseThreeColRecon('excel');
+  else if (rt === 'acct_monthwise') exportAcctMonthWiseRecon('excel');
   else if (rt === 'te_matrix') exportTeMatrixRecon('excel');
   else if (rt === 'monthwise') exportMonthWiseRecon('excel');
   else if (rt === 'treasury_daywise') exportSeparateDayWiseDataset('treasury', 'excel');
@@ -23774,45 +24348,267 @@ function exportDdoWiseRecon(exportKind = 'current', format = 'excel') {
   doc.save(`DDO_Wise_Recon_${tag}_${stamp}.pdf`);
 }
 
+function cleanOmField(v) {
+  const s = String(v ?? '').trim();
+  return (!s || ['nan', 'null', 'undefined'].includes(s.toLowerCase())) ? '' : s;
+}
+
+const OFFICE_MASTER_ALL_COLUMNS = [
+  'office_id', 'office_name', 'office_type_code', 'email_id', 'pincode',
+  'contact_number', 'reporting_office_id', 'csi_facility_id', 'admin_flag',
+  'sol_id', 'pli_id', 'gstn_code', 'pao_code', 'weg_code', 'dac',
+  'delivery_office_flag', 'office_class', 'deleted_flag', 'admin_office_id',
+  'city_name',
+  'state_name', 'latitude', 'longitude', 'circle_name', 'circle_code',
+  'circle_office_id', 'region_name', 'region_office_id', 'division_name',
+  'division_office_id', 'sub_division_name', 'sub_division_office_id',
+  'ho_id', 'ho_name', 'hro_id', 'hro_name', 'so_id', 'so_name',
+  'sro_id', 'sro_name', 'accounting_office_id', 'bo_id', 'bo_name',
+  'ddo_code_elekha', 'ddo_office_id', 'urban_rural', 'copy_to_enabled',
+  'copy_to_address', 'short_code', 'sender_designation', 'sender_division',
+  'sender_address', 'recipient_designation', 'recipient_division', 'recipient_address'
+];
+
+const OFFICE_MASTER_BOOL_COLS = new Set(['admin_flag', 'delivery_office_flag', 'deleted_flag', 'copy_to_enabled']);
+const OFFICE_MASTER_NUM_COLS = new Set(['latitude', 'longitude']);
+
+function normalizeExcelOfficeHeader(rawHeader) {
+  const h = String(rawHeader ?? '').trim();
+  if (h === 'Copy-To?') return 'copy_to_enabled';
+  if (h === 'Office-Specific Copy-To Address') return 'copy_to_address';
+  const slug = h.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+  if (slug === 'copy_to') return 'copy_to_enabled';
+  if (slug === 'office_specific_copy_to_address' || slug === 'copy_to_text') return 'copy_to_address';
+  if (slug === 'office_type') return 'office_type_code';
+  if (slug === 'urban_rural' || slug === 'urbanrural' || slug === 'urban_or_rural' || slug === 'rural_urban') return 'urban_rural';
+  if (slug === 'ddo_code_elekha' || slug === 'elekha_ddo_code') return 'ddo_code_elekha';
+  return slug;
+}
+
+function parseOfficeBoolean(val) {
+  if (typeof val === 'boolean') return val;
+  const s = String(val ?? '').trim().toLowerCase();
+  return ['true', 'yes', 'y', '1'].includes(s);
+}
+
+function cleanOfficeCellValue(col, rawVal) {
+  if (rawVal === undefined || rawVal === null) return null;
+  if (OFFICE_MASTER_BOOL_COLS.has(col)) {
+    return parseOfficeBoolean(rawVal);
+  }
+  if (OFFICE_MASTER_NUM_COLS.has(col)) {
+    const s = String(rawVal).trim();
+    if (!s || s.toLowerCase() === 'nan') return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  let s = String(rawVal).trim();
+  if (!s || ['nan', 'null', 'undefined'].includes(s.toLowerCase())) return null;
+  // Strip trailing .0 from numeric Excel IDs/pincodes/contact numbers
+  if (/^\d+\.0$/.test(s)) s = s.slice(0, -2);
+  if (col === 'short_code') s = s.toUpperCase();
+  return s;
+}
+
+function getOfficeNameByOfficeId(officeId) {
+  const targetId = String(officeId ?? '').trim();
+  if (!targetId) return '';
+  const match = (officeMasterRecords || []).find(o => String(o.office_id || '').trim() === targetId);
+  return match ? String(match.office_name || '').trim() : '';
+}
+
 async function loadOfficeMasterConfig() {
-  const { data, error } = await supabaseClient
-    .from('offices')
-    .select('id, office_name, office_id, ddo_code, ddo_name, short_code, sender_designation, sender_division, sender_address, recipient_designation, recipient_division, recipient_address')
-    .order('office_name', { ascending: true });
-  if (error) throw error;
-  officeMasterRecords = (data || []).map(row => ({
+  const allRows = [];
+  const pageSize = 1000;
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabaseClient
+      .from('officemaster')
+      .select('*')
+      .order('office_name', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const batch = data || [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+  officeMasterRecords = allRows.map(row => ({
     ...row,
     office_name: String(row.office_name || '').trim(),
     office_id: row.office_id ? String(row.office_id).trim() : '',
-    ddo_code: row.ddo_code ? String(row.ddo_code).trim() : '',
-    ddo_name: row.ddo_name ? String(row.ddo_name).trim() : ''
+    ddo_code_elekha: row.ddo_code_elekha ? String(row.ddo_code_elekha).trim() : '',
   }));
   return officeMasterRecords;
+}
+
+let mdmFilteredOfficesCache = [];
+
+function getMdmHierarchyFilteredRows(upToLevel = 'all') {
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const fCircle = String($('mdmFilterCircle')?.value || '').trim();
+  const fRegion = String($('mdmFilterRegion')?.value || '').trim();
+  const fDiv = String($('mdmFilterDivision')?.value || '').trim();
+  const fSubDiv = String($('mdmFilterSubDivision')?.value || '').trim();
+  const fHo = String($('mdmFilterHo')?.value || '').trim();
+  const fSo = String($('mdmFilterSo')?.value || '').trim();
+  const fBo = String($('mdmFilterBo')?.value || '').trim();
+
+  const order = ['circle', 'region', 'division', 'subDivision', 'ho', 'so', 'bo', 'all'];
+  const maxIdx = order.indexOf(upToLevel);
+
+  return rows.filter(o => {
+    if (maxIdx >= 0 && fCircle && String(o.circle_name || '').trim() !== fCircle) return false;
+    if (maxIdx >= 1 && fRegion && String(o.region_name || '').trim() !== fRegion) return false;
+    if (maxIdx >= 2 && fDiv && String(o.division_name || '').trim() !== fDiv) return false;
+    if (maxIdx >= 3 && fSubDiv && String(o.sub_division_name || '').trim() !== fSubDiv) return false;
+    if (maxIdx >= 4 && fHo && String(o.ho_name || '').trim() !== fHo) return false;
+    if (maxIdx >= 5 && fSo && String(o.so_name || '').trim() !== fSo) return false;
+    if (maxIdx >= 6 && fBo && String(o.bo_name || '').trim() !== fBo) return false;
+    return true;
+  });
+}
+
+function populateMdmHierarchyDropdowns(changedLevel = 'init') {
+  const levels = [
+    { key: 'circle', id: 'mdmFilterCircle', field: 'circle_name', allLabel: '-- All Circles --', parentLevel: null },
+    { key: 'region', id: 'mdmFilterRegion', field: 'region_name', allLabel: '-- All Regions --', parentLevel: 'circle' },
+    { key: 'division', id: 'mdmFilterDivision', field: 'division_name', allLabel: '-- All Divisions --', parentLevel: 'region' },
+    { key: 'subDivision', id: 'mdmFilterSubDivision', field: 'sub_division_name', allLabel: '-- All Sub Divisions --', parentLevel: 'division' },
+    { key: 'ho', id: 'mdmFilterHo', field: 'ho_name', allLabel: '-- All HOs --', parentLevel: 'subDivision' },
+    { key: 'so', id: 'mdmFilterSo', field: 'so_name', allLabel: '-- All SOs --', parentLevel: 'ho' },
+    { key: 'bo', id: 'mdmFilterBo', field: 'bo_name', allLabel: '-- All BOs --', parentLevel: 'so' }
+  ];
+
+  const changedIdx = levels.findIndex(l => l.key === changedLevel);
+
+  levels.forEach((lvl, idx) => {
+    const sel = $(lvl.id);
+    if (!sel) return;
+    if (changedIdx !== -1 && idx <= changedIdx) return;
+
+    const prevVal = sel.value;
+    const pool = lvl.parentLevel ? getMdmHierarchyFilteredRows(lvl.parentLevel) : (officeMasterRecords || []);
+    const values = [...new Set(pool.map(o => String(o[lvl.field] || '').trim()).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">${lvl.allLabel}</option>` +
+      values.map(v => `<option value="${escapeMonthlyReportHtml(v)}">${escapeMonthlyReportHtml(v)}</option>`).join('');
+    sel.value = values.includes(prevVal) ? prevVal : '';
+  });
+
+  const typeSel = $('mdmOfficeTypeFilter');
+  if (typeSel) {
+    const prevType = typeSel.value;
+    const pool = getMdmHierarchyFilteredRows('bo');
+    const types = [...new Set(pool.map(o => String(o.office_type_code || '').trim().toUpperCase()).filter(Boolean))].sort();
+    typeSel.innerHTML = '<option value="">-- All Office Types --</option>' +
+      types.map(t => `<option value="${escapeMonthlyReportHtml(t)}">${escapeMonthlyReportHtml(t)}</option>`).join('');
+    typeSel.value = types.includes(prevType) ? prevType : '';
+  }
+}
+
+function onMdmHierarchyFilterChange(level) {
+  populateMdmHierarchyDropdowns(level);
+  renderOfficeMasterTable();
+}
+
+function resetMdmHierarchyFilters() {
+  ['mdmFilterCircle', 'mdmFilterRegion', 'mdmFilterDivision', 'mdmFilterSubDivision', 'mdmFilterHo', 'mdmFilterSo', 'mdmFilterBo', 'mdmOfficeTypeFilter', 'mdmOfficeSearchInput']
+    .forEach(id => { if ($(id)) $(id).value = ''; });
+  populateMdmHierarchyDropdowns('init');
+  renderOfficeMasterTable();
+}
+
+function renderOfficeMasterTable() {
+  const tbody = $('officeMasterTableBody');
+  if (!tbody) return;
+  const escape = escapeMonthlyReportHtml;
+  const q = String($('mdmOfficeSearchInput')?.value || '').trim().toLowerCase();
+  const typeFilter = String($('mdmOfficeTypeFilter')?.value || '').trim().toUpperCase();
+
+  const hierarchyPool = getMdmHierarchyFilteredRows('bo');
+  const filtered = hierarchyPool.filter(office => {
+    if (typeFilter && String(office.office_type_code || '').toUpperCase() !== typeFilter) return false;
+    if (!q) return true;
+    return [
+      office.office_name, office.office_id, office.office_type_code, office.office_class,
+      office.pincode, office.city_name, office.state_name, office.ddo_code, office.ddo_code_elekha,
+      office.ddo_name, office.ho_name, office.so_name, office.bo_name,
+      office.circle_name, office.region_name, office.division_name, office.sub_division_name,
+      office.csi_facility_id, office.sol_id, office.gstn_code, office.pao_code,
+      office.short_code, office.email_id, office.contact_number, office.copy_to_address
+    ].some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  mdmFilteredOfficesCache = filtered;
+
+  if ($('mdmOfficeCountBadge')) {
+    $('mdmOfficeCountBadge').innerText = `Showing ${filtered.length} of ${officeMasterRecords.length} offices`;
+  }
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No office records match the current filter.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((office, idx) => {
+    const resolvedDdoOfficeName = getOfficeNameByOfficeId(office.ddo_office_id) || office.ho_name || '';
+    const ddoDisplay = [
+      office.ddo_code_elekha ? `eLekha DDO: ${office.ddo_code_elekha}` : '',
+      office.ddo_office_id ? `DDO Ofc ID: ${office.ddo_office_id}` : '',
+      resolvedDdoOfficeName ? `(${resolvedDdoOfficeName})` : ''
+    ].filter(Boolean).join(' | ') || '—';
+
+    const hierDisplay = [
+      office.ho_name ? `HO: ${office.ho_name}` : '',
+      office.so_name ? `SO: ${office.so_name}` : '',
+      office.bo_name ? `BO: ${office.bo_name}` : '',
+      office.division_name || '',
+      office.sub_division_name || ''
+    ].filter(Boolean).join(' / ') || '—';
+
+    const csiDisplay = [
+      office.csi_facility_id ? `CSI: ${office.csi_facility_id}` : '',
+      office.sol_id && office.sol_id !== '0' ? `SOL: ${office.sol_id}` : '',
+      office.gstn_code || '',
+      office.pao_code ? `PAO: ${office.pao_code}` : ''
+    ].filter(Boolean).join(' | ') || '—';
+
+    const contactDisplay = [
+      office.contact_number || '',
+      office.email_id || '',
+      office.copy_to_enabled ? `Copy-To: ${office.copy_to_address || 'YES'}` : ''
+    ].filter(Boolean).join(' | ') || '—';
+
+    return `<tr class="border-b border-slate-100 hover:bg-amber-50/50">
+      <td class="p-2 text-center">${idx + 1}</td>
+      <td class="p-2 font-mono">${escape(office.office_id || '—')}</td>
+      <td class="p-2 font-semibold">${escape(office.office_name)}</td>
+      <td class="p-2 font-mono">${escape([office.office_type_code, office.office_class].filter(Boolean).join(' / ') || '—')}</td>
+      <td class="p-2 font-mono">${escape([office.pincode, office.city_name, office.state_name].filter(Boolean).join(', ') || '—')}</td>
+      <td class="p-2 font-mono text-[11px]">${escape(ddoDisplay)}</td>
+      <td class="p-2 text-[11px]">${escape(hierDisplay)}</td>
+      <td class="p-2 font-mono text-[11px]">${escape(csiDisplay)}</td>
+      <td class="p-2 font-mono font-bold">${escape(office.short_code || '—')}</td>
+      <td class="p-2 text-[11px]">${escape(contactDisplay)}</td>
+      <td class="p-2 text-center whitespace-nowrap">
+        <button type="button" onclick="editOfficeMasterRecord('${escape(office.id)}')" class="bg-amber-100 hover:bg-amber-200 px-2 py-1 rounded font-bold cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteOfficeMasterRecord('${escape(office.id)}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-2 py-1 rounded font-bold cursor-pointer">Remove</button>
+      </td>
+    </tr>`;
+  }).join('');
 }
 
 async function loadOfficeMasterRecords() {
   if (!assertSuperadminForOfficeMaster()) return;
   const tbody = $('officeMasterTableBody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-3 text-center text-slate-400">Loading offices...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">Loading offices...</td></tr>';
   try {
-    const offices = await loadOfficeMasterConfig();
-    const escape = escapeMonthlyReportHtml;
-    if (!tbody) return;
-    tbody.innerHTML = offices.length ? offices.map(office => `<tr class="border-b border-slate-100 hover:bg-amber-50/50">
-      <td class="p-2 font-semibold">${escape(office.office_name)}</td>
-      <td class="p-2 font-mono">${escape(office.office_id || '—')}</td>
-      <td class="p-2 font-mono">${escape(office.ddo_code ? `${office.ddo_code}${office.ddo_name ? ` (${office.ddo_name})` : ''}` : '—')}</td>
-      <td class="p-2 font-mono font-bold">${escape(office.short_code || '—')}</td>
-      <td class="p-2">${escape([office.sender_designation, office.sender_division, office.sender_address].filter(Boolean).join(', ') || '—')}</td>
-      <td class="p-2">${escape([office.recipient_designation, office.recipient_division, office.recipient_address].filter(Boolean).join(', ') || '—')}</td>
-      <td class="p-2 text-center whitespace-nowrap">
-        <button type="button" onclick="editOfficeMasterRecord('${escape(office.id)}')" class="bg-amber-100 hover:bg-amber-200 px-2 py-1 rounded font-bold">Edit</button>
-        <button type="button" onclick="deleteOfficeMasterRecord('${escape(office.id)}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-2 py-1 rounded font-bold">Remove</button>
-      </td>
-    </tr>`).join('') : '<tr><td colspan="7" class="p-3 text-center text-slate-400">No office records found.</td></tr>';
+    await loadOfficeMasterConfig();
+    populateMdmHierarchyDropdowns('init');
+    renderOfficeMasterTable();
   } catch (error) {
     console.error('Office master load failed:', error);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-rose-600">${escapeMonthlyReportHtml(error.message)}. Run the migration SQL above.</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="p-3 text-center text-rose-600">${escapeMonthlyReportHtml(error.message)}. Run the migration SQL above.</td></tr>`;
   }
 }
 
@@ -23828,43 +24624,150 @@ function editOfficeMasterRecord(id) {
   if (!assertSuperadminForOfficeMaster()) return;
   const office = officeMasterRecords.find(row => String(row.id) === String(id));
   if (!office) return alert('Office record not found. Refresh and try again.');
-  $('officeMasterEditingId').value = office.id;
-  $('officeMasterName').value = office.office_name || '';
-  $('officeMasterName').disabled = false;
-  $('officeMasterOfficeId').value = office.office_id || '';
-  $('officeMasterDdoCode').value = office.ddo_code || '';
-  $('officeMasterDdoName').value = office.ddo_name || '';
-  $('officeMasterCode').value = office.short_code || '';
-  $('officeMasterSenderDesignation').value = office.sender_designation || '';
-  $('officeMasterSenderDivision').value = office.sender_division || '';
-  $('officeMasterSenderAddress').value = office.sender_address || '';
-  $('officeMasterRecipientDesignation').value = office.recipient_designation || '';
-  $('officeMasterRecipientDivision').value = office.recipient_division || '';
-  $('officeMasterRecipientAddress').value = office.recipient_address || '';
-  $('officeMasterCancelEdit').classList.remove('hidden');
-  $('officeMasterSaveButton').innerText = 'Update Office';
-  $('officeMasterName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const setVal = (elId, val) => { if ($(elId)) $(elId).value = val ?? ''; };
+  const setChk = (elId, val) => { if ($(elId)) $(elId).checked = Boolean(val); };
+
+  setVal('officeMasterEditingId', office.id);
+  setVal('officeMasterName', office.office_name);
+  if ($('officeMasterName')) $('officeMasterName').disabled = false;
+  setVal('officeMasterOfficeId', office.office_id);
+  setVal('officeMasterTypeCode', office.office_type_code);
+  setVal('officeMasterOfficeClass', office.office_class);
+  setVal('officeMasterCode', office.short_code);
+  setVal('officeMasterPincode', office.pincode);
+  setVal('officeMasterEmail', office.email_id);
+  setVal('officeMasterContact', office.contact_number);
+  setVal('officeMasterDdoCodeElekha', office.ddo_code_elekha);
+  setVal('officeMasterDdoOfficeId', office.ddo_office_id);
+  setVal('officeMasterHoId', office.ho_id);
+  setVal('officeMasterHoName', office.ho_name);
+  setVal('officeMasterAccountingOfficeId', office.accounting_office_id);
+  setVal('officeMasterDivisionName', office.division_name);
+  setVal('officeMasterDivisionOfficeId', office.division_office_id);
+  setVal('officeMasterSubDivisionName', office.sub_division_name);
+  setVal('officeMasterSubDivisionOfficeId', office.sub_division_office_id);
+  setVal('officeMasterReportingOfficeId', office.reporting_office_id);
+  setVal('officeMasterCopyToAddress', office.copy_to_address);
+
+  setChk('officeMasterCopyToEnabled', office.copy_to_enabled);
+  setChk('officeMasterDeliveryFlag', office.delivery_office_flag);
+  setChk('officeMasterAdminFlag', office.admin_flag);
+  setChk('officeMasterDeletedFlag', office.deleted_flag);
+
+  setVal('officeMasterCsiFacilityId', office.csi_facility_id);
+  setVal('officeMasterSolId', office.sol_id);
+  setVal('officeMasterPliId', office.pli_id);
+  setVal('officeMasterGstnCode', office.gstn_code);
+  setVal('officeMasterPaoCode', office.pao_code);
+  setVal('officeMasterWegCode', office.weg_code);
+  setVal('officeMasterDac', office.dac);
+  setVal('officeMasterAdminOfficeId', office.admin_office_id);
+  setVal('officeMasterCityName', office.city_name);
+  setVal('officeMasterStateName', office.state_name);
+  setVal('officeMasterUrbanRural', office.urban_rural);
+  setVal('officeMasterUrbanRuralTop', office.urban_rural);
+  setVal('officeMasterLatitude', office.latitude);
+  setVal('officeMasterLongitude', office.longitude);
+  setVal('officeMasterCircleName', office.circle_name);
+  setVal('officeMasterCircleCode', office.circle_code);
+  setVal('officeMasterCircleOfficeId', office.circle_office_id);
+  setVal('officeMasterRegionName', office.region_name);
+  setVal('officeMasterRegionOfficeId', office.region_office_id);
+  setVal('officeMasterHroId', office.hro_id);
+  setVal('officeMasterHroName', office.hro_name);
+  setVal('officeMasterSoId', office.so_id);
+  setVal('officeMasterSoName', office.so_name);
+  setVal('officeMasterSroId', office.sro_id);
+  setVal('officeMasterSroName', office.sro_name);
+  setVal('officeMasterBoId', office.bo_id);
+  setVal('officeMasterBoName', office.bo_name);
+
+  setVal('officeMasterSenderDesignation', office.sender_designation);
+  setVal('officeMasterSenderDivision', office.sender_division);
+  setVal('officeMasterSenderAddress', office.sender_address);
+  setVal('officeMasterRecipientDesignation', office.recipient_designation);
+  setVal('officeMasterRecipientDivision', office.recipient_division);
+  setVal('officeMasterRecipientAddress', office.recipient_address);
+
+  $('officeMasterCancelEdit')?.classList.remove('hidden');
+  if ($('officeMasterSaveButton')) $('officeMasterSaveButton').innerText = 'Update Office';
+  $('officeMasterName')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 async function saveOfficeMasterRecord(event) {
   event.preventDefault();
   if (!assertSuperadminForOfficeMaster()) return;
   const editingId = ($('officeMasterEditingId')?.value || '').trim();
-  const payload = {
-    office_name: $('officeMasterName').value.trim(),
-    office_id: $('officeMasterOfficeId').value.trim() || null,
-    ddo_code: $('officeMasterDdoCode').value.trim() || null,
-    ddo_name: $('officeMasterDdoName').value.trim().toUpperCase() || null,
-    short_code: $('officeMasterCode').value.trim().toUpperCase(),
-    sender_designation: $('officeMasterSenderDesignation').value.trim() || null,
-    sender_division: $('officeMasterSenderDivision').value.trim() || null,
-    sender_address: $('officeMasterSenderAddress').value.trim() || null,
-    recipient_designation: $('officeMasterRecipientDesignation').value.trim() || null,
-    recipient_division: $('officeMasterRecipientDivision').value.trim() || null,
-    recipient_address: $('officeMasterRecipientAddress').value.trim() || null
+  const getVal = elId => ($(elId)?.value || '').trim() || null;
+  const getNum = elId => {
+    const s = ($(elId)?.value || '').trim();
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
   };
-  if (!payload.office_name || !/^[A-Z0-9]{3}$/.test(payload.short_code)) {
-    return alert('Enter an office name and an exactly 3-character alphanumeric short code.');
+  const shortCodeVal = ($('officeMasterCode')?.value || '').trim().toUpperCase() || null;
+
+  const payload = {
+    office_name: ($('officeMasterName')?.value || '').trim(),
+    office_id: getVal('officeMasterOfficeId'),
+    office_type_code: ($('officeMasterTypeCode')?.value || '').trim().toUpperCase() || null,
+    office_class: ($('officeMasterOfficeClass')?.value || '').trim().toUpperCase() || null,
+    short_code: shortCodeVal,
+    pincode: getVal('officeMasterPincode'),
+    email_id: getVal('officeMasterEmail'),
+    contact_number: getVal('officeMasterContact'),
+    ddo_code_elekha: getVal('officeMasterDdoCodeElekha'),
+    ddo_office_id: getVal('officeMasterDdoOfficeId'),
+    ho_id: getVal('officeMasterHoId'),
+    ho_name: getVal('officeMasterHoName'),
+    accounting_office_id: getVal('officeMasterAccountingOfficeId'),
+    division_name: getVal('officeMasterDivisionName'),
+    division_office_id: getVal('officeMasterDivisionOfficeId'),
+    sub_division_name: getVal('officeMasterSubDivisionName'),
+    sub_division_office_id: getVal('officeMasterSubDivisionOfficeId'),
+    reporting_office_id: getVal('officeMasterReportingOfficeId'),
+    copy_to_enabled: Boolean($('officeMasterCopyToEnabled')?.checked),
+    copy_to_address: getVal('officeMasterCopyToAddress'),
+    delivery_office_flag: Boolean($('officeMasterDeliveryFlag')?.checked),
+    admin_flag: Boolean($('officeMasterAdminFlag')?.checked),
+    deleted_flag: Boolean($('officeMasterDeletedFlag')?.checked),
+    csi_facility_id: getVal('officeMasterCsiFacilityId'),
+    sol_id: getVal('officeMasterSolId'),
+    pli_id: getVal('officeMasterPliId'),
+    gstn_code: ($('officeMasterGstnCode')?.value || '').trim().toUpperCase() || null,
+    pao_code: ($('officeMasterPaoCode')?.value || '').trim().toUpperCase() || null,
+    weg_code: ($('officeMasterWegCode')?.value || '').trim().toUpperCase() || null,
+    dac: ($('officeMasterDac')?.value || '').trim().toUpperCase() || null,
+    admin_office_id: getVal('officeMasterAdminOfficeId'),
+    city_name: getVal('officeMasterCityName'),
+    state_name: getVal('officeMasterStateName'),
+    urban_rural: (getVal('officeMasterUrbanRuralTop') || getVal('officeMasterUrbanRural')),
+    latitude: getNum('officeMasterLatitude'),
+    longitude: getNum('officeMasterLongitude'),
+    circle_name: getVal('officeMasterCircleName'),
+    circle_code: getVal('officeMasterCircleCode'),
+    circle_office_id: getVal('officeMasterCircleOfficeId'),
+    region_name: getVal('officeMasterRegionName'),
+    region_office_id: getVal('officeMasterRegionOfficeId'),
+    hro_id: getVal('officeMasterHroId'),
+    hro_name: getVal('officeMasterHroName'),
+    so_id: getVal('officeMasterSoId'),
+    so_name: getVal('officeMasterSoName'),
+    sro_id: getVal('officeMasterSroId'),
+    sro_name: getVal('officeMasterSroName'),
+    bo_id: getVal('officeMasterBoId'),
+    bo_name: getVal('officeMasterBoName'),
+    sender_designation: getVal('officeMasterSenderDesignation'),
+    sender_division: getVal('officeMasterSenderDivision'),
+    sender_address: getVal('officeMasterSenderAddress'),
+    recipient_designation: getVal('officeMasterRecipientDesignation'),
+    recipient_division: getVal('officeMasterRecipientDivision'),
+    recipient_address: getVal('officeMasterRecipientAddress')
+  };
+
+  if (!payload.office_name) {
+    return alert('Office Name is required.');
   }
 
   const button = $('officeMasterSaveButton');
@@ -23873,20 +24776,22 @@ async function saveOfficeMasterRecord(event) {
     let targetId = editingId;
     if (!targetId) {
       const { data: existingByName } = await supabaseClient
-        .from('offices')
+        .from('officemaster')
         .select('id')
-        .ilike('office_name', payload.office_name)
+        .eq('office_name', payload.office_name)
         .maybeSingle();
       if (existingByName?.id) targetId = existingByName.id;
     }
 
     const response = targetId
-      ? await supabaseClient.from('offices').update(payload).eq('id', targetId).select()
-      : await supabaseClient.from('offices').insert([payload]).select();
+      ? await supabaseClient.from('officemaster').update(payload).eq('id', targetId).select()
+      : await supabaseClient.from('officemaster').upsert([payload], { onConflict: 'office_name' }).select();
 
-    if (response.error) throw response.error;
+    if (response.error) {
+      throw new Error(`${response.error.message} (Code: ${response.error.code || 'N/A'}). Run the migration SQL above and check Supabase RLS policies on public.officemaster.`);
+    }
     if (!response.data || !response.data.length) {
-      throw new Error('No row was updated. Check Supabase RLS policies and table columns.');
+      throw new Error('No row was returned after save (0 rows matched/permitted by RLS). Run the migration SQL above and ensure Supabase RLS allows INSERT/UPDATE on public.officemaster for your role.');
     }
 
     resetOfficeMasterForm();
@@ -23895,6 +24800,7 @@ async function saveOfficeMasterRecord(event) {
     if (typeof populateCentVfnOfficeFilters === 'function') populateCentVfnOfficeFilters();
     if (typeof populateTeFiltersAndHoaDescriptions === 'function') populateTeFiltersAndHoaDescriptions();
     if (typeof renderTreasuryElekhaComparison === 'function') renderTreasuryElekhaComparison();
+    if ($('mdmOfficeStatusBanner')) $('mdmOfficeStatusBanner').innerText = `Saved office "${payload.office_name}" successfully.`;
     alert('Office details saved and populated.');
   } catch (error) {
     alert(`Could not save office details: ${error.message}`);
@@ -23902,6 +24808,160 @@ async function saveOfficeMasterRecord(event) {
     button.disabled = false;
   }
 }
+
+async function importOfficeMasterExcelToDb(event) {
+  if (!assertSuperadminForOfficeMaster()) { event.target.value = ''; return; }
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const statusEl = $('mdmOfficeStatusBanner');
+  if (statusEl) statusEl.innerText = `Reading ${file.name}...`;
+
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const wb = XLSX.read(bytes, { type: 'array', raw: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    if (!rawRows.length) return alert('No rows found in uploaded file.');
+
+    const byNameMap = new Map();
+    rawRows.forEach(r => {
+      const mapped = {};
+      Object.entries(r || {}).forEach(([origKey, val]) => {
+        const pgCol = normalizeExcelOfficeHeader(origKey);
+        if (OFFICE_MASTER_ALL_COLUMNS.includes(pgCol)) {
+          mapped[pgCol] = cleanOfficeCellValue(pgCol, val);
+        }
+      });
+      if (!mapped.office_name) return;
+
+      byNameMap.set(mapped.office_name.toLowerCase(), mapped);
+    });
+
+    const records = [...byNameMap.values()];
+    if (!records.length) return alert('No valid rows with office_name found.');
+
+    if (statusEl) statusEl.innerText = `Upserting ${records.length} office record(s) into Supabase public.officemaster...`;
+
+    const chunkSize = 200;
+    for (let i = 0; i < records.length; i += chunkSize) {
+      const chunk = records.slice(i, i + chunkSize);
+      const { error } = await supabaseClient
+        .from('officemaster')
+        .upsert(chunk, { onConflict: 'office_name' });
+      if (error) throw error;
+    }
+
+    await loadOfficeMasterRecords();
+    await loadFilterDropdowns();
+    if (typeof populateCentVfnOfficeFilters === 'function') populateCentVfnOfficeFilters();
+    if (typeof populateTeFiltersAndHoaDescriptions === 'function') populateTeFiltersAndHoaDescriptions();
+    if (typeof renderTreasuryElekhaComparison === 'function') renderTreasuryElekhaComparison();
+
+    if (statusEl) statusEl.innerText = `Imported & synced ${records.length} office(s) into Supabase public.officemaster.`;
+    alert(`Successfully imported ${records.length} office record(s) into Supabase.`);
+  } catch (err) {
+    console.error('Office Master Excel import failed:', err);
+    if (statusEl) statusEl.innerText = `Import failed: ${err.message}`;
+    alert(`Office Master import failed: ${err.message}
+
+Ensure you ran the Supabase SQL migration first.`);
+  } finally {
+    event.target.value = '';
+  }
+}
+
+function downloadOfficeMasterTemplateExcel() {
+  const sampleRow = {};
+  OFFICE_MASTER_ALL_COLUMNS.forEach(col => {
+    const header = col === 'copy_to_enabled'
+      ? 'Copy-To?'
+      : (col === 'copy_to_address' ? 'Office-Specific Copy-To Address' : col);
+    const defaults = {
+      office_id: '29260015',
+      office_name: 'Sample Post Office S.O',
+      office_type_code: 'SO',
+      email_id: 'sample.tn@indiapost.gov.in',
+      pincode: '600001',
+      contact_number: '4425220000',
+      reporting_office_id: '29530005',
+      csi_facility_id: 'PO29104000001',
+      admin_flag: 'FALSE',
+      sol_id: '60000101',
+      pli_id: '0',
+      gstn_code: '33AAAGT0285P1ZW',
+      pao_code: 'CH',
+      weg_code: 'WEG00001',
+      dac: '4T3 7CFL F6C',
+      delivery_office_flag: 'TRUE',
+      office_class: 'PO',
+      deleted_flag: 'FALSE',
+      admin_office_id: '29530004',
+      city_name: 'Chennai',
+      state_name: 'Tamil Nadu',
+      latitude: 13.08,
+      longitude: 80.27,
+      circle_name: 'Tamilnadu Circle',
+      circle_code: '29',
+      circle_office_id: '29300001',
+      region_name: 'Chennai City Region',
+      region_office_id: '29610002',
+      division_name: 'Chennai City North Division',
+      division_office_id: '29530005',
+      sub_division_name: 'Sub Division I',
+      sub_division_office_id: '29640008',
+      ho_id: '29360005',
+      ho_name: 'Sample H.O',
+      hro_id: '0',
+      hro_name: '',
+      so_id: '29660001',
+      so_name: 'Sample Post Office S.O',
+      sro_id: '0',
+      sro_name: '',
+      accounting_office_id: '29360005',
+      bo_id: '0',
+      bo_name: '',
+      ddo_code_elekha: '303596',
+      ddo_office_id: '29360005',
+      urban_rural: 'URBAN',
+      copy_to_enabled: 'FALSE',
+      copy_to_address: '',
+      short_code: 'SPO',
+      sender_designation: 'Senior Superintendent of Post Offices',
+      sender_division: 'Chennai City North Division',
+      sender_address: 'CHENNAI - 600008',
+      recipient_designation: 'Senior Superintendent of Post Offices',
+      recipient_division: 'Chennai City North Division',
+      recipient_address: 'CHENNAI - 600008'
+    };
+    sampleRow[header] = defaults[col] !== undefined ? defaults[col] : '';
+  });
+  const ws = XLSX.utils.json_to_sheet([sampleRow]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Offices_Template');
+  XLSX.writeFile(wb, `OFFICES_Upload_Template_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function exportOfficeMasterFromDbExcel(filteredOnly = false) {
+  const sourceList = filteredOnly ? (mdmFilteredOfficesCache || []) : (officeMasterRecords || []);
+  if (!sourceList.length) {
+    return alert(filteredOnly ? 'No filtered office records to export.' : 'No office records loaded to export.');
+  }
+  const rows = sourceList.map(r => {
+    const out = {};
+    OFFICE_MASTER_ALL_COLUMNS.forEach(col => {
+      if (col === 'copy_to_enabled') out['Copy-To?'] = r.copy_to_enabled ? 'TRUE' : 'FALSE';
+      else if (col === 'copy_to_address') out['Office-Specific Copy-To Address'] = r.copy_to_address ?? '';
+      else out[col] = r[col] ?? '';
+    });
+    return out;
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Offices');
+  const tag = filteredOnly ? 'Filtered' : 'Full';
+  XLSX.writeFile(wb, `OFFICES_Master_${tag}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
 
   </script>
 
@@ -23921,10 +24981,6 @@ async function saveOfficeMasterRecord(event) {
       </div>
       <div class="p-3 overflow-auto flex-1 space-y-3">
         <!-- GL CODE SUMMARY SUB-TABLE (SHOWN FOR TREASURY DRILLDOWN) -->
-        <div id="reconDrilldownReceiptPaymentSummary" class="hidden border border-indigo-200 rounded-lg overflow-hidden bg-indigo-50/40">
-          <div class="bg-indigo-100 text-indigo-950 px-3 py-1.5 font-bold text-xs">Treasury &amp; TE Consolidation (Receipt vs. Payment)</div>
-          <div id="reconDrilldownReceiptPaymentGrid" class="p-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
-        </div>
         <div id="reconDrilldownGlSummaryBox" class="hidden border border-blue-200 rounded-lg overflow-hidden">
           <div class="bg-blue-100 text-blue-950 px-3 py-1.5 font-bold text-xs">GL Code-Wise Summary Contributing to Amount</div>
           <table class="w-full text-left text-[11px] border-collapse">
