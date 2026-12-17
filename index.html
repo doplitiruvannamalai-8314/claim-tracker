@@ -5395,6 +5395,14 @@ function showTab(tabName) {
   // 4b. Activate the Reconciliation Hub and restore persisted local rows once on first open/refresh
   if (tabName === 'reconHub') {
     switchReconSubView(currentReconSubTab || 'comparison');
+    if (typeof loadOfficeMasterConfig === 'function' && (!Array.isArray(officeMasterRecords) || !officeMasterRecords.length)) {
+      loadOfficeMasterConfig().then(() => {
+        if (typeof populateReconDbDdoDropdown === 'function') populateReconDbDdoDropdown();
+        if (typeof populateReconBulkDdoOfficeDropdown === 'function') populateReconBulkDdoOfficeDropdown();
+        if (typeof populateTeFiltersAndHoaDescriptions === 'function') populateTeFiltersAndHoaDescriptions();
+        if (typeof renderTreasuryElekhaComparison === 'function') renderTreasuryElekhaComparison();
+      }).catch(() => {});
+    }
     if (typeof populateReconDbDdoDropdown === 'function') populateReconDbDdoDropdown();
     if (!reconDataRestoredOnce && typeof loadReconLocalData === 'function') {
       reconDataRestoredOnce = true;
@@ -21381,22 +21389,31 @@ function parseTeRows(rows, fileName) {
 
 function getGlToHoaMap() {
   const map = new Map();
-  reconTreasuryLocalRows.forEach(r => {
-    const gl = String(r.glCode || '').trim();
+  const baseHoaDesc = new Map();
+
+  (reconElekhaLocalRows || []).forEach(r => {
     const h = normalizeHoa13Or15(r.hoa);
-    if (gl && h && !map.has(gl)) map.set(gl, h);
+    const desc = String(r.functionHeadDesc || r.function_head_desc || '').trim();
+    if (h && desc && !baseHoaDesc.has(h)) baseHoaDesc.set(h, desc);
   });
-  // Secondary inference: map unmapped GL codes (e.g. 1201016200 Deduct Rebate/Discount- Speed Post Document)
-  // to an existing HOA sharing the same 4-digit/6-digit GL prefix or matching service keywords
-  const hoaDescMap = getHoaDescriptionMap();
-  reconTeLocalRows.forEach(r => {
-    const gl = String(r.accountCode || '').trim();
+
+  (reconTreasuryLocalRows || []).forEach(r => {
+    const gl = String(r.glCode || r.gl_code || '').trim();
+    const h = normalizeHoa13Or15(r.hoa);
+    const desc = String(r.accountDescription || r.account_description || '').trim();
+    if (gl && h && !map.has(gl)) map.set(gl, h);
+    if (h && desc && !baseHoaDesc.has(h)) baseHoaDesc.set(h, desc);
+  });
+
+  // Secondary inference: map unmapped GL codes (e.g. 1201016200)
+  // to an existing HOA sharing the same 4-digit GL prefix or matching service keywords
+  (reconTeLocalRows || []).forEach(r => {
+    const gl = String(r.accountCode || r.account_code || '').trim();
     if (!gl || map.has(gl)) return;
-    // Check same 4-digit GL prefix in Treasury (e.g. 1201xxxxxx -> Speed Post HOA)
     if (gl.length >= 4) {
       const prefix4 = gl.slice(0, 4);
-      for (const tr of reconTreasuryLocalRows) {
-        const tGl = String(tr.glCode || '').trim();
+      for (const tr of (reconTreasuryLocalRows || [])) {
+        const tGl = String(tr.glCode || tr.gl_code || '').trim();
         const tHoa = normalizeHoa13Or15(tr.hoa);
         if (tGl.startsWith(prefix4) && tHoa) {
           map.set(gl, tHoa);
@@ -21404,9 +21421,9 @@ function getGlToHoaMap() {
         }
       }
     }
-    const desc = String(r.accountDescription || '').toLowerCase();
+    const desc = String(r.accountDescription || r.account_description || '').toLowerCase();
     if (desc.includes('speed')) {
-      for (const [h, hDesc] of hoaDescMap.entries()) {
+      for (const [h, hDesc] of baseHoaDesc.entries()) {
         if (String(hDesc).toLowerCase().includes('speed')) {
           map.set(gl, h);
           return;
@@ -22141,6 +22158,76 @@ function getSelectedReconDbDdo() {
   return String(sel.value || '').trim();
 }
 
+async function yieldUiFrame() {
+  await new Promise(resolve => setTimeout(resolve, 15));
+}
+
+async function runReconStageProgress(stageTitle, counterText, subText, pct, autoHideAfterMs = 0) {
+  setReconDbProgress(true, stageTitle, counterText, subText, pct);
+  await yieldUiFrame();
+  if (autoHideAfterMs > 0) {
+    setTimeout(() => {
+      const box = $('reconDbProgressBox');
+      if (box && !box.dataset.keepVisible) {
+        setReconDbProgress(false);
+      }
+    }, autoHideAfterMs);
+  }
+}
+
+async function executeReconPipeline(sourceKind, rows, successMsg) {
+  const box = $('reconDbProgressBox');
+  if (box) box.dataset.keepVisible = '1';
+  const count = rows.length;
+  const storeName = sourceKind === 'treasury' ? 'treasury' : (sourceKind === 'te' ? 'te' : 'elekha');
+  const label = sourceKind === 'treasury' ? 'Treasury' : (sourceKind === 'te' ? 'Transfer Entry (TE)' : 'eLekha');
+
+  try {
+    await runReconStageProgress(
+      `📥 Rows imported (${label})`,
+      `${count.toLocaleString('en-IN')} row(s) ready`,
+      `Saving ${count.toLocaleString('en-IN')} ${label} row(s) to local IndexedDB...`,
+      55
+    );
+
+    await putReconStore(storeName, rows, true);
+
+    if (sourceKind === 'treasury') reconTreasuryLocalRows = rows;
+    else if (sourceKind === 'te') reconTeLocalRows = rows;
+    else reconElekhaLocalRows = rows;
+
+    if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
+    if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
+    if ($('reconElekhaCountBadge')) $('reconElekhaCountBadge').innerText = `${reconElekhaLocalRows.length.toLocaleString('en-IN')} local rows`;
+
+    await runReconStageProgress(
+      `💾 Saving to local IndexedDB — Completed`,
+      `${count.toLocaleString('en-IN')} row(s) saved`,
+      `Reconciliation started for ${label}...`,
+      80
+    );
+
+    populateTeFiltersAndHoaDescriptions();
+    renderTreasuryElekhaComparison();
+
+    if ($('reconStatusBanner')) {
+      $('reconStatusBanner').innerText = successMsg || `Loaded ${count.toLocaleString('en-IN')} ${label} row(s) and completed reconciliation.`;
+    }
+
+    await runReconStageProgress(
+      `✅ Reconciliation completed`,
+      `${count.toLocaleString('en-IN')} row(s) reconciled`,
+      `Done. Hiding progress panel...`,
+      100
+    );
+
+    await new Promise(resolve => setTimeout(resolve, 450));
+  } finally {
+    if (box) delete box.dataset.keepVisible;
+    setReconDbProgress(false);
+  }
+}
+
 async function loadReconTeFromDb() {
   if (!currentUser?.id) return alert('Please log in first.');
   const selectedDdo = getSelectedReconDbDdo();
@@ -22157,8 +22244,7 @@ async function loadReconTeFromDb() {
     setReconDbProgress(false);
     return alert(`TE DB load failed: ${error.message}`);
   }
-  const scoped = data;
-  const rows = scoped.map((r, idx) => ({
+  const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     transactionId: r.transaction_id || '',
@@ -22177,9 +22263,7 @@ async function loadReconTeFromDb() {
     importedBy: r.imported_by || null,
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
-  await putReconStore('te', rows, true);
-  await loadReconLocalData('te', `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) for your profile from DB.`);
-  setReconDbProgress(false);
+  await executeReconPipeline('te', rows, `Loaded ${rows.length.toLocaleString('en-IN')} Transfer Entry row(s) from DB and reconciled.`);
 }
 
 async function deleteReconTeFromDb() {
@@ -22271,9 +22355,7 @@ async function loadReconTreasuryFromDb() {
     importedBy: r.imported_by || null,
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
-  await putReconStore('treasury', rows, true);
-  await loadReconLocalData('treasury', `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) for your profile from DB.`);
-  setReconDbProgress(false);
+  await executeReconPipeline('treasury', rows, `Loaded ${rows.length.toLocaleString('en-IN')} Treasury row(s) from DB and reconciled.`);
 }
 
 async function deleteReconTreasuryFromDb() {
@@ -22332,8 +22414,7 @@ async function loadReconElekhaFromDb() {
     setReconDbProgress(false);
     return alert(`eLekha DB load failed: ${error.message}`);
   }
-  const scopedEl = data;
-  const rows = scopedEl.map((r, idx) => ({
+  const rows = (data || []).map((r, idx) => ({
     importId: r.import_id,
     rowNumber: r.row_number || idx + 1,
     prao: r.prao || '',
@@ -22354,9 +22435,7 @@ async function loadReconElekhaFromDb() {
     importedBy: r.imported_by || null,
     localKey: `db|${r.id}|${r.import_id}|${r.row_number}`
   }));
-  await putReconStore('elekha', rows, true);
-  await loadReconLocalData('elekha', `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) for your profile from DB.`);
-  setReconDbProgress(false);
+  await executeReconPipeline('elekha', rows, `Loaded ${rows.length.toLocaleString('en-IN')} eLekha row(s) from DB and reconciled.`);
 }
 
 async function deleteReconElekhaFromDb() {
@@ -22370,36 +22449,52 @@ async function deleteReconElekhaFromDb() {
 
 function getHoaDescriptionMap() {
   const map = new Map();
-  reconElekhaLocalRows.forEach(r => {
+  (reconElekhaLocalRows || []).forEach(r => {
     const h = normalizeHoa13Or15(r.hoa);
-    if (h && r.functionHeadDesc && !map.has(h)) map.set(h, r.functionHeadDesc.trim());
+    if (!h) return;
+    const desc = String(r.functionHeadDesc || r.function_head_desc || '').trim();
+    if (!map.has(h) || (desc && !map.get(h))) {
+      map.set(h, desc);
+    }
   });
-  reconTreasuryLocalRows.forEach(r => {
+  (reconTreasuryLocalRows || []).forEach(r => {
     const h = normalizeHoa13Or15(r.hoa);
-    if (h && r.accountDescription && !map.has(h)) map.set(h, r.accountDescription.trim());
+    if (!h) return;
+    const desc = String(r.accountDescription || r.account_description || '').trim();
+    if (!map.has(h) || (desc && !map.get(h))) {
+      map.set(h, desc);
+    }
   });
   const glToHoa = getGlToHoaMap();
-  reconTeLocalRows.forEach(r => {
-    const gl = String(r.accountCode || '').trim();
+  (reconTeLocalRows || []).forEach(r => {
+    const gl = String(r.accountCode || r.account_code || '').trim();
     const h = glToHoa.get(gl) || normalizeHoa13Or15(gl) || gl;
-    if (h && r.accountDescription && !map.has(h)) map.set(h, r.accountDescription.trim());
+    if (!h) return;
+    const desc = String(r.accountDescription || r.account_description || '').trim();
+    if (!map.has(h) || (desc && !map.get(h))) {
+      map.set(h, desc);
+    }
   });
   return map;
 }
 
 function getGlDescriptionMap() {
   const map = new Map();
-  reconTreasuryLocalRows.forEach(r => {
-    const gl = String(r.glCode || '').trim();
-    const desc = String(r.accountDescription || '').trim();
-    if (gl && !map.has(gl)) map.set(gl, desc);
-    else if (gl && desc && !map.get(gl)) map.set(gl, desc);
+  (reconTreasuryLocalRows || []).forEach(r => {
+    const gl = String(r.glCode || r.gl_code || '').trim();
+    if (!gl) return;
+    const desc = String(r.accountDescription || r.account_description || '').trim();
+    if (!map.has(gl) || (desc && !map.get(gl))) {
+      map.set(gl, desc);
+    }
   });
-  reconTeLocalRows.forEach(r => {
-    const gl = String(r.accountCode || '').trim();
-    const desc = String(r.accountDescription || '').trim();
-    if (gl && !map.has(gl)) map.set(gl, desc);
-    else if (gl && desc && !map.get(gl)) map.set(gl, desc);
+  (reconTeLocalRows || []).forEach(r => {
+    const gl = String(r.accountCode || r.account_code || '').trim();
+    if (!gl) return;
+    const desc = String(r.accountDescription || r.account_description || '').trim();
+    if (!map.has(gl) || (desc && !map.get(gl))) {
+      map.set(gl, desc);
+    }
   });
   return map;
 }
@@ -22413,44 +22508,38 @@ function populateTeFiltersAndHoaDescriptions() {
   const userMappedDdos = getCurrentUserMappedDdos();
 
   (Array.isArray(officeMasterRecords) ? officeMasterRecords : []).forEach(o => {
-    const code = String(o.ddo_code_elekha || '').trim();
+    const code = String(o.ddo_code_elekha || o.ddo_code || '').trim();
     const name = getOfficeNameByOfficeId(o.ddo_office_id) || String(o.ho_name || o.office_name || '').trim();
     if (o.office_id) byOfficeId.set(String(o.office_id).trim(), { ddoCode: code, ddoName: name });
     if (o.office_name) byOfficeName.set(String(o.office_name).trim().toLowerCase(), { ddoCode: code, ddoName: name });
     if (code && !masterDdoLookup.has(code)) masterDdoLookup.set(code, name || code);
   });
 
-  // Only populate DDOs that actually appear in loaded eLekha / TE / Treasury data
-  reconElekhaLocalRows.forEach(r => {
-    const code = String(r.ddoCode || '').trim();
-    if (!code) return;
-    if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
-    if (!ddoNames.has(code)) ddoNames.set(code, masterDdoLookup.get(code) || r.ddoName || code);
+  (reconElekhaLocalRows || []).forEach(r => {
+    const code = String(r.ddoCode || r.ddo_code || 'UNMAPPED').trim();
+    if (!isSuper && code !== 'UNMAPPED' && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
+    if (!ddoNames.has(code)) ddoNames.set(code, masterDdoLookup.get(code) || r.ddoName || r.ddo_name || code);
   });
-  reconTeLocalRows.forEach(r => {
-    const code = String(r.ddoCode || '').trim();
-    if (!code) return;
-    if (!isSuper && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
+  (reconTeLocalRows || []).forEach(r => {
+    const code = String(r.ddoCode || r.ddo_code || 'UNMAPPED').trim();
+    if (!isSuper && code !== 'UNMAPPED' && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
     if (!ddoNames.has(code)) ddoNames.set(code, masterDdoLookup.get(code) || code);
   });
-  reconTreasuryLocalRows.forEach(r => {
-    const oid = String(r.officeId || '').trim();
-    const oname = String(r.officeName || '').trim().toLowerCase();
+  (reconTreasuryLocalRows || []).forEach(r => {
+    const oid = String(r.officeId || r.office_id || '').trim();
+    const oname = String(r.officeName || r.office_name || '').trim().toLowerCase();
     const mapped = (oid && byOfficeId.get(oid)) || (oname && byOfficeName.get(oname));
     const code = mapped?.ddoCode || 'UNMAPPED';
-    const name = mapped?.ddoName || r.officeName || oid || 'Unmapped Office';
+    const name = mapped?.ddoName || r.officeName || r.office_name || oid || 'Unmapped Office';
     if (!isSuper && code !== 'UNMAPPED' && userMappedDdos.size > 0 && !userMappedDdos.has(code)) return;
     if (!ddoNames.has(code)) ddoNames.set(code, name);
   });
 
-  // Populate DDO (Office Master) Checked Listbox
   const allDdos = [...ddoNames.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  if (!reconDdoInitialized && allDdos.length) {
-    selectedReconDdos = new Set(allDdos.map(([c]) => c));
-    reconDdoInitialized = true;
-  } else if (allDdos.length) {
-    if (!selectedReconDdos.size) {
+  if (allDdos.length) {
+    if (!reconDdoInitialized || !selectedReconDdos.size) {
       selectedReconDdos = new Set(allDdos.map(([c]) => c));
+      reconDdoInitialized = true;
     } else {
       allDdos.forEach(([c]) => selectedReconDdos.add(c));
     }
@@ -22458,41 +22547,29 @@ function populateTeFiltersAndHoaDescriptions() {
   const ddoChecklist = $('teDdoChecklist');
   if (ddoChecklist) {
     ddoChecklist.innerHTML = allDdos.length ? allDdos.map(([code, name]) => {
-      const checked = !selectedReconDdos.size ? false : selectedReconDdos.has(code);
+      const checked = selectedReconDdos.has(code);
       return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
         <input type="checkbox" name="teDdoChk" value="${escapeMonthlyReportHtml(code)}" ${checked ? 'checked' : ''} onchange="onTeDdoCheckboxChange()" class="mt-0.5 accent-postRed-600">
         <span class="leading-tight"><strong class="font-mono text-postRed-800">${escapeMonthlyReportHtml(code)}</strong> — ${escapeMonthlyReportHtml(name)}</span>
       </label>`;
     }).join('') : '<p class="text-slate-400">Import Treasury, TE, or eLekha data to populate DDOs.</p>';
   }
-function updateTeDdoSummary() {
-  const total = document.querySelectorAll('input[name="teDdoChk"]').length;
-  if (typeof updateTeDdoSummaryText === 'function') {
-    updateTeDdoSummaryText(total);
-  } else if ($('teDdoMultiSummary')) {
-    const checked = document.querySelectorAll('input[name="teDdoChk"]:checked').length;
-    $('teDdoMultiSummary').innerText = total
-      ? `DDO (Office Master) (${checked} of ${total} Selected)`
-      : 'DDO (Office Master) (None)';
-  }
-}
+  updateTeDdoSummaryText(allDdos.length);
 
-  updateTeDdoSummary();
-
-// Populate Function Head / HOA Checked Listbox
   const hoaDescMap = getHoaDescriptionMap();
   const allHoas = [...hoaDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  if (!reconHoaInitialized && allHoas.length) {
-    selectedReconHoas = new Set(allHoas.map(([h]) => h));
-    reconHoaInitialized = true;
-  } else if (allHoas.length) {
-    allHoas.forEach(([h]) => { if (!selectedReconHoas.size) selectedReconHoas.add(h); });
+  if (allHoas.length) {
+    if (!reconHoaInitialized || !selectedReconHoas.size) {
+      selectedReconHoas = new Set(allHoas.map(([h]) => h));
+      reconHoaInitialized = true;
+    } else {
+      allHoas.forEach(([h]) => selectedReconHoas.add(h));
+    }
   }
-
   const checklist = $('teHoaChecklist');
   if (checklist) {
     checklist.innerHTML = allHoas.length ? allHoas.map(([hoa, desc]) => {
-      const checked = !selectedReconHoas.size ? false : selectedReconHoas.has(hoa);
+      const checked = selectedReconHoas.has(hoa);
       return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
         <input type="checkbox" name="teHoaChk" value="${escapeMonthlyReportHtml(hoa)}" ${checked ? 'checked' : ''} onchange="onTeHoaCheckboxChange()" class="mt-0.5 accent-postRed-600">
         <span><strong class="font-mono text-postRed-900">${escapeMonthlyReportHtml(hoa)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(desc || 'No Description')}</span></span>
@@ -22501,19 +22578,20 @@ function updateTeDdoSummary() {
   }
   updateTeHoaSummaryText(allHoas.length);
 
-  // Populate GL Code + Account Code Description Checked Listbox
   const glDescMap = getGlDescriptionMap();
   const allGls = [...glDescMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  if (!reconGlInitialized && allGls.length) {
-    selectedReconGls = new Set(allGls.map(([g]) => g));
-    reconGlInitialized = true;
-  } else if (allGls.length) {
-    allGls.forEach(([g]) => { if (!selectedReconGls.size) selectedReconGls.add(g); });
+  if (allGls.length) {
+    if (!reconGlInitialized || !selectedReconGls.size) {
+      selectedReconGls = new Set(allGls.map(([g]) => g));
+      reconGlInitialized = true;
+    } else {
+      allGls.forEach(([g]) => selectedReconGls.add(g));
+    }
   }
   const glChecklist = $('teGlChecklist');
   if (glChecklist) {
     glChecklist.innerHTML = allGls.length ? allGls.map(([gl, desc]) => {
-      const checked = !selectedReconGls.size ? false : selectedReconGls.has(gl);
+      const checked = selectedReconGls.has(gl);
       return `<label class="flex items-start gap-1.5 py-0.5 cursor-pointer hover:bg-amber-50 rounded px-1">
         <input type="checkbox" name="teGlChk" value="${escapeMonthlyReportHtml(gl)}" ${checked ? 'checked' : ''} onchange="onTeGlCheckboxChange()" class="mt-0.5 accent-postRed-600">
         <span><strong class="font-mono text-blue-900">${escapeMonthlyReportHtml(gl)}</strong> — <span class="text-slate-700">${escapeMonthlyReportHtml(desc || 'No Description')}</span></span>
@@ -23567,6 +23645,219 @@ function renderTreasuryElekhaComparison() {
     rows = rows.filter(r => [r.ddoCode, r.ddoName, r.date, r.hoa, r.headDesc, r.teRemarksText, ...(r.suggestions || [])]
       .some(v => String(v ?? '').toLowerCase().includes(kwQuery)));
   }
+
+function monthNameToYYYYMM(monthLabel, fyLabel = '') {
+  const mStr = String(monthLabel || '').trim().toLowerCase();
+  if (!mStr) return '';
+  if (/^\d{4}-\d{2}$/.test(mStr)) return mStr;
+  const months = {
+    jan: '01', january: '01',
+    feb: '02', february: '02',
+    mar: '03', march: '03',
+    apr: '04', april: '04',
+    may: '05',
+    jun: '06', june: '06',
+    jul: '07', july: '07',
+    aug: '08', august: '08',
+    sep: '09', sept: '09', september: '09',
+    oct: '10', october: '10',
+    nov: '11', november: '11',
+    dec: '12', december: '12'
+  };
+  const tokenMatch = mStr.match(/([a-z]+)/);
+  const mm = tokenMatch ? months[tokenMatch[1]] : null;
+  if (!mm) return '';
+  const fyMatch = String(fyLabel || '').match(/(\d{4})\s*-\s*(\d{4})/);
+  if (fyMatch) {
+    const startYear = fyMatch[1];
+    const nextYear = fyMatch[2];
+    return ['01', '02', '03'].includes(mm) ? `${nextYear}-${mm}` : `${startYear}-${mm}`;
+  }
+  const yrMatch = mStr.match(/(20\d{2})/);
+  return yrMatch ? `${yrMatch[1]}-${mm}` : '';
+}
+
+function renderMonthWiseComparison(rows = []) {
+  const tbody = $('teMonthWiseBody');
+  const countEl = $('teMonthWiseCount');
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const mMap = new Map();
+
+  (rows || []).forEach(r => {
+    const dt = String(r.date || '');
+    const ym = (dt && dt !== 'UNSPECIFIED_DATE' && dt.length >= 7) ? dt.slice(0, 7) : 'UNSPECIFIED';
+    const key = `${ym}|${r.ddoCode}|${r.hoa}`;
+    if (!mMap.has(key)) {
+      mMap.set(key, {
+        month: ym,
+        ddoCode: r.ddoCode,
+        ddoName: r.ddoName || r.ddoCode,
+        hoa: r.hoa,
+        headDesc: r.headDesc || '',
+        treasuryAmount: 0,
+        elekhaAmount: 0,
+        nullifiedAmt: 0
+      });
+    }
+    const item = mMap.get(key);
+    item.treasuryAmount += Number(r.treasuryAmount) || 0;
+    item.elekhaAmount += Number(r.elekhaAmount) || 0;
+    item.nullifiedAmt += Number(r.nullifiedAmt) || 0;
+  });
+
+  const mRows = [...mMap.values()].map(item => {
+    const rawDiff = Number((item.treasuryAmount - item.elekhaAmount).toFixed(2));
+    const nullifiedAmt = Number((item.nullifiedAmt || 0).toFixed(2));
+    const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
+    return { ...item, rawDiff, nullifiedAmt, pendingNetDiff };
+  }).sort((a, b) => a.month.localeCompare(b.month) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa));
+
+  reconMonthWiseViewRows = mRows;
+  if (countEl) countEl.innerText = mRows.length.toLocaleString('en-IN');
+  if (!tbody) return;
+
+  if (!mRows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">No month-wise records for selected filters.</td></tr>';
+    return;
+  }
+
+  const tot = mRows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount,
+    el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff,
+    nul: s.nul + r.nullifiedAmt,
+    net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+  tbody.innerHTML = mRows.map(r => {
+    const hasDiff = Math.abs(r.pendingNetDiff) >= 0.01;
+    return `<tr class="${hasDiff ? 'bg-rose-50/40' : 'hover:bg-teal-50/40'}">
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.month)}</td>
+      <td class="p-1.5 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.hoa)}</td>
+      <td class="p-1.5">${esc(r.headDesc || '-')}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
+      <td class="p-1.5 text-right font-mono text-blue-900 font-bold">${money(r.elekhaAmount)}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.rawDiff)}</td>
+      <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
+      <td class="p-1.5 text-right font-mono font-extrabold ${hasDiff ? 'text-rose-700' : 'text-emerald-700'}">${money(r.pendingNetDiff)}</td>
+    </tr>`;
+  }).join('') + `<tr class="bg-teal-100 font-extrabold border-t-2 border-teal-400">
+    <td colspan="4" class="p-1.5 text-right">MONTH-WISE GRAND TOTAL (${mRows.length} rows)</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
+  </tr>`;
+}
+
+function renderAcctMonthWiseComparison(acctTreasury = [], acctElekha = [], hoaDescMap = new Map(), dateFrom = '', dateTo = '') {
+  const tbody = $('teAcctMonthBody');
+  const countEl = $('teAcctMonthCount');
+  const bannerEl = $('teAcctMonthBanner');
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const map = new Map();
+  const ensureRow = (acctKey, acctLabel, ddoCode, ddoName, hoa, desc = '') => {
+    const key = `${acctKey}|${ddoCode}|${hoa}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        acctKey,
+        acctLabel,
+        ddoCode,
+        ddoName: ddoName || ddoCode,
+        hoa,
+        headDesc: hoaDescMap.get(hoa) || desc || '',
+        treasuryAmount: 0,
+        elekhaAmount: 0,
+        nullifiedAmt: 0
+      });
+    }
+    const item = map.get(key);
+    if (!item.headDesc && (hoaDescMap.get(hoa) || desc)) item.headDesc = hoaDescMap.get(hoa) || desc;
+    return item;
+  };
+
+  (acctElekha || []).forEach(r => {
+    const ym = r.acctMonthYm || (r.fromDate && r.fromDate.length >= 7 ? r.fromDate.slice(0, 7) : 'UNSPECIFIED');
+    if (dateFrom && ym !== 'UNSPECIFIED' && `${ym}-01` < dateFrom.slice(0, 7) + '-01') return;
+    if (dateTo && ym !== 'UNSPECIFIED' && ym > dateTo.slice(0, 7)) return;
+    const label = [r.accountingMonth || ym, r.financialYear ? `(${r.financialYear})` : ''].filter(Boolean).join(' ');
+    const item = ensureRow(ym, label, r._ddoCode, r.ddoName, r._normHoa, r.functionHeadDesc);
+    item.elekhaAmount += Number(r.expenditure) || 0;
+  });
+
+  (acctTreasury || []).forEach(r => {
+    const dt = r._reconDate;
+    const ym = (dt && dt !== 'UNSPECIFIED_DATE' && dt.length >= 7) ? dt.slice(0, 7) : 'UNSPECIFIED';
+    if (dateFrom && dt !== 'UNSPECIFIED_DATE' && dt < dateFrom) return;
+    if (dateTo && dt !== 'UNSPECIFIED_DATE' && dt > dateTo) return;
+    const label = reconElekhaMeta.financialYear ? `${ym} (${reconElekhaMeta.financialYear})` : ym;
+    const item = ensureRow(ym, label, r._ddoCode, r._ddoName, r._normHoa, r.accountDescription);
+    item.treasuryAmount += Number(r._signedAmt) || 0;
+  });
+
+  const rows = [...map.values()].map(item => {
+    const rawDiff = Number((item.treasuryAmount - item.elekhaAmount).toFixed(2));
+    const nullifiedAmt = Number((item.nullifiedAmt || 0).toFixed(2));
+    const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
+    return { ...item, rawDiff, nullifiedAmt, pendingNetDiff };
+  }).sort((a, b) => a.acctKey.localeCompare(b.acctKey) || a.ddoCode.localeCompare(b.ddoCode) || a.hoa.localeCompare(b.hoa));
+
+  reconAcctMonthWiseViewRows = rows;
+  if (countEl) countEl.innerText = rows.length.toLocaleString('en-IN');
+  if (bannerEl) {
+    const metaBits = [
+      reconElekhaMeta.ddoCode ? `DDO: ${reconElekhaMeta.ddoCode}${reconElekhaMeta.ddoName ? ` (${reconElekhaMeta.ddoName})` : ''}` : '',
+      reconElekhaMeta.accountingMonth ? `Accounting Month: ${reconElekhaMeta.accountingMonth}` : '',
+      reconElekhaMeta.financialYear ? `FY: ${reconElekhaMeta.financialYear}` : ''
+    ].filter(Boolean);
+    bannerEl.innerText = metaBits.length
+      ? `${metaBits.join(' | ')} — Matches eLekha by Accounting Month and compares against Treasury & TE.`
+      : 'Matches eLekha rows by Accounting Month and compares against Treasury & TE.';
+  }
+
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">Import eLekha and Treasury/TE files to view Accounting Month Wise Reconciliation.</td></tr>';
+    return;
+  }
+
+  const tot = rows.reduce((s, r) => ({
+    tr: s.tr + r.treasuryAmount,
+    el: s.el + r.elekhaAmount,
+    raw: s.raw + r.rawDiff,
+    nul: s.nul + r.nullifiedAmt,
+    net: s.net + r.pendingNetDiff
+  }), { tr: 0, el: 0, raw: 0, nul: 0, net: 0 });
+
+  tbody.innerHTML = rows.map(r => {
+    const tallied = Math.abs(r.pendingNetDiff) < 0.01;
+    return `<tr class="${tallied ? 'hover:bg-amber-50/40' : 'bg-rose-50/40'}">
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.acctLabel)}</td>
+      <td class="p-1.5 font-semibold"><span class="font-mono text-postRed-800">${esc(r.ddoCode)}</span> - ${esc(r.ddoName)}</td>
+      <td class="p-1.5 font-mono font-bold whitespace-nowrap">${esc(r.hoa)}</td>
+      <td class="p-1.5">${esc(r.headDesc || '-')}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.treasuryAmount)}</td>
+      <td class="p-1.5 text-right font-mono text-blue-900 font-bold">${money(r.elekhaAmount)}</td>
+      <td class="p-1.5 text-right font-mono font-bold">${money(r.rawDiff)}</td>
+      <td class="p-1.5 text-right font-mono text-emerald-800">${money(r.nullifiedAmt)}</td>
+      <td class="p-1.5 text-right font-mono font-extrabold ${tallied ? 'text-emerald-700' : 'text-rose-700'}">${money(r.pendingNetDiff)}</td>
+      <td class="p-1.5 text-center font-bold whitespace-nowrap">${tallied ? '<span class="text-emerald-700">✓ Tallied</span>' : '<span class="text-rose-700">Diff</span>'}</td>
+    </tr>`;
+  }).join('') + `<tr class="bg-amber-100 font-extrabold border-t-2 border-amber-400">
+    <td colspan="4" class="p-1.5 text-right">ACCOUNTING MONTH TOTAL (${rows.length} rows)</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.tr)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.el)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.raw)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.nul)}</td>
+    <td class="p-1.5 text-right font-mono">${money(tot.net)}</td>
+    <td class="p-1.5"></td>
+  </tr>`;
+}
 
   rows.sort((a, b) => a.ddoCode.localeCompare(b.ddoCode) || a.date.localeCompare(b.date) || a.hoa.localeCompare(b.hoa));
   reconLatestViewRows = rows;
