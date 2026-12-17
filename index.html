@@ -21658,15 +21658,27 @@ function parseElekhaCsvOrSheet(rows, fileName) {
 }
 
 function getTreasuryDedupeKey(r) {
+  // Include all columns of a row (plus treasury_tran_id, source_tran_id, counts, amounts, remarks)
+  // so multiple distinct transactions sharing a single source_tran_id are preserved,
+  // while exact duplicate rows are skipped/replaced on re-import.
   return [
     String(r.postingDate || '').trim(),
     String(r.sourceDate || '').trim(),
     String(r.receiptType || '').trim().toUpperCase(),
-    String(r.officeId || r.officeName || '').trim().toUpperCase(),
+    String(r.officeId || '').trim().toUpperCase(),
+    String(r.officeName || '').trim().toUpperCase(),
     String(r.glCode || '').trim(),
+    String(r.accountDescription || '').trim(),
     String(normalizeHoa13Or15(r.hoa) || r.hoa || '').trim(),
-    String(r.treasuryTranId || r.sourceTranId || '').trim(),
-    Number(r.totalAmount || 0).toFixed(2)
+    String(r.treasuryTranId || '').trim(),
+    String(r.sourceTranId || '').trim(),
+    Number(r.digitalCount || 0),
+    Number(r.digitalAmount || 0).toFixed(2),
+    Number(r.nonDigitalCount || 0),
+    Number(r.nonDigitalAmount || 0).toFixed(2),
+    Number(r.totalTxns || 0),
+    Number(r.totalAmount || 0).toFixed(2),
+    String(r.remarks || '').trim()
   ].join('||');
 }
 
