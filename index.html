@@ -5392,11 +5392,14 @@ function showTab(tabName) {
     switchClaimsSubView(currentClaimsSubTab || 'track');
   }
 
-  // 4b. Activate the Reconciliation Hub without auto-loading large local/DB datasets on tab open
+  // 4b. Activate the Reconciliation Hub and restore persisted local rows once on first open/refresh
   if (tabName === 'reconHub') {
     switchReconSubView(currentReconSubTab || 'comparison');
     if (typeof populateReconDbDdoDropdown === 'function') populateReconDbDdoDropdown();
-    if ($('reconStatusBanner')) {
+    if (!reconDataRestoredOnce && typeof loadReconLocalData === 'function') {
+      reconDataRestoredOnce = true;
+      loadReconLocalData('both');
+    } else if ($('reconStatusBanner') && !reconTreasuryLocalRows.length && !reconTeLocalRows.length && !reconElekhaLocalRows.length) {
       $('reconStatusBanner').innerText = 'Reconciliation ready. Click "🔄 Local" to load local browser rows, or choose a DDO and click "☁️ Load DB" to fetch from Supabase.';
     }
   }
@@ -21167,6 +21170,7 @@ function printUniqueLotAccounts() {
 let reconTreasuryLocalRows = [];
 let reconElekhaLocalRows = [];
 let reconNullifications = {};
+let reconDataRestoredOnce = false;
 let reconLatestViewRows = [];
 let selectedReconHoas = new Set();
 let reconHoaInitialized = false;
@@ -21751,11 +21755,9 @@ async function loadReconLocalData(target = 'both', msg = '') {
     return;
   }
 
-  setTimeout(() => {
-    if (seq !== reconLocalLoadSeq) return;
-    populateTeFiltersAndHoaDescriptions();
-    renderTreasuryElekhaComparison();
-  }, 0);
+  if (seq !== reconLocalLoadSeq) return;
+  populateTeFiltersAndHoaDescriptions();
+  renderTreasuryElekhaComparison();
 }
 
 async function saveReconTeToDb() {
@@ -22447,7 +22449,11 @@ function populateTeFiltersAndHoaDescriptions() {
     selectedReconDdos = new Set(allDdos.map(([c]) => c));
     reconDdoInitialized = true;
   } else if (allDdos.length) {
-    allDdos.forEach(([c]) => { if (!selectedReconDdos.size) selectedReconDdos.add(c); });
+    if (!selectedReconDdos.size) {
+      selectedReconDdos = new Set(allDdos.map(([c]) => c));
+    } else {
+      allDdos.forEach(([c]) => selectedReconDdos.add(c));
+    }
   }
   const ddoChecklist = $('teDdoChecklist');
   if (ddoChecklist) {
