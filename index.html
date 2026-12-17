@@ -1319,25 +1319,40 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
           </div>
 
           <section id="treasuryElekhaSection" class="border-2 border-postRed-200 rounded-xl overflow-hidden bg-white">
-            <div class="p-3 bg-postRed-50 border-b border-postRed-200 flex justify-between items-center flex-wrap gap-2">
-              <div>
-                <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury &amp; Transfer Entry (TE) vs. eLekha Reconciliation</h3>
-                <p class="text-[11px] text-slate-600">Local-first reconciliation by DDO (mapped via Office Master), Posting / From Date, Src / Txn Date, and 13/15-digit Function Head (HOA).</p>
-              </div>
-              <div class="flex items-center gap-1.5 flex-wrap text-xs">
-                <input type="file" id="reconTreasuryFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTreasuryFiles(event)">
-                <input type="file" id="reconTreasuryFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTreasuryFiles(event)">
-                <input type="file" id="reconElekhaFilesInput" accept=".xlsx,.xls,.csv" multiple class="hidden" onchange="importReconElekhaFiles(event)">
-                <input type="file" id="reconElekhaFolderInput" accept=".xlsx,.xls,.csv" multiple webkitdirectory directory class="hidden" onchange="importReconElekhaFiles(event)">
-                <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
-                <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
+            <div class="p-3 bg-postRed-50 border-b border-postRed-200 space-y-2">
+              <div class="flex justify-between items-center flex-wrap gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury &amp; Transfer Entry (TE) vs. eLekha Reconciliation</h3>
+                  <p class="text-[11px] text-slate-600">Unified Data Upload Hub (auto-deduplicated/replaced on re-import) with local SQLite &amp; explicit Sync to Supabase.</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap text-xs bg-white border border-postRed-200 rounded-lg p-1.5 shadow-2xs">
+                  <span class="font-bold text-postRed-900 px-1">📤 Upload Hub:</span>
+                  <input type="file" id="reconTreasuryFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTreasuryFiles(event)">
+                  <input type="file" id="reconTreasuryFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTreasuryFiles(event)">
+                  <input type="file" id="reconElekhaFilesInput" accept=".xlsx,.xls,.csv" multiple class="hidden" onchange="importReconElekhaFiles(event)">
+                  <input type="file" id="reconElekhaFolderInput" accept=".xlsx,.xls,.csv" multiple webkitdirectory directory class="hidden" onchange="importReconElekhaFiles(event)">
+                  <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
+                  <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
 
-                <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Treasury Files</button>
-                <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
-                <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 Transfer Entry (TE) Files</button>
-                <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 TE Folder</button>
-                <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📥 eLekha Files</button>
-                <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
+                  <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 Treasury Files</button>
+                  <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
+                  <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 TE Files</button>
+                  <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 TE Folder</button>
+                  <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 eLekha Files</button>
+                  <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
+                </div>
+              </div>
+
+              <!-- UPLOAD PROGRESS & COMPLETION REPORT BANNER -->
+              <div id="reconUploadProgressBox" class="hidden rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs space-y-1">
+                <div class="flex items-center justify-between font-bold text-blue-950">
+                  <span id="reconUploadProgressTitle">Upload Status</span>
+                  <span id="reconUploadProgressPct" class="font-mono text-blue-700">100%</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                  <div id="reconUploadProgressBar" class="bg-emerald-600 h-1.5 rounded-full transition-all duration-150" style="width: 100%"></div>
+                </div>
+                <div id="reconUploadCompletionReport" class="text-[11px] font-mono text-slate-700">Ready.</div>
               </div>
             </div>
 
@@ -1747,7 +1762,25 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
               <div id="reconSubViewDayTreasury" class="recon-sub-view hidden border border-blue-200 rounded-lg overflow-hidden bg-white">
                 <div class="bg-blue-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center flex-wrap gap-1.5">
                   <span>🏦 Day-Wise Treasury &amp; TE Listing (<span id="teDayTreasuryCount">0</span> rows)</span>
-                  <div class="flex gap-1.5 flex-wrap">
+                  <div class="flex gap-1.5 flex-wrap items-center">
+                    <label class="inline-flex items-center gap-1 bg-blue-900 px-2 py-0.5 rounded text-[11px]">
+                      <span>Post Months:</span>
+                      <select id="tePostMonthMultiSelect" multiple size="1" onchange="renderTreasuryElekhaComparison()" class="text-slate-900 bg-white rounded px-1 text-[10px] font-mono">
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 bg-blue-900 px-2 py-0.5 rounded text-[11px]">
+                      <span>Post Dates:</span>
+                      <select id="tePostDateMultiSelect" multiple size="1" onchange="renderTreasuryElekhaComparison()" class="text-slate-900 bg-white rounded px-1 text-[10px] font-mono">
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 bg-blue-900 px-2 py-0.5 rounded text-[11px]">
+                      <span>Sort:</span>
+                      <select id="teDaySortSelect" onchange="renderTreasuryElekhaComparison()" class="text-slate-900 bg-white rounded px-1 text-[10px] font-bold">
+                        <option value="post_date">Posting / Created Date</option>
+                        <option value="src_date">Src / Txn Date</option>
+                        <option value="amt_desc">Amount (High → Low)</option>
+                      </select>
+                    </label>
                     <label class="inline-flex items-center gap-1 bg-blue-900 px-2 py-0.5 rounded text-[11px] cursor-pointer">
                       <input type="checkbox" id="teOnlyFilterChk" onchange="renderTreasuryElekhaComparison()" class="accent-amber-400">
                       <span>TE Entries Only</span>
@@ -21624,6 +21657,59 @@ function parseElekhaCsvOrSheet(rows, fileName) {
   return parsedRows;
 }
 
+function getTreasuryDedupeKey(r) {
+  return [
+    String(r.postingDate || '').trim(),
+    String(r.sourceDate || '').trim(),
+    String(r.receiptType || '').trim().toUpperCase(),
+    String(r.officeId || r.officeName || '').trim().toUpperCase(),
+    String(r.glCode || '').trim(),
+    String(normalizeHoa13Or15(r.hoa) || r.hoa || '').trim(),
+    String(r.treasuryTranId || r.sourceTranId || '').trim(),
+    Number(r.totalAmount || 0).toFixed(2)
+  ].join('||');
+}
+
+function getTeDedupeKey(r) {
+  return [
+    String(r.transactionId || '').trim(),
+    String(r.transactionDate || '').trim(),
+    String(r.createdDate || '').trim(),
+    String(r.ddoCode || '').trim(),
+    String(r.accountCode || '').trim(),
+    String(r.transferType || r.receiptType || '').trim().toUpperCase(),
+    Number(r.transferAmount ?? r.totalAmount ?? 0).toFixed(2)
+  ].join('||');
+}
+
+function getElekhaDedupeKey(r) {
+  return [
+    String(r.ddoCode || '').trim(),
+    String(r.fromDate || '').trim(),
+    String(r.toDate || '').trim(),
+    String(r.accountingMonth || '').trim(),
+    String(r.financialYear || '').trim(),
+    String(normalizeHoa13Or15(r.hoa) || r.hoa || '').trim(),
+    Number(r.expenditure || 0).toFixed(2),
+    Number(r.balance || 0).toFixed(2)
+  ].join('||');
+}
+
+function showReconUploadProgress(title, current, total, reportText = '') {
+  const box = $('reconUploadProgressBox');
+  if (!box) return;
+  box.classList.remove('hidden');
+  if ($('reconUploadProgressTitle')) $('reconUploadProgressTitle').innerText = title;
+  if ($('reconUploadProgressPct')) {
+    const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 100;
+    $('reconUploadProgressPct').innerText = `${pct}% (${current}/${total})`;
+    if ($('reconUploadProgressBar')) $('reconUploadProgressBar').style.width = `${pct}%`;
+  }
+  if ($('reconUploadCompletionReport') && reportText) {
+    $('reconUploadCompletionReport').innerText = reportText;
+  }
+}
+
 async function importReconTreasuryFiles(event) {
   const files = Array.from(event.target.files || []).filter(f => /\.(xlsx|xls|csv|html|htm)$/i.test(f.name));
   if (!files.length) return;
@@ -21631,7 +21717,9 @@ async function importReconTreasuryFiles(event) {
   const parsed = [];
   const errs = [];
 
-  for (const file of files) {
+  for (let idx = 0; idx < files.length; idx++) {
+    const file = files[idx];
+    showReconUploadProgress('Importing Treasury Files...', idx + 1, files.length, `Processing ${file.name}...`);
     try {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
@@ -21655,8 +21743,31 @@ async function importReconTreasuryFiles(event) {
   }
 
   if (parsed.length) {
-    await putReconStore('treasury', parsed, false);
-    await loadReconLocalData('treasury', `${parsed.length.toLocaleString('en-IN')} local Treasury row(s) saved.`);
+    const existing = reconTreasuryLocalRows.length ? reconTreasuryLocalRows : await getAllReconStore('treasury');
+    const byKey = new Map();
+    let replacedCount = 0;
+    let addedCount = 0;
+    (existing || []).forEach(row => {
+      byKey.set(getTreasuryDedupeKey(row), row);
+    });
+    parsed.forEach(newRow => {
+      const dk = getTreasuryDedupeKey(newRow);
+      if (byKey.has(dk)) {
+        const prev = byKey.get(dk);
+        byKey.set(dk, { ...newRow, localKey: prev.localKey || newRow.localKey });
+        replacedCount++;
+      } else {
+        byKey.set(dk, newRow);
+        addedCount++;
+      }
+    });
+    const dedupedList = [...byKey.values()];
+    await putReconStore('treasury', dedupedList, true);
+    const summary = `Treasury Import Complete — Files: ${files.length}, Parsed: ${parsed.length}, Added: ${addedCount}, Replaced/Updated (No Duplicates): ${replacedCount}, Total Active: ${dedupedList.length}${errs.length ? `, Errors: ${errs.length}` : ''}`;
+    showReconUploadProgress('Treasury Import Complete', files.length, files.length, summary);
+    await loadReconLocalData('treasury', summary);
+  } else {
+    showReconUploadProgress('Treasury Import Finished', files.length, files.length, `No valid Treasury rows parsed from ${files.length} file(s).`);
   }
   if (errs.length) alert(`Some Treasury files failed:\n${errs.join('\n')}`);
   event.target.value = '';
@@ -21669,7 +21780,9 @@ async function importReconTeFiles(event) {
   const parsed = [];
   const errs = [];
 
-  for (const file of files) {
+  for (let idx = 0; idx < files.length; idx++) {
+    const file = files[idx];
+    showReconUploadProgress('Importing Transfer Entry (TE) Files...', idx + 1, files.length, `Processing ${file.name}...`);
     try {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
@@ -21693,8 +21806,35 @@ async function importReconTeFiles(event) {
   }
 
   if (parsed.length) {
-    await putReconStore('te', parsed, false);
-    await loadReconLocalData('te', `${parsed.length.toLocaleString('en-IN')} local Transfer Entry (TE) row(s) saved with contra remarks mapped.`);
+    const existing = reconTeLocalRows.length ? reconTeLocalRows : await getAllReconStore('te');
+    const byKey = new Map();
+    let replacedCount = 0;
+    let addedCount = 0;
+    (existing || []).forEach(row => {
+      byKey.set(getTeDedupeKey(row), row);
+    });
+    parsed.forEach(newRow => {
+      const dk = getTeDedupeKey(newRow);
+      if (byKey.has(dk)) {
+        const prev = byKey.get(dk);
+        byKey.set(dk, {
+          ...newRow,
+          localKey: prev.localKey || newRow.localKey,
+          approvalStatus: prev.approvalStatus === 'REFLECTED_IN_ELEKHA' ? prev.approvalStatus : newRow.approvalStatus
+        });
+        replacedCount++;
+      } else {
+        byKey.set(dk, newRow);
+        addedCount++;
+      }
+    });
+    const dedupedList = [...byKey.values()];
+    await putReconStore('te', dedupedList, true);
+    const summary = `TE Import Complete — Files: ${files.length}, Parsed: ${parsed.length}, Added: ${addedCount}, Replaced/Updated (No Duplicates): ${replacedCount}, Total Active: ${dedupedList.length}${errs.length ? `, Errors: ${errs.length}` : ''}`;
+    showReconUploadProgress('TE Import Complete', files.length, files.length, summary);
+    await loadReconLocalData('te', summary);
+  } else {
+    showReconUploadProgress('TE Import Finished', files.length, files.length, `No valid TE rows parsed from ${files.length} file(s).`);
   }
   if (errs.length) alert(`Some Transfer Entry files failed:\n${errs.join('\n')}`);
   event.target.value = '';
@@ -21707,7 +21847,9 @@ async function importReconElekhaFiles(event) {
   const parsed = [];
   const errs = [];
 
-  for (const file of files) {
+  for (let idx = 0; idx < files.length; idx++) {
+    const file = files[idx];
+    showReconUploadProgress('Importing eLekha Files...', idx + 1, files.length, `Processing ${file.name}...`);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const wb = XLSX.read(bytes, { type: 'array', cellDates: true, raw: true });
@@ -21727,8 +21869,31 @@ async function importReconElekhaFiles(event) {
   }
 
   if (parsed.length) {
-    await putReconStore('elekha', parsed, false);
-    await loadReconLocalData('elekha', `${parsed.length.toLocaleString('en-IN')} local eLekha row(s) saved.`);
+    const existing = reconElekhaLocalRows.length ? reconElekhaLocalRows : await getAllReconStore('elekha');
+    const byKey = new Map();
+    let replacedCount = 0;
+    let addedCount = 0;
+    (existing || []).forEach(row => {
+      byKey.set(getElekhaDedupeKey(row), row);
+    });
+    parsed.forEach(newRow => {
+      const dk = getElekhaDedupeKey(newRow);
+      if (byKey.has(dk)) {
+        const prev = byKey.get(dk);
+        byKey.set(dk, { ...newRow, localKey: prev.localKey || newRow.localKey });
+        replacedCount++;
+      } else {
+        byKey.set(dk, newRow);
+        addedCount++;
+      }
+    });
+    const dedupedList = [...byKey.values()];
+    await putReconStore('elekha', dedupedList, true);
+    const summary = `eLekha Import Complete — Files: ${files.length}, Parsed: ${parsed.length}, Added: ${addedCount}, Replaced/Updated (No Duplicates): ${replacedCount}, Total Active: ${dedupedList.length}${errs.length ? `, Errors: ${errs.length}` : ''}`;
+    showReconUploadProgress('eLekha Import Complete', files.length, files.length, summary);
+    await loadReconLocalData('elekha', summary);
+  } else {
+    showReconUploadProgress('eLekha Import Finished', files.length, files.length, `No valid eLekha rows parsed from ${files.length} file(s).`);
   }
   if (errs.length) alert(`Some eLekha files failed:\n${errs.join('\n')}`);
   event.target.value = '';
@@ -23375,13 +23540,39 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
   const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const teOnly = Boolean($('teOnlyFilterChk')?.checked);
 
+  const selPostMonths = new Set(Array.from($('tePostMonthMultiSelect')?.selectedOptions || []).map(o => o.value).filter(Boolean));
+  const selPostDates = new Set(Array.from($('tePostDateMultiSelect')?.selectedOptions || []).map(o => o.value).filter(Boolean));
+  const daySortBy = $('teDaySortSelect')?.value || 'post_date';
+
+  if ($('tePostMonthMultiSelect')) {
+    const prevM = new Set(Array.from($('tePostMonthMultiSelect').selectedOptions).map(o => o.value));
+    const allM = [...new Set(filteredTreasury.map(r => String(r._postingDate || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+    $('tePostMonthMultiSelect').innerHTML = allM.map(m => `<option value="${esc(m)}" ${prevM.has(m) ? 'selected' : ''}>${esc(m)}</option>`).join('');
+  }
+  if ($('tePostDateMultiSelect')) {
+    const prevD = new Set(Array.from($('tePostDateMultiSelect').selectedOptions).map(o => o.value));
+    const allD = [...new Set(filteredTreasury.map(r => String(r._postingDate || '').trim()).filter(Boolean))].sort();
+    $('tePostDateMultiSelect').innerHTML = allD.map(d => `<option value="${esc(d)}" ${prevD.has(d) ? 'selected' : ''}>${esc(d)}</option>`).join('');
+  }
+
   const tSorted = [...filteredTreasury]
-    .filter(r => !teOnly || r._dataSource === 'TE')
-    .sort((a, b) =>
-      (a._reconDate || '').localeCompare(b._reconDate || '') ||
-      (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
-      (a.glCode || '').localeCompare(b.glCode || '')
-    );
+    .filter(r => {
+      if (teOnly && r._dataSource !== 'TE') return false;
+      if (selPostMonths.size > 0 && !selPostMonths.has(String(r._postingDate || '').slice(0, 7))) return false;
+      if (selPostDates.size > 0 && !selPostDates.has(String(r._postingDate || '').trim())) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (daySortBy === 'src_date') {
+        return (a._srcTxnDate || '').localeCompare(b._srcTxnDate || '') || (a._postingDate || '').localeCompare(b._postingDate || '');
+      }
+      if (daySortBy === 'amt_desc') {
+        return (Number(b._signedAmt) || 0) - (Number(a._signedAmt) || 0);
+      }
+      return (a._postingDate || '').localeCompare(b._postingDate || '') ||
+        (a._ddoCode || '').localeCompare(b._ddoCode || '') ||
+        (a.glCode || '').localeCompare(b.glCode || '');
+    });
   if ($('teDayTreasuryCount')) $('teDayTreasuryCount').innerText = tSorted.length.toLocaleString('en-IN');
   const tBody = $('teDayWiseTreasuryBody');
   if (tBody) {
@@ -23403,18 +23594,19 @@ function renderDayWiseSeparateTables(filteredTreasury, filteredElekha) {
         const pairedBadge = isPaired
           ? '<span class="inline-block mr-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[9.5px]">✓ Reflected in eLekha</span>'
           : '';
-        return `<tr class="${isPaired ? 'bg-emerald-50/50' : (isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40'))}">
+                const strikeCls = isPaired ? 'line-through text-teal-900 opacity-85' : '';
+        return `<tr class="${isPaired ? 'bg-teal-100/70 border-l-4 border-teal-700' : (isPay ? 'bg-rose-50/40' : (isTe ? 'bg-amber-50/40' : 'hover:bg-blue-50/40'))}">
           <td class="p-1.5 text-center">${chkCell}</td>
-          <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._postingDate || '-')}</td>
-          <td class="p-1.5 font-mono whitespace-nowrap">${esc(r._srcTxnDate || '-')}</td>
-          <td class="p-1.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${isTe ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'}">${esc(r._dataSource)}</span></td>
-          <td class="p-1.5"><span class="font-mono font-bold text-blue-900">${esc(r._ddoCode)}</span> - ${esc(r.officeName || r._ddoName)}</td>
-          <td class="p-1.5 font-bold ${isPay ? 'text-rose-700' : 'text-emerald-800'}">${esc(r.receiptType || '-')}</td>
-          <td class="p-1.5 font-mono font-bold">${esc(r.glCode || '-')}</td>
-          <td class="p-1.5">${esc(r.accountDescription || '-')}</td>
-          <td class="p-1.5 font-mono">${esc(r._normHoa || r.hoa || '-')}</td>
-          <td class="p-1.5 text-right font-mono font-bold ${isPay ? 'text-rose-700' : ''}">${money(sAmt)}</td>
-          <td class="p-1.5 min-w-[260px]">${pairedBadge}${esc(remText)}</td>
+          <td class="p-1.5 font-mono whitespace-nowrap ${strikeCls}">${esc(r._postingDate || '-')}</td>
+          <td class="p-1.5 font-mono whitespace-nowrap ${strikeCls}">${esc(r._srcTxnDate || '-')}</td>
+          <td class="p-1.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${isPaired ? 'bg-teal-700 text-white' : (isTe ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900')}">${esc(r._dataSource)}</span></td>
+          <td class="p-1.5 ${strikeCls}"><span class="font-mono font-bold text-blue-900">${esc(r._ddoCode)}</span> - ${esc(r.officeName || r._ddoName)}</td>
+          <td class="p-1.5 font-bold ${strikeCls} ${isPay ? 'text-rose-700' : 'text-emerald-800'}">${esc(r.receiptType || '-')}</td>
+          <td class="p-1.5 font-mono font-bold ${strikeCls}">${esc(r.glCode || '-')}</td>
+          <td class="p-1.5 ${strikeCls}">${esc(r.accountDescription || '-')}</td>
+          <td class="p-1.5 font-mono ${strikeCls}">${esc(r._normHoa || r.hoa || '-')}</td>
+          <td class="p-1.5 text-right font-mono font-bold ${strikeCls} ${isPay ? 'text-rose-700' : ''}">${money(sAmt)}</td>
+          <td class="p-1.5 min-w-[260px] text-[10.5px]">${pairedBadge}<span class="${strikeCls}">${esc(remText)}</span></td>
         </tr>`;
       }).join('') + `<tr class="bg-blue-50 font-bold border-t-2 border-blue-300">
         <td colspan="9" class="p-1.5 text-right">SUB TOTAL (${tSorted.length} rows)</td>
@@ -24030,6 +24222,15 @@ function openReconDrilldown(side, reconKey) {
       _glLabel: String(r.glCode || 'UNSPECIFIED').trim()
     }));
 
+    if ($('ddFilterPostMonthWrap')) $('ddFilterPostMonthWrap').classList.remove('hidden');
+    if ($('ddFilterSourceWrap')) $('ddFilterSourceWrap').classList.remove('hidden');
+    if ($('ddFilterGlCodeWrap')) $('ddFilterGlCodeWrap').classList.remove('hidden');
+    if ($('ddFilterPostMonth')) {
+      const months = [...new Set(matched.map(r => String(r._postingDate || r._reconDate || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+      $('ddFilterPostMonth').innerHTML = '<option value="">All Months</option>' + months.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+      $('ddFilterPostMonth').value = '';
+    }
+    if ($('ddFilterSource')) $('ddFilterSource').value = '';
     const offices = [...new Set(matched.map(r => r._officeLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const glCodes = [...new Set(matched.map(r => r._glLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     if (offSelect) {
@@ -24082,6 +24283,9 @@ function openReconDrilldown(side, reconKey) {
     renderReconDrilldownRowTable();
   } else {
     if (glBox) glBox.classList.add('hidden');
+    if ($('ddFilterGlCodeWrap')) $('ddFilterGlCodeWrap').classList.add('hidden');
+    if ($('ddFilterSourceWrap')) $('ddFilterSourceWrap').classList.add('hidden');
+    if ($('ddFilterPostMonthWrap')) $('ddFilterPostMonthWrap').classList.remove('hidden');
     const matched = reconElekhaLocalRows.filter(r => {
       const dc = String(r.ddoCode || 'UNMAPPED').trim();
       const dt = r.fromDate || r.toDate || 'UNSPECIFIED_DATE';
@@ -24089,9 +24293,15 @@ function openReconDrilldown(side, reconKey) {
       return dc === ddoCode && dt === date && h === hoa;
     }).map(r => ({
       ...r,
+      _postingDate: r.fromDate || r.toDate || '',
       _officeLabel: `${String(r.ddoCode || 'UNMAPPED').trim()}${r.ddoName ? ` - ${r.ddoName}` : ''}`,
-      _glLabel: String(r.objectHead || r.category || r.hoa || '').trim()
+      _glLabel: String(normalizeHoa13Or15(r.hoa) || r.hoa || '').trim()
     }));
+    if ($('ddFilterPostMonth')) {
+      const months = [...new Set(matched.map(r => String(r.fromDate || r.toDate || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+      $('ddFilterPostMonth').innerHTML = '<option value="">All Months</option>' + months.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+      $('ddFilterPostMonth').value = '';
+    }
 
     const offices = [...new Set(matched.map(r => r._officeLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const glCodes = [...new Set(matched.map(r => r._glLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -24137,12 +24347,19 @@ function renderReconDrilldownRowTable() {
   const selOffice = $('ddFilterOffice')?.value || '';
   const selGl = $('ddFilterGlCode')?.value || '';
 
+  const selMonth = $('ddFilterPostMonth')?.value || '';
+  const selSource = $('ddFilterSource')?.value || '';
   const amtQuery = String($('ddSearchAmount')?.value || '').replace(/[₹$€,\s]/g, '').trim().toLowerCase();
   const sortBy = $('ddSortField')?.value || 'default';
 
   let visibleObjs = (rawObjects || []).filter(r => {
     if (selOffice && r._officeLabel !== selOffice) return false;
     if (selGl && r._glLabel !== selGl) return false;
+    if (selSource && (r._dataSource || 'Treasury') !== selSource) return false;
+    if (selMonth) {
+      const rowYm = String(r._postingDate || r._reconDate || r.fromDate || r.toDate || '').slice(0, 7);
+      if (rowYm !== selMonth) return false;
+    }
     if (amtQuery) {
       const signedVal = Number(r._signedAmt ?? r.expenditure ?? 0);
       const absVal = Math.abs(signedVal);
@@ -26159,6 +26376,34 @@ async function importReconSqliteFile(event) {
   }
 }
 
+
+async function deleteFilteredReconPeriodData() {
+  if (!isReconAdminOrSuperadmin()) return alert('Access Denied: Only Admin or Superadmin can delete records.');
+  const fromDt = ($('teDateFrom')?.value || '').trim();
+  const toDt = ($('teDateTo')?.value || '').trim();
+  const glFilter = ($('ddFilterGlCode')?.value || '').trim();
+  const hoaFilter = (selectedReconHoas && selectedReconHoas.size === 1) ? [...selectedReconHoas][0] : '';
+  const scopeMsg = `Delete local & DB Treasury/TE records matching current filters?\n• Date Range: ${fromDt || 'Any'} to ${toDt || 'Any'}\n• GL Code (drilldown): ${glFilter || 'Any'}\n• Single Selected HOA: ${hoaFilter || 'Any'}`;
+  if (!confirm(scopeMsg)) return;
+
+  const matchesPeriodOrHead = (r, dtVal) => {
+    if (fromDt && dtVal && dtVal < fromDt) return false;
+    if (toDt && dtVal && dtVal > toDt) return false;
+    if (glFilter && String(r.glCode || r.accountCode || '').trim() !== glFilter) return false;
+    if (hoaFilter) {
+      const h = normalizeHoa13Or15(r.hoa || r.accountCode || r.glCode || '');
+      if (h !== hoaFilter) return false;
+    }
+    return true;
+  };
+
+  reconTreasuryLocalRows = (reconTreasuryLocalRows || []).filter(r => !matchesPeriodOrHead(r, r.postingDate || r.sourceDate || ''));
+  reconTeLocalRows = (reconTeLocalRows || []).filter(r => !matchesPeriodOrHead(r, r.createdDate || r.transactionDate || ''));
+  await putReconStore('treasury', reconTreasuryLocalRows, true);
+  await putReconStore('te', reconTeLocalRows, true);
+  await loadReconLocalData('both', 'Deleted matching period / GL / HOA records locally. Click "☁️ Sync to Supabase" if needed.');
+}
+
 async function syncLocalSqliteToSupabase() {
   if (!currentUser?.id) return alert('Please log in before syncing to Supabase.');
   await syncWorkingArraysIntoSqlite(false);
@@ -26254,7 +26499,19 @@ window.addEventListener('DOMContentLoaded', () => {
                   <option value="">All Offices</option>
                 </select>
               </label>
-              <label class="font-bold text-slate-700">GL Code:
+              <label id="ddFilterPostMonthWrap" class="font-bold text-slate-700">Post/Created Month:
+                <select id="ddFilterPostMonth" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All Months</option>
+                </select>
+              </label>
+              <label id="ddFilterSourceWrap" class="font-bold text-slate-700">Source:
+                <select id="ddFilterSource" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="">All Sources</option>
+                  <option value="Treasury">Treasury</option>
+                  <option value="TE">TE</option>
+                </select>
+              </label>
+              <label id="ddFilterGlCodeWrap" class="font-bold text-slate-700">GL Code:
                 <select id="ddFilterGlCode" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
                   <option value="">All GL Codes</option>
                 </select>
