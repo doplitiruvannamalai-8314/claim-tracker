@@ -97,7 +97,7 @@
             <img id="loginLogoImg" src="" alt="India Post Logo" class="h-16 w-24 object-contain bg-white p-1 rounded border-2 border-postGold-500 shadow-sm">
           </div>
           <h1 class="text-lg font-extrabold text-postRed-700 uppercase tracking-tight">Krishna's Portal</h1>
-          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">--- Division</p>
+          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">TAMILNADU Circle</p>
           <div class="h-1 w-16 bg-postGold-500 mx-auto mt-1.5 rounded"></div>
         </div>
 
@@ -1308,6 +1308,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
         <div id="reconHubView" class="tab-content hidden space-y-3">
           <!-- SUB-TAB BAR (LIKE REFUND CLAIMS MANAGEMENT) -->
           <div class="flex flex-wrap items-center gap-1.5 bg-amber-50/70 p-1.5 rounded-lg border border-amber-200 w-fit">
+            <button type="button" id="reconSubBtnDataControls" onclick="switchReconSubView('dataControls')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📤 Data Upload &amp; Controls</button>
             <button type="button" id="reconSubBtnComparison" onclick="switchReconSubView('comparison')" class="px-3 py-1 text-xs font-bold rounded bg-postRed-600 text-white shadow-xs cursor-pointer">⚖️ DDO &amp; HOA Reconciliation</button>
             <button type="button" id="reconSubBtnMonthwise" onclick="switchReconSubView('monthwise')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📆 Month-Wise Treasury (+ TE) vs. eLekha</button>
             <button type="button" id="reconSubBtnAcctMonth" onclick="switchReconSubView('acctMonth')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🗓️ Accounting Month Recon (eLekha &amp; Treasury)</button>
@@ -1315,10 +1316,173 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
             <button type="button" id="reconSubBtnDayTreasury" onclick="switchReconSubView('dayTreasury')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🏦 Day-Wise Treasury &amp; TE Listing</button>
             <button type="button" id="reconSubBtnDayElekha" onclick="switchReconSubView('dayElekha')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📒 Day-Wise eLekha Data Listing</button>
             <button type="button" id="reconSubBtnDateSummary" onclick="switchReconSubView('dateSummary')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📅 Date-Wise Treasury / TE / eLekha</button>
+            <button type="button" id="reconSubBtnVerticals" onclick="switchReconSubView('verticals')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">🏢 Vertical Master &amp; Reports</button>
             <button type="button" id="reconSubBtnReports" onclick="switchReconSubView('reports')" class="px-3 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-white cursor-pointer">📊 Reconciliation &amp; Sanction Reports</button>
           </div>
 
           <section id="treasuryElekhaSection" class="border-2 border-postRed-200 rounded-xl overflow-hidden bg-white">
+            <div class="px-3 py-2 bg-postRed-50 border-b border-postRed-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="font-bold text-postRed-900 uppercase">⚖️ Treasury &amp; Transfer Entry (TE) vs. eLekha Reconciliation Dashboard</div>
+              <button type="button" onclick="switchReconSubView('dataControls')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📤 Open Data Upload &amp; Controls</button>
+            </div>
+            <div class="p-3 space-y-3">
+              <!-- VERTICAL MULTI-SELECT TALLY FILTER -->
+              <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-indigo-950">🏢 Vertical Tally Filter:</span>
+                  <details class="relative rounded border border-indigo-300 bg-white">
+                    <summary class="flex min-h-[28px] cursor-pointer list-none items-center justify-between px-2 py-1 font-semibold text-indigo-900 gap-2">
+                      <span id="reconVerticalMultiSummary" class="truncate">All Verticals (No Filter)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-indigo-200 p-2 space-y-1.5 min-w-[260px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllReconVerticals(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllReconVerticals(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="reconVerticalChecklist" class="max-h-40 overflow-y-auto border border-indigo-100 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">No verticals configured yet.</p>
+                      </div>
+                    </div>
+                  </details>
+                  <button type="button" onclick="applyVerticalPresetToRecon()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">⚡ Tally Selected Verticals</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="reconVerticalActiveHint" class="text-[10.5px] font-mono text-indigo-800">Showing all GL Codes &amp; HOAs</span>
+                  <button type="button" onclick="switchReconSubView('verticals')" class="bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-900 px-2 py-1 rounded font-bold text-[11px] cursor-pointer">⚙️ Configure Verticals</button>
+                </div>
+              </div>
+
+              <!-- SHARED FILTERS: DDO CHECKED LISTBOX, HOA CHECKED LISTBOX, GL CODE + DESC CHECKED LISTBOX, DATES, SCOPE -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
+                <!-- DDO (OFFICE MASTER) CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teDdoMultiSummary" class="truncate">DDO (Office Master) (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teDdoSearchInput" oninput="filterTeDdoChecklist()" placeholder="Search DDO Code or Name..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeDdos(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeDdos(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teDdoChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import data to populate DDOs.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- FUNCTION HEAD / HOA CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teHoaMultiSummary" class="truncate">Function Heads / HOAs (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teHoaSearchInput" oninput="filterTeHoaChecklist()" placeholder="Search HOA or Function Head Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeHoas(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeHoas(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teHoaChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import Treasury and eLekha data to populate HOAs.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- GL CODE + ACCOUNT_CODE_DESCRIPTION CHECKED LISTBOX -->
+                <div class="lg:col-span-3">
+                  <details class="relative rounded border border-slate-300 bg-white">
+                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
+                      <span id="teGlMultiSummary" class="truncate">GL Code &amp; Description (All Selected)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div class="border-t border-slate-200 p-2 space-y-1.5">
+                      <input type="search" id="teGlSearchInput" oninput="filterTeGlChecklist()" placeholder="Search GL Code or Account Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
+                      <div class="flex justify-between text-[10px]">
+                        <button type="button" onclick="setAllTeGls(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
+                        <button type="button" onclick="setAllTeGls(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
+                      </div>
+                      <div id="teGlChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
+                        <p class="text-slate-400">Import Treasury or TE data to populate GL Codes.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <div class="lg:col-span-1">
+                  <label for="teDateFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
+                  <input type="date" id="teDateFrom" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+                <div class="lg:col-span-1">
+                  <label for="teDateTo" class="block font-bold text-slate-700 mb-0.5">To Date</label>
+                  <input type="date" id="teDateTo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+                <div class="lg:col-span-1 flex gap-1">
+                  <div class="flex-1 min-w-0">
+                    <label for="teReportMode" class="block font-bold text-postRed-900 mb-0.5">Scope</label>
+                    <select id="teReportMode" onchange="renderTreasuryElekhaComparison()" class="w-full border-2 border-postGold-400 p-1.5 rounded bg-white font-bold">
+                      <option value="detailed">Detailed</option>
+                      <option value="diff_only">Diff Only</option>
+                      <option value="nullified_only">Nullified</option>
+                      <option value="pending_only">Pending</option>
+                      <option value="nullified_and_pending">Nul+Pend</option>
+                    </select>
+                  </div>
+                  <button type="button" onclick="resetTreasuryElekhaFilters()" class="self-end bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1.5 rounded font-bold cursor-pointer">Reset</button>
+                </div>
+
+                <!-- QUICK SEARCH BY AMOUNT (TE / TREASURY / ELEKHA), SPECIFIC DATE & MONTH -->
+                <div class="lg:col-span-3">
+                  <label for="teSearchAmount" class="block font-bold text-blue-950 mb-0.5">₹ Search TE / Treasury / eLekha Amount</label>
+                  <input type="text" id="teSearchAmount" oninput="renderTreasuryElekhaComparison()" placeholder="e.g. 132004 or -5244513..." class="w-full border border-blue-300 p-1.5 rounded bg-white font-mono">
+                </div>
+                <div class="lg:col-span-2">
+                  <label for="teSearchDate" class="block font-bold text-slate-700 mb-0.5">📅 Specific Date</label>
+                  <input type="date" id="teSearchDate" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+                <div class="lg:col-span-2">
+                  <label for="teSearchMonth" class="block font-bold text-slate-700 mb-0.5">🗓️ Specific Month (YYYY-MM)</label>
+                  <input type="month" id="teSearchMonth" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white font-mono">
+                </div>
+                <div class="lg:col-span-5">
+                  <label for="teSearchKeyword" class="block font-bold text-slate-700 mb-0.5">🔎 Search DDO / HOA / GL / Remarks / Tran ID</label>
+                  <input type="search" id="teSearchKeyword" oninput="renderTreasuryElekhaComparison()" placeholder="Type remarks, GL code, HOA, Tran ID..." class="w-full border border-slate-300 p-1.5 rounded bg-white">
+                </div>
+              </div>
+
+              <!-- SUMMARY CARDS -->
+              <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
+                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+                  <span class="block text-[10px] text-slate-500 font-bold uppercase">Treasury + TE Total (₹)</span>
+                  <strong id="teSumTreasury" class="text-sm text-slate-900">₹0.00</strong>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
+                  <span class="block text-[10px] text-slate-500 font-bold uppercase">eLekha Total (₹)</span>
+                  <strong id="teSumElekha" class="text-sm text-blue-900">₹0.00</strong>
+                </div>
+                <div class="border border-amber-300 rounded-lg p-2 text-center bg-amber-50/40">
+                  <span class="block text-[10px] text-amber-800 font-bold uppercase">Raw Difference (₹)</span>
+                  <strong id="teSumRawDiff" class="text-sm text-amber-900">₹0.00</strong>
+                </div>
+                <div class="border border-emerald-300 rounded-lg p-2 text-center bg-emerald-50/40">
+                  <span class="block text-[10px] text-emerald-800 font-bold uppercase">Manually Nullified (₹)</span>
+                  <strong id="teSumAdjusted" class="text-sm text-emerald-900">₹0.00</strong>
+                </div>
+                <div class="border border-rose-300 rounded-lg p-2 text-center bg-rose-50/40">
+                  <span class="block text-[10px] text-rose-800 font-bold uppercase">Pending Net Diff (₹)</span>
+                  <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
+                </div>
+              </div>
+
+                            <!-- SUB-VIEW 0: DATA UPLOAD HUB, SQLITE & DATABASE CONTROLS (SEPARATE TAB) -->
+              <div id="reconSubViewDataControls" class="recon-sub-view hidden border border-postRed-200 rounded-xl overflow-hidden bg-white">
+                
             <div class="p-3 bg-postRed-50 border-b border-postRed-200 space-y-2">
               <div class="flex justify-between items-center flex-wrap gap-2">
                 <div>
@@ -1462,130 +1626,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                 <div id="reconDbProgressSubtext" class="text-[11px] text-cyan-800">Please wait until all pages finish loading...</div>
               </div>
 
-              <!-- SHARED FILTERS: DDO CHECKED LISTBOX, HOA CHECKED LISTBOX, GL CODE + DESC CHECKED LISTBOX, DATES, SCOPE -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 items-end text-xs">
-                <!-- DDO (OFFICE MASTER) CHECKED LISTBOX -->
-                <div class="lg:col-span-3">
-                  <details class="relative rounded border border-slate-300 bg-white">
-                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
-                      <span id="teDdoMultiSummary" class="truncate">DDO (Office Master) (All Selected)</span>
-                      <span aria-hidden="true">▾</span>
-                    </summary>
-                    <div class="border-t border-slate-200 p-2 space-y-1.5">
-                      <input type="search" id="teDdoSearchInput" oninput="filterTeDdoChecklist()" placeholder="Search DDO Code or Name..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
-                      <div class="flex justify-between text-[10px]">
-                        <button type="button" onclick="setAllTeDdos(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
-                        <button type="button" onclick="setAllTeDdos(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
-                      </div>
-                      <div id="teDdoChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
-                        <p class="text-slate-400">Import data to populate DDOs.</p>
-                      </div>
-                    </div>
-                  </details>
-                </div>
-
-                <!-- FUNCTION HEAD / HOA CHECKED LISTBOX -->
-                <div class="lg:col-span-3">
-                  <details class="relative rounded border border-slate-300 bg-white">
-                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
-                      <span id="teHoaMultiSummary" class="truncate">Function Heads / HOAs (All Selected)</span>
-                      <span aria-hidden="true">▾</span>
-                    </summary>
-                    <div class="border-t border-slate-200 p-2 space-y-1.5">
-                      <input type="search" id="teHoaSearchInput" oninput="filterTeHoaChecklist()" placeholder="Search HOA or Function Head Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
-                      <div class="flex justify-between text-[10px]">
-                        <button type="button" onclick="setAllTeHoas(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
-                        <button type="button" onclick="setAllTeHoas(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
-                      </div>
-                      <div id="teHoaChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
-                        <p class="text-slate-400">Import Treasury and eLekha data to populate HOAs.</p>
-                      </div>
-                    </div>
-                  </details>
-                </div>
-
-                <!-- GL CODE + ACCOUNT_CODE_DESCRIPTION CHECKED LISTBOX -->
-                <div class="lg:col-span-3">
-                  <details class="relative rounded border border-slate-300 bg-white">
-                    <summary class="flex min-h-[34px] cursor-pointer list-none items-center justify-between px-2 py-1.5 font-semibold text-slate-700">
-                      <span id="teGlMultiSummary" class="truncate">GL Code &amp; Description (All Selected)</span>
-                      <span aria-hidden="true">▾</span>
-                    </summary>
-                    <div class="border-t border-slate-200 p-2 space-y-1.5">
-                      <input type="search" id="teGlSearchInput" oninput="filterTeGlChecklist()" placeholder="Search GL Code or Account Description..." class="w-full border border-slate-300 rounded px-2 py-1 text-[11px]">
-                      <div class="flex justify-between text-[10px]">
-                        <button type="button" onclick="setAllTeGls(true)" class="font-bold text-blue-700 hover:underline cursor-pointer">Select All</button>
-                        <button type="button" onclick="setAllTeGls(false)" class="font-bold text-slate-600 hover:underline cursor-pointer">Clear All</button>
-                      </div>
-                      <div id="teGlChecklist" class="max-h-44 overflow-y-auto border border-slate-200 rounded p-1.5 space-y-1 text-[11px]">
-                        <p class="text-slate-400">Import Treasury or TE data to populate GL Codes.</p>
-                      </div>
-                    </div>
-                  </details>
-                </div>
-
-                <div class="lg:col-span-1">
-                  <label for="teDateFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
-                  <input type="date" id="teDateFrom" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-                </div>
-                <div class="lg:col-span-1">
-                  <label for="teDateTo" class="block font-bold text-slate-700 mb-0.5">To Date</label>
-                  <input type="date" id="teDateTo" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-                </div>
-                <div class="lg:col-span-1 flex gap-1">
-                  <div class="flex-1 min-w-0">
-                    <label for="teReportMode" class="block font-bold text-postRed-900 mb-0.5">Scope</label>
-                    <select id="teReportMode" onchange="renderTreasuryElekhaComparison()" class="w-full border-2 border-postGold-400 p-1.5 rounded bg-white font-bold">
-                      <option value="detailed">Detailed</option>
-                      <option value="diff_only">Diff Only</option>
-                      <option value="nullified_only">Nullified</option>
-                      <option value="pending_only">Pending</option>
-                      <option value="nullified_and_pending">Nul+Pend</option>
-                    </select>
-                  </div>
-                  <button type="button" onclick="resetTreasuryElekhaFilters()" class="self-end bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1.5 rounded font-bold cursor-pointer">Reset</button>
-                </div>
-
-                <!-- QUICK SEARCH BY AMOUNT (TE / TREASURY / ELEKHA), SPECIFIC DATE & MONTH -->
-                <div class="lg:col-span-3">
-                  <label for="teSearchAmount" class="block font-bold text-blue-950 mb-0.5">₹ Search TE / Treasury / eLekha Amount</label>
-                  <input type="text" id="teSearchAmount" oninput="renderTreasuryElekhaComparison()" placeholder="e.g. 132004 or -5244513..." class="w-full border border-blue-300 p-1.5 rounded bg-white font-mono">
-                </div>
-                <div class="lg:col-span-2">
-                  <label for="teSearchDate" class="block font-bold text-slate-700 mb-0.5">📅 Specific Date</label>
-                  <input type="date" id="teSearchDate" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white">
-                </div>
-                <div class="lg:col-span-2">
-                  <label for="teSearchMonth" class="block font-bold text-slate-700 mb-0.5">🗓️ Specific Month (YYYY-MM)</label>
-                  <input type="month" id="teSearchMonth" onchange="renderTreasuryElekhaComparison()" class="w-full border border-slate-300 p-1.5 rounded bg-white font-mono">
-                </div>
-                <div class="lg:col-span-5">
-                  <label for="teSearchKeyword" class="block font-bold text-slate-700 mb-0.5">🔎 Search DDO / HOA / GL / Remarks / Tran ID</label>
-                  <input type="search" id="teSearchKeyword" oninput="renderTreasuryElekhaComparison()" placeholder="Type remarks, GL code, HOA, Tran ID..." class="w-full border border-slate-300 p-1.5 rounded bg-white">
-                </div>
-              </div>
-
-              <!-- SUMMARY CARDS -->
-              <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
-                  <span class="block text-[10px] text-slate-500 font-bold uppercase">Treasury + TE Total (₹)</span>
-                  <strong id="teSumTreasury" class="text-sm text-slate-900">₹0.00</strong>
-                </div>
-                <div class="border border-slate-200 rounded-lg p-2 text-center bg-white">
-                  <span class="block text-[10px] text-slate-500 font-bold uppercase">eLekha Total (₹)</span>
-                  <strong id="teSumElekha" class="text-sm text-blue-900">₹0.00</strong>
-                </div>
-                <div class="border border-amber-300 rounded-lg p-2 text-center bg-amber-50/40">
-                  <span class="block text-[10px] text-amber-800 font-bold uppercase">Raw Difference (₹)</span>
-                  <strong id="teSumRawDiff" class="text-sm text-amber-900">₹0.00</strong>
-                </div>
-                <div class="border border-emerald-300 rounded-lg p-2 text-center bg-emerald-50/40">
-                  <span class="block text-[10px] text-emerald-800 font-bold uppercase">Manually Nullified (₹)</span>
-                  <strong id="teSumAdjusted" class="text-sm text-emerald-900">₹0.00</strong>
-                </div>
-                <div class="border border-rose-300 rounded-lg p-2 text-center bg-rose-50/40">
-                  <span class="block text-[10px] text-rose-800 font-bold uppercase">Pending Net Diff (₹)</span>
-                  <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
+                            
                 </div>
               </div>
 
@@ -1880,6 +1921,151 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                       <tr><td colspan="6" class="p-4 text-center text-slate-400">Import Treasury, TE, and eLekha files to view date-wise summary.</td></tr>
                     </tbody>
                   </table>
+                </div>
+              </div>
+
+                            <!-- SUB-VIEW 4C: VERTICAL MASTER CONFIGURATION & VERTICAL-WISE RECONCILIATION REPORTS -->
+              <div id="reconSubViewVerticals" class="recon-sub-view hidden border border-indigo-300 rounded-xl p-4 bg-white space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 pb-2">
+                  <div>
+                    <h4 class="font-bold text-sm text-indigo-950 uppercase">🏢 Vertical Master Configuration &amp; Vertical-Wise Reports</h4>
+                    <p class="text-[11px] text-slate-600">Map Vertical Name &rarr; GL Codes &amp; Matched HOAs (stored locally + SQLite + Supabase <code>recon_vertical_master</code>). Generate Date-wise, Month-wise, From–To Date, or FY up-to-date reports.</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap text-xs">
+                    <button type="button" onclick="loadReconVerticalsFromDb()" class="bg-cyan-700 hover:bg-cyan-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">☁️ Load Verticals DB</button>
+                    <button type="button" onclick="saveReconVerticalsToDb()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">☁️ Sync Verticals DB</button>
+                  </div>
+                </div>
+
+                <!-- VERTICAL CONFIGURATION FORM (SINGLE ROW PER GL CODE) -->
+                <form id="reconVerticalForm" onsubmit="saveReconVerticalEntry(event)" class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
+                  <input type="hidden" id="rvEditId">
+                  <div class="md:col-span-2">
+                    <label for="rvName" class="block font-bold text-slate-700 mb-0.5">Vertical *</label>
+                    <input type="text" id="rvName" required placeholder="e.g. Mails" class="w-full border border-indigo-300 p-1.5 rounded bg-white font-semibold">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="rvGlCode" class="block font-bold text-slate-700 mb-0.5">GL Code *</label>
+                    <input type="text" id="rvGlCode" required placeholder="e.g. 1201000600" class="w-full border border-indigo-300 p-1.5 rounded bg-white font-mono">
+                  </div>
+                  <div class="md:col-span-3">
+                    <label for="rvGlDesc" class="block font-bold text-slate-700 mb-0.5">GL Description</label>
+                    <input type="text" id="rvGlDesc" placeholder="e.g. PRC-Speed Post" class="w-full border border-indigo-300 p-1.5 rounded bg-white">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="rvHoa" class="block font-bold text-slate-700 mb-0.5">HOA</label>
+                    <input type="text" id="rvHoa" placeholder="13/15 digits" class="w-full border border-indigo-300 p-1.5 rounded bg-white font-mono">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="rvHoaDesc" class="block font-bold text-slate-700 mb-0.5">HOA Description</label>
+                    <input type="text" id="rvHoaDesc" placeholder="HOA description" class="w-full border border-indigo-300 p-1.5 rounded bg-white">
+                  </div>
+                  <div class="md:col-span-1 flex gap-1">
+                    <button type="submit" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white px-2 py-1.5 rounded font-bold cursor-pointer">Save</button>
+                    <button type="button" onclick="resetReconVerticalForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-1.5 py-1.5 rounded font-bold cursor-pointer">✕</button>
+                  </div>
+                </form>
+
+                <!-- VERTICAL MASTER FILTER, REFRESH & IMPORT/EXPORT BAR -->
+                <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <label for="rvFilterVerticalSelect" class="font-bold text-amber-950">Filter Vertical:</label>
+                    <select id="rvFilterVerticalSelect" onchange="renderReconVerticalMasterTable()" class="border border-amber-300 rounded px-2 py-1 bg-white font-semibold">
+                      <option value="">All Verticals</option>
+                    </select>
+                    <button type="button" onclick="renderReconVerticalMasterTable()" class="bg-slate-200 hover:bg-slate-300 text-slate-900 px-2.5 py-1 rounded font-bold cursor-pointer">🔄 Refresh Table</button>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <input type="file" id="rvImportExcelInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="importVerticalMasterExcelCsv(event)">
+                    <button type="button" onclick="$('rvImportExcelInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📥 Import Excel / CSV</button>
+                    <button type="button" onclick="exportVerticalMasterExcelCsv('xlsx')" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📊 Export Excel</button>
+                    <button type="button" onclick="exportVerticalMasterExcelCsv('csv')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📄 Export CSV</button>
+                    <span class="text-[11px] font-mono text-slate-600 ml-1">Rows: <strong id="rvCountBadge">0</strong></span>
+                  </div>
+                </div>
+
+                <!-- CONFIGURED VERTICAL MAPPINGS TABLE (ONE ROW PER GL CODE) -->
+                <div class="border border-slate-200 rounded-lg overflow-hidden">
+                  <div class="max-h-72 overflow-auto">
+                    <table class="w-full text-left text-[11px] border-collapse">
+                      <thead class="sticky top-0 bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
+                        <tr>
+                          <th class="p-1.5">Vertical</th>
+                          <th class="p-1.5">GL Code</th>
+                          <th class="p-1.5">GL Description</th>
+                          <th class="p-1.5">HOA</th>
+                          <th class="p-1.5">HOA Description</th>
+                          <th class="p-1.5 text-center w-24">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="rvMasterTableBody" class="divide-y divide-slate-100">
+                        <tr><td colspan="6" class="p-3 text-center text-slate-400">No vertical mappings configured.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- VERTICAL-WISE REPORT CONTROLS -->
+                <div class="bg-amber-50/70 border border-amber-300 rounded-xl p-3 space-y-2.5">
+                  <div class="flex flex-wrap items-end justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-end gap-2">
+                      <div>
+                        <label for="rvReportMode" class="block font-bold text-postRed-900 mb-0.5">Report View Mode</label>
+                        <select id="rvReportMode" onchange="renderVerticalWiseReport()" class="border-2 border-postGold-400 rounded p-1.5 bg-white font-bold">
+                          <option value="date_wise">Date-wise</option>
+                          <option value="month_wise">Month-wise (YYYY-MM)</option>
+                          <option value="from_to">From – To Date Consolidated</option>
+                          <option value="fy_ytd">Financial Year Up to Date</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label for="rvReportFrom" class="block font-bold text-slate-700 mb-0.5">From Date</label>
+                        <input type="date" id="rvReportFrom" onchange="renderVerticalWiseReport()" class="border border-slate-300 rounded p-1.5 bg-white">
+                      </div>
+                      <div>
+                        <label for="rvReportTo" class="block font-bold text-slate-700 mb-0.5">To Date / As On</label>
+                        <input type="date" id="rvReportTo" onchange="renderVerticalWiseReport()" class="border border-slate-300 rounded p-1.5 bg-white">
+                      </div>
+                      <div>
+                        <label for="rvReportFy" class="block font-bold text-slate-700 mb-0.5">Financial Year</label>
+                        <select id="rvReportFy" onchange="renderVerticalWiseReport()" class="border border-slate-300 rounded p-1.5 bg-white font-mono font-bold">
+                          <option value="2026-2027" selected>FY 2026-2027</option>
+                          <option value="2025-2026">FY 2025-2026</option>
+                          <option value="2024-2025">FY 2024-2025</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button type="button" onclick="renderVerticalWiseReport()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">🔄 Generate Report</button>
+                      <button type="button" onclick="exportVerticalWiseReportExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Export Excel</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- VERTICAL-WISE REPORT TABLE -->
+                <div class="border border-indigo-200 rounded-lg overflow-hidden">
+                  <div class="bg-indigo-800 text-white px-3 py-2 font-bold text-xs flex justify-between items-center">
+                    <span id="rvReportTitle">Vertical-Wise Reconciliation Report</span>
+                    <span id="rvReportCount" class="text-[11px] bg-indigo-950 px-2 py-0.5 rounded">0 rows</span>
+                  </div>
+                  <div class="max-h-[420px] overflow-auto">
+                    <table class="w-full text-left text-[11px] border-collapse min-w-[780px]">
+                      <thead class="sticky top-0 bg-indigo-50 text-indigo-950 font-bold border-b border-indigo-200">
+                        <tr>
+                          <th class="p-2">Period</th>
+                          <th class="p-2">Vertical Name</th>
+                          <th class="p-2 text-right">Treasury (₹)</th>
+                          <th class="p-2 text-right">TE (₹)</th>
+                          <th class="p-2 text-right">Treasury + TE (₹)</th>
+                          <th class="p-2 text-right">eLekha (₹)</th>
+                          <th class="p-2 text-right">Diff: (Trsry+TE) - eLekha (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody id="rvReportTableBody" class="divide-y divide-slate-100">
+                        <tr><td colspan="7" class="p-4 text-center text-slate-400">Configure verticals and click Generate Report.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
@@ -6720,6 +6906,7 @@ let currentReconSubTab = sessionStorage.getItem('reconSubTab') || 'comparison';
 
 function switchReconSubView(subKey) {
   const map = {
+    dataControls: { view: 'reconSubViewDataControls', btn: 'reconSubBtnDataControls' },
     comparison: { view: 'reconSubViewComparison', btn: 'reconSubBtnComparison' },
     monthwise: { view: 'reconSubViewMonthwise', btn: 'reconSubBtnMonthwise' },
     acctMonth: { view: 'reconSubViewAcctMonth', btn: 'reconSubBtnAcctMonth' },
@@ -6727,6 +6914,7 @@ function switchReconSubView(subKey) {
     dayTreasury: { view: 'reconSubViewDayTreasury', btn: 'reconSubBtnDayTreasury' },
     dayElekha: { view: 'reconSubViewDayElekha', btn: 'reconSubBtnDayElekha' },
     dateSummary: { view: 'reconSubViewDateSummary', btn: 'reconSubBtnDateSummary' },
+    verticals: { view: 'reconSubViewVerticals', btn: 'reconSubBtnVerticals' },
     reports: { view: 'reconSubViewReports', btn: 'reconSubBtnReports' }
   };
   const active = map[subKey] || map.comparison;
@@ -23043,12 +23231,18 @@ function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasu
     return rem ? `TE [${tid}]: ${rem}` : `TE [${tid}]: Rs.${amtAbs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   });
 
+  const comboSignedSum = Number(combo.reduce((s, x) => s + (Number(x._signedAmt) || 0), 0).toFixed(2));
+  // If comboSignedSum has opposite sign to rawDiff (e.g. TE payments are negative while rawDiff is positive),
+  // nullifying rawDiff brings net diff to 0.00; if same sign, nullifying comboSignedSum nets rawDiff - comboSignedSum.
+  const nullifyAmt = (Math.abs(comboSignedSum) >= 0.01 && ((comboSignedSum < 0 && rawDiff > 0) || (comboSignedSum > 0 && rawDiff < 0) || Math.abs(Math.abs(comboSignedSum) - Math.abs(rawDiff)) <= 0.05))
+    ? rawDiff
+    : comboSignedSum;
   const summaryNote = formattedRows.join(' | ');
   return {
     hints: formattedRows,
     matchedTeRows: combo,
     autoTeNullify: {
-      amount: rawDiff,
+      amount: nullifyAmt,
       voucherNo: combo.map(x => x.transactionId || x.glCode).filter(Boolean).join(','),
       sanctionNote: summaryNote
     }
@@ -23524,13 +23718,18 @@ function exportDateWiseThreeColRecon(format = 'excel') {
   }
 
   const { jsPDF } = window.jspdf;
-  const orientation = $('tePdfOrientation')?.value === 'portrait' ? 'portrait' : 'landscape';
+  const orientation = 'portrait';
   const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
   const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 24;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-  doc.text('Date-Wise Treasury Data, TE Data, eLekha Data & Difference Report', m, 26);
+  const activeDdoLabel = (typeof selectedReconDdos !== 'undefined' && selectedReconDdos.size > 0)
+    ? [...selectedReconDdos].join(', ')
+    : (($('reconDbDdoSelect')?.value || '').trim() || 'All DDOs');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
+  doc.text('Date-Wise Treasury Data, TE Data, eLekha Data & Difference Report', m, 22);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+  doc.text(`DDO Code / Name: ${activeDdoLabel}`, m, 35);
   doc.autoTable({
-    startY: 34,
+    startY: 44,
     head: [headers],
     body: [
       ...data.map(r => [String(r[0]), String(r[1]), r[2].toFixed(2), r[3].toFixed(2), r[4].toFixed(2), r[5].toFixed(2)]),
@@ -26464,6 +26663,751 @@ async function syncLocalSqliteToSupabase() {
 window.addEventListener('DOMContentLoaded', () => {
   initReconSqliteDb();
 });
+
+
+// =========================================================================
+// VERTICAL MASTER CONFIGURATION & VERTICAL-WISE RECONCILIATION REPORTS (v54)
+// =========================================================================
+const ANNEXURE_VERTICAL_SEEDS = [
+  {
+    id: 'ann_mails',
+    vertical_name: 'Mails',
+    gl_codes: [
+      '1201000600', '1201016200', '1201015700', '1201015800',
+      '1201012800', '1201011800', '1201011100', '1201010300',
+      '1201010200', '1201010900', '1201013600', '1201011600',
+      '1201013800', '1201011900', '1201011200', '1201013700',
+      '1201011000', '1201010800', '1201010400', '1201004000',
+      '1201002500', '1201002600', '1201013100', '1201000100',
+      '1201013400', '1201000400', '1201015500', '1201000300',
+      '1201015600', '1201003900', '1201004700'
+    ],
+    gl_descriptions: {
+      '1201000600': 'PRC-Speed Post',
+      '1201016200': 'Deduct Rebate/Discount- Speed Post Document',
+      '1201015700': '24 Speed Post DOC_DDD',
+      '1201015800': '48 Speed Post DOC_DDD',
+      '1201012800': 'Deduct Rebate/Discount',
+      '1201011800': 'Deduct Incentive/Commission Payment',
+      '1201011100': 'Acknowledgement/POID charges',
+      '1201010300': 'Custom Duty On Outward International mails',
+      '1201010200': 'Sale Proceeds of Post Office Compound Products',
+      '1201010900': 'Cheque Return Charges outward',
+      '1201013600': 'POSB_Cheque Book Issuance Fee',
+      '1201011600': 'Pick Up Charges',
+      '1201013800': 'POSB_Pledging Fee',
+      '1201011900': 'Deduct Compensation/Loss of article',
+      '1201011200': 'Insurance Charges',
+      '1201013700': 'POSB_Statement Generation Fee',
+      '1201011000': 'Penal Income/penal interest due to delayed Payment',
+      '1201010800': 'Cheque Return Charges Inward',
+      '1201010400': 'Recoveries of Penal Interest from the employees',
+      '1201004000': 'Commission on Inland Money Orders',
+      '1201002500': 'PRC-Remotely Managed Franking Machine',
+      '1201002600': 'Deduct Franking Value on accountable articles',
+      '1201013100': 'Deduct Rebate for RMFM',
+      '1201000100': 'Postage Realized in Cash for Ordinary Services',
+      '1201013400': 'Gyan Post_Postage Fee',
+      '1201000400': 'Custom Duty Postage fee,redirection fee',
+      '1201015500': 'Registration Fee',
+      '1201000300': 'RMFM Licence Issue/Renewal Fee',
+      '1201015600': 'OTP Based Delivery Fee',
+      '1201003900': 'Commission on Indian Postal Orders',
+      '1201004700': 'Post Boxes & Bags'
+    },
+    matched_hoas: []
+  },
+  {
+    id: 'ann_parcel',
+    vertical_name: 'Parcel',
+    gl_codes: [
+      '1201003400', '1201016300', '1201016000', '1201003600',
+      '1201002300', '1201011300', '1201015200', '1201001300',
+      '1201001200', '1201008900'
+    ],
+    gl_descriptions: {
+      '1201003400': 'PRC-Speed Post Parcel',
+      '1201016300': 'Deduct Rebate/Discount- Speed Post Parcel',
+      '1201016000': '24 Speed Post Parcel_NDD',
+      '1201003600': 'PRC- India Post Parcel-Retail',
+      '1201002300': 'PRC-India Post Parcel -Contractual',
+      '1201011300': 'Specific Delivery Charges',
+      '1201015200': 'Deduct Rebate/Discount- India Post Parcel Contractual',
+      '1201001300': 'Deduct Prepaid Postage stamps affixed on articles',
+      '1201001200': 'Sale of Postage Stamps',
+      '1201008900': 'Revenue - Logistics Post (Surface)'
+    },
+    matched_hoas: []
+  },
+  {
+    id: 'ann_irgb',
+    vertical_name: 'IR&GB',
+    gl_codes: [
+      '1201002700', '1201016500', '1201002800', '1201003300',
+      '1201016600', '1201002900'
+    ],
+    gl_descriptions: {
+      '1201002700': 'PRC -International Express Airmail Service',
+      '1201016500': 'Deduct Rebate/Discount- Foreign Speed Post Merchant',
+      '1201002800': 'PRC- International Air Parcel',
+      '1201003300': 'PRC -International Tracked Packet Service',
+      '1201016600': 'Deduct Rebate/Discount-International Tracked Packet',
+      '1201002900': 'PRC-International Letters (Registered)'
+    },
+    matched_hoas: []
+  },
+  {
+    id: 'ann_ccs',
+    vertical_name: 'CCS',
+    gl_codes: [
+      '1201013200', '1201005800', '1201005900', '1201007000',
+      '1201007200', '1201007400', '1201007100', '1201005500',
+      '1201005700', '1201005600', '1201001900', '1201001500',
+      '1201001600', '1201009800', '1201009900', '1201010000',
+      '1201000900', '1201001700', '1201002100', '1201009700',
+      '1201004800', '1201004900', '1201005200', '1201001000',
+      '1201008800', '1201012200', '1201009500'
+    ],
+    gl_descriptions: {
+      '1201013200': 'Commission for POPSK Transactions',
+      '1201005800': 'Aadhaar New Aadhaar Enrollment',
+      '1201005900': 'Aadhaar Mandatory Biometric Updation of Children',
+      '1201007000': 'Retail Post',
+      '1201007200': 'Retail Post-Sale of Indian National Flag',
+      '1201007400': 'Retail Post-Issue of post office Identity Cards',
+      '1201007100': 'Retail Post-Sale Proceeds for Gangajal',
+      '1201005500': 'Aadhaar Other Biometric/Demography Updation',
+      '1201005700': 'Aadhaar Printout Black & White',
+      '1201005600': 'Aadhaar Printout Colour',
+      '1201001900': 'Sale of PhilatelyStamps through Bureaux/PoS/Exhibi',
+      '1201001500': 'Sale of Service Stamps',
+      '1201001600': 'Deduct Prepaid Service stamps affixed on articles',
+      '1201009800': 'Sale of Special stamps & Other Materials',
+      '1201009900': 'Sale of Philately ancillaries',
+      '1201010000': 'Sale of Philately Souvenir Special stamps/material',
+      '1201000900': 'PRC-Business Post',
+      '1201001700': 'PRC e-post services.',
+      '1201002100': 'Sale Of My Stamps through Bureaux/PoS/Exhibitions',
+      '1201009700': 'Sale of Waste Paper Dead Stock etc',
+      '1201004800': 'Rent & Taxes',
+      '1201004900': 'Ser.Chgs for Free/Rented Quarters Govt Buildings',
+      '1201005200': 'Commission on Revenue/Non Postal Stamps',
+      '1201001000': 'PRC-Direct Post',
+      '1201008800': 'Media Post',
+      '1201012200': 'Revenue on account of PMJJBY',
+      '1201009500': 'Sale of Publications & Blank form Etc.'
+    },
+    matched_hoas: []
+  }
+];
+
+function loadSavedOrAnnexureVerticals() {
+  const saved = JSON.parse(localStorage.getItem('reconVerticalMasterV1') || '[]');
+  if (Array.isArray(saved) && saved.length) return saved;
+  localStorage.setItem('reconVerticalMasterV1', JSON.stringify(ANNEXURE_VERTICAL_SEEDS));
+  return ANNEXURE_VERTICAL_SEEDS;
+}
+
+function copyVerticalGlCodesToClipboard(verticalName, includeDesc = false, btnEl = null) {
+  const v = reconVerticals.find(x => String(x.vertical_name) === String(verticalName));
+  if (!v || !Array.isArray(v.gl_codes) || !v.gl_codes.length) {
+    return alert(`No GL Codes found for vertical "${verticalName}".`);
+  }
+  const descMap = v.gl_descriptions || {};
+  const textToCopy = includeDesc
+    ? v.gl_codes.map(code => descMap[code] ? `${code} - ${descMap[code]}` : code).join('\n')
+    : v.gl_codes.join(', ');
+  copyTextToClipboard(textToCopy, btnEl);
+}
+
+let reconVerticals = loadSavedOrAnnexureVerticals();
+let selectedReconVerticalNames = new Set();
+let lastVerticalReportRows = [];
+
+function parseCommaList(str) {
+  return [...new Set(String(str || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean))];
+}
+
+function saveReconVerticalsLocal() {
+  localStorage.setItem('reconVerticalMasterV1', JSON.stringify(reconVerticals));
+  renderReconVerticalMasterTable();
+  renderReconVerticalChecklist();
+}
+
+function resetReconVerticalForm() {
+  if ($('rvEditId')) $('rvEditId').value = '';
+  if ($('rvName')) $('rvName').value = '';
+  if ($('rvGlCodes')) $('rvGlCodes').value = '';
+  if ($('rvMatchedHoas')) $('rvMatchedHoas').value = '';
+}
+
+function saveReconVerticalEntry(e) {
+  e.preventDefault();
+  const name = ($('rvName')?.value || '').trim();
+  if (!name) return alert('Vertical Name is required.');
+  const glCodes = parseCommaList($('rvGlCodes')?.value || '');
+  const matchedHoas = parseCommaList($('rvMatchedHoas')?.value || '').map(h => normalizeHoa13Or15(h) || h);
+  const editId = ($('rvEditId')?.value || '').trim();
+
+  if (editId) {
+    reconVerticals = reconVerticals.map(v => String(v.id) === editId ? { ...v, vertical_name: name, gl_codes: glCodes, matched_hoas: matchedHoas, updated_at: new Date().toISOString() } : v);
+  } else {
+    const existingIdx = reconVerticals.findIndex(v => String(v.vertical_name).toLowerCase() === name.toLowerCase());
+    if (existingIdx >= 0) {
+      reconVerticals[existingIdx] = { ...reconVerticals[existingIdx], vertical_name: name, gl_codes: glCodes, matched_hoas: matchedHoas, updated_at: new Date().toISOString() };
+    } else {
+      reconVerticals.push({ id: `v_${Date.now()}`, vertical_name: name, gl_codes: glCodes, matched_hoas: matchedHoas, updated_at: new Date().toISOString() });
+    }
+  }
+  saveReconVerticalsLocal();
+  resetReconVerticalForm();
+  renderVerticalWiseReport();
+}
+
+function editReconVertical(id) {
+  const v = reconVerticals.find(x => String(x.id) === String(id));
+  if (!v) return;
+  if ($('rvEditId')) $('rvEditId').value = v.id;
+  if ($('rvName')) $('rvName').value = v.vertical_name || '';
+  if ($('rvGlCodes')) $('rvGlCodes').value = (v.gl_codes || []).join(', ');
+  if ($('rvMatchedHoas')) $('rvMatchedHoas').value = (v.matched_hoas || []).join(', ');
+}
+
+function deleteReconVertical(id) {
+  if (!confirm('Delete this vertical configuration?')) return;
+  const v = reconVerticals.find(x => String(x.id) === String(id));
+  if (v) selectedReconVerticalNames.delete(v.vertical_name);
+  reconVerticals = reconVerticals.filter(x => String(x.id) !== String(id));
+  saveReconVerticalsLocal();
+  renderVerticalWiseReport();
+}
+
+function renderReconVerticalMasterTable() {
+  const body = $('rvMasterTableBody');
+  if ($('rvCountBadge')) $('rvCountBadge').innerText = String(reconVerticals.length);
+  if (!body) return;
+  if (!reconVerticals.length) {
+    body.innerHTML = '<tr><td colspan="4" class="p-3 text-center text-slate-400">No verticals configured. Add one above.</td></tr>';
+    return;
+  }
+  const esc = escapeMonthlyReportHtml;
+  body.innerHTML = reconVerticals.map(v => `
+    <tr class="hover:bg-indigo-50/40">
+      <td class="p-1.5 font-bold text-indigo-950">${esc(v.vertical_name)}</td>
+      <td class="p-1.5 font-mono text-[10.5px]">
+        <div>${esc((v.gl_codes || []).join(', ') || '—')}</div>
+        ${(v.gl_codes && v.gl_codes.length) ? `<div class="mt-1 flex flex-wrap gap-1">
+          <button type="button" onclick="copyVerticalGlCodesToClipboard('${esc(v.vertical_name)}', false, this)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer">📋 Copy GL Codes (${v.gl_codes.length})</button>
+          <button type="button" onclick="copyVerticalGlCodesToClipboard('${esc(v.vertical_name)}', true, this)" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-950 border border-indigo-300 px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer">📋 Copy GL + Desc</button>
+        </div>` : ''}
+      </td>
+      <td class="p-1.5 font-mono text-[10.5px]">${esc((v.matched_hoas || []).join(', ') || '—')}</td>
+      <td class="p-1.5 text-center whitespace-nowrap">
+        <button type="button" onclick="editReconVertical('${esc(v.id)}')" class="text-blue-700 hover:underline font-bold mr-2 cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteReconVertical('${esc(v.id)}')" class="text-rose-700 hover:underline font-bold cursor-pointer">Del</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderReconVerticalChecklist() {
+  const box = $('reconVerticalChecklist');
+  const sumEl = $('reconVerticalMultiSummary');
+  if (!box) return;
+  if (!reconVerticals.length) {
+    box.innerHTML = '<p class="text-slate-400">No verticals configured yet.</p>';
+    if (sumEl) sumEl.innerText = 'All Verticals (No Filter)';
+    return;
+  }
+  const esc = escapeMonthlyReportHtml;
+  box.innerHTML = reconVerticals.map(v => {
+    const chk = selectedReconVerticalNames.has(v.vertical_name) ? 'checked' : '';
+    return `<label class="flex items-center gap-1.5 cursor-pointer hover:bg-indigo-50 px-1 py-0.5 rounded">
+      <input type="checkbox" value="${esc(v.vertical_name)}" ${chk} onchange="toggleReconVerticalChk(this.value, this.checked)" class="accent-indigo-700">
+      <span class="font-semibold text-slate-800">${esc(v.vertical_name)}</span>
+    </label>`;
+  }).join('');
+  updateReconVerticalSummary();
+}
+
+function toggleReconVerticalChk(name, checked) {
+  if (checked) selectedReconVerticalNames.add(name);
+  else selectedReconVerticalNames.delete(name);
+  updateReconVerticalSummary();
+}
+
+function setAllReconVerticals(checked) {
+  selectedReconVerticalNames.clear();
+  if (checked) reconVerticals.forEach(v => selectedReconVerticalNames.add(v.vertical_name));
+  renderReconVerticalChecklist();
+}
+
+function updateReconVerticalSummary() {
+  const sumEl = $('reconVerticalMultiSummary');
+  const hint = $('reconVerticalActiveHint');
+  const n = selectedReconVerticalNames.size;
+  if (sumEl) sumEl.innerText = n === 0 ? 'All Verticals (No Filter)' : `${n} Vertical(s) Selected`;
+  if (hint) hint.innerText = n === 0 ? 'Showing all GL Codes & HOAs' : `Selected: ${[...selectedReconVerticalNames].join(', ')}`;
+}
+
+function applyVerticalPresetToRecon() {
+  if (!selectedReconVerticalNames.size) {
+    if (typeof setAllTeHoas === 'function') setAllTeHoas(true);
+    if (typeof setAllTeGls === 'function') setAllTeGls(true);
+    renderTreasuryElekhaComparison();
+    return;
+  }
+  const glSet = new Set();
+  const hoaSet = new Set();
+  reconVerticals.filter(v => selectedReconVerticalNames.has(v.vertical_name)).forEach(v => {
+    (v.gl_codes || []).forEach(g => glSet.add(String(g).trim()));
+    (v.matched_hoas || []).forEach(h => hoaSet.add(normalizeHoa13Or15(h) || String(h).trim()));
+  });
+  document.querySelectorAll('#teGlChecklist input[type="checkbox"]').forEach(cb => {
+    cb.checked = glSet.size === 0 ? true : glSet.has(String(cb.value).trim());
+  });
+  document.querySelectorAll('#teHoaChecklist input[type="checkbox"]').forEach(cb => {
+    cb.checked = hoaSet.size === 0 ? true : hoaSet.has(normalizeHoa13Or15(cb.value) || String(cb.value).trim());
+  });
+  renderTreasuryElekhaComparison();
+}
+
+async function saveReconVerticalsToDb() {
+  if (!currentUser?.id) return alert('Please log in first.');
+  const payload = reconVerticals.map(v => ({
+    vertical_name: v.vertical_name,
+    gl_codes: v.gl_codes || [],
+    matched_hoas: v.matched_hoas || [],
+    updated_at: new Date().toISOString()
+  }));
+  if (!payload.length) return alert('No verticals to sync.');
+  const { error } = await supabaseClient.from('recon_vertical_master').upsert(payload, { onConflict: 'vertical_name' });
+  if (error) return alert('Vertical DB sync failed: ' + error.message);
+  alert(`Synced ${payload.length} vertical(s) to Supabase.`);
+}
+
+async function loadReconVerticalsFromDb() {
+  const { data, error } = await supabaseClient.from('recon_vertical_master').select('*').order('vertical_name', { ascending: true });
+  if (error) return alert('Failed to load verticals from DB: ' + error.message);
+  reconVerticals = (data || []).map(r => ({
+    id: r.id,
+    vertical_name: r.vertical_name,
+    gl_codes: Array.isArray(r.gl_codes) ? r.gl_codes : [],
+    matched_hoas: Array.isArray(r.matched_hoas) ? r.matched_hoas : [],
+    updated_at: r.updated_at
+  }));
+  saveReconVerticalsLocal();
+  renderVerticalWiseReport();
+  alert(`Loaded ${reconVerticals.length} vertical(s) from Supabase.`);
+}
+
+function getRowPeriodBucket(dateStr, mode, fyStr) {
+  const d = String(dateStr || '').trim();
+  if (!d) return '';
+  if (mode === 'date_wise') return d;
+  if (mode === 'month_wise') return d.slice(0, 7);
+  if (mode === 'from_to') return `${$('rvReportFrom')?.value || 'Start'} to ${$('rvReportTo')?.value || 'End'}`;
+  if (mode === 'fy_ytd') return `FY ${fyStr} (Up to ${$('rvReportTo')?.value || 'Date'})`;
+  return d;
+}
+
+function renderVerticalWiseReport() {
+  const body = $('rvReportTableBody');
+  if (!body) return;
+  const mode = $('rvReportMode')?.value || 'date_wise';
+  const fromInput = ($('rvReportFrom')?.value || '').trim();
+  const toInput = ($('rvReportTo')?.value || '').trim();
+  const fyStr = $('rvReportFy')?.value || '2026-2027';
+  const [fyStartYear, fyEndYear] = fyStr.split('-').map(Number);
+  const effectiveFrom = mode === 'fy_ytd' ? `${fyStartYear}-04-01` : fromInput;
+  const effectiveTo = toInput || (mode === 'fy_ytd' ? `${fyEndYear}-03-31` : '');
+
+  const activeVerticals = selectedReconVerticalNames.size > 0
+    ? reconVerticals.filter(v => selectedReconVerticalNames.has(v.vertical_name))
+    : reconVerticals;
+
+  if (!activeVerticals.length) {
+    body.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">No verticals configured. Add a vertical above first.</td></tr>';
+    if ($('rvReportCount')) $('rvReportCount').innerText = '0 rows';
+    lastVerticalReportRows = [];
+    return;
+  }
+
+  const agg = new Map();
+  const addAmt = (period, vName, field, amt) => {
+    const key = `${period}||${vName}`;
+    if (!agg.has(key)) agg.set(key, { period, verticalName: vName, treasury: 0, te: 0, elekha: 0 });
+    agg.get(key)[field] += Number(amt) || 0;
+  };
+
+  const inRange = (dt) => {
+    if (!dt) return !effectiveFrom && !effectiveTo;
+    if (effectiveFrom && dt < effectiveFrom) return false;
+    if (effectiveTo && dt > effectiveTo) return false;
+    return true;
+  };
+
+  activeVerticals.forEach(v => {
+    const glSet = new Set((v.gl_codes || []).map(g => String(g).trim()));
+    const hoaSet = new Set((v.matched_hoas || []).map(h => normalizeHoa13Or15(h) || String(h).trim()));
+
+    (reconTreasuryLocalRows || []).forEach(r => {
+      const dt = r.postingDate || r.sourceDate || '';
+      if (!inRange(dt)) return;
+      const gl = String(r.glCode || '').trim();
+      const hoa = normalizeHoa13Or15(r.hoa) || String(r.hoa || '').trim();
+      if ((gl && glSet.has(gl)) || (hoa && hoaSet.has(hoa))) {
+        const sAmt = typeof getSignedTreasuryAmount === 'function' ? getSignedTreasuryAmount(r) : (Number(r.totalAmount) || 0);
+        addAmt(getRowPeriodBucket(dt, mode, fyStr), v.vertical_name, 'treasury', sAmt);
+      }
+    });
+
+    (reconTeLocalRows || []).forEach(r => {
+      const dt = r.createdDate || r.transactionDate || '';
+      if (!inRange(dt)) return;
+      const gl = String(r.accountCode || r.glCode || '').trim();
+      const hoa = normalizeHoa13Or15(r.hoa || r.accountCode || '') || String(r.hoa || '').trim();
+      if ((gl && glSet.has(gl)) || (hoa && hoaSet.has(hoa))) {
+        const amt = parseTeAmountFlexible ? parseTeAmountFlexible(r.transferAmount ?? r.totalAmount ?? 0) : (Number(r.transferAmount ?? r.totalAmount) || 0);
+        const sAmt = typeof getSignedTreasuryAmount === 'function' ? getSignedTreasuryAmount({ ...r, totalAmount: amt }) : amt;
+        addAmt(getRowPeriodBucket(dt, mode, fyStr), v.vertical_name, 'te', sAmt);
+      }
+    });
+
+    (reconElekhaLocalRows || []).forEach(r => {
+      const dt = r.fromDate || r.toDate || '';
+      if (!inRange(dt)) return;
+      const hoa = normalizeHoa13Or15(r.hoa) || String(r.hoa || '').trim();
+      if (hoa && hoaSet.has(hoa)) {
+        addAmt(getRowPeriodBucket(dt, mode, fyStr), v.vertical_name, 'elekha', Number(r.expenditure) || 0);
+      }
+    });
+  });
+
+  const rows = [...agg.values()].sort((a, b) => a.period.localeCompare(b.period) || a.verticalName.localeCompare(b.verticalName));
+  lastVerticalReportRows = rows;
+  if ($('rvReportCount')) $('rvReportCount').innerText = `${rows.length} rows`;
+  const esc = escapeMonthlyReportHtml;
+  const money = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">No matching Treasury, TE, or eLekha transactions in the selected period.</td></tr>';
+    return;
+  }
+
+  let totTr = 0, totTe = 0, totEl = 0;
+  body.innerHTML = rows.map(r => {
+    const trTe = r.treasury + r.te;
+    const diff = trTe - r.elekha;
+    totTr += r.treasury; totTe += r.te; totEl += r.elekha;
+    const diffCls = Math.abs(diff) < 0.01 ? 'text-emerald-800 font-bold' : 'text-rose-700 font-bold';
+    return `<tr class="hover:bg-indigo-50/40">
+      <td class="p-2 font-mono">${esc(r.period)}</td>
+      <td class="p-2 font-bold text-indigo-950">${esc(r.verticalName)}</td>
+      <td class="p-2 text-right font-mono">${money(r.treasury)}</td>
+      <td class="p-2 text-right font-mono">${money(r.te)}</td>
+      <td class="p-2 text-right font-mono font-bold">${money(trTe)}</td>
+      <td class="p-2 text-right font-mono text-blue-900">${money(r.elekha)}</td>
+      <td class="p-2 text-right font-mono ${diffCls}">${money(diff)}</td>
+    </tr>`;
+  }).join('') + `<tr class="bg-slate-100 font-bold border-t-2 border-slate-300">
+    <td colspan="2" class="p-2 text-right">GRAND TOTAL</td>
+    <td class="p-2 text-right font-mono">${money(totTr)}</td>
+    <td class="p-2 text-right font-mono">${money(totTe)}</td>
+    <td class="p-2 text-right font-mono">${money(totTr + totTe)}</td>
+    <td class="p-2 text-right font-mono text-blue-900">${money(totEl)}</td>
+    <td class="p-2 text-right font-mono">${money((totTr + totTe) - totEl)}</td>
+  </tr>`;
+}
+
+function exportVerticalWiseReportExcel() {
+  if (!lastVerticalReportRows.length) return alert('Generate a vertical-wise report first.');
+  const data = lastVerticalReportRows.map(r => ({
+    'Period': r.period,
+    'Vertical Name': r.verticalName,
+    'Treasury (Rs.)': Number(r.treasury.toFixed(2)),
+    'TE (Rs.)': Number(r.te.toFixed(2)),
+    'Treasury + TE (Rs.)': Number((r.treasury + r.te).toFixed(2)),
+    'eLekha (Rs.)': Number(r.elekha.toFixed(2)),
+    'Diff (Rs.)': Number(((r.treasury + r.te) - r.elekha).toFixed(2))
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Vertical_Recon');
+  XLSX.writeFile(wb, `Vertical_Wise_Recon_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  renderReconVerticalMasterTable();
+  renderReconVerticalChecklist();
+});
+
+
+function getFlattenedVerticalRows() {
+  const flat = [];
+  (reconVerticals || []).forEach(v => {
+    const vName = v.vertical_name || '';
+    const descMap = v.gl_descriptions || {};
+    const hoaDescMap = v.hoa_descriptions || {};
+    const hoas = Array.isArray(v.matched_hoas) ? v.matched_hoas : [];
+    const gls = Array.isArray(v.gl_codes) ? v.gl_codes : [];
+    if (!gls.length && !hoas.length) {
+      flat.push({ id: v.id, verticalId: v.id, rowIdx: 0, vertical_name: vName, gl_code: '', gl_desc: '', hoa: '', hoa_desc: '' });
+      return;
+    }
+    const maxLen = Math.max(gls.length, hoas.length);
+    for (let i = 0; i < maxLen; i++) {
+      const gl = gls[i] || '';
+      const hoa = hoas[i] || '';
+      flat.push({
+        id: `${v.id}__${i}`,
+        verticalId: v.id,
+        rowIdx: i,
+        vertical_name: vName,
+        gl_code: gl,
+        gl_desc: descMap[gl] || '',
+        hoa: hoa,
+        hoa_desc: hoaDescMap[hoa] || ''
+      });
+    }
+  });
+  return flat;
+}
+
+function populateRvCopyVerticalSelect() {
+  const sel = $('rvCopyVerticalSelect');
+  if (!sel) return;
+  const names = [...new Set((reconVerticals || []).map(v => v.vertical_name).filter(Boolean))];
+  sel.innerHTML = names.map(n => `<option value="${escapeMonthlyReportHtml(n)}">${escapeMonthlyReportHtml(n)}</option>`).join('');
+}
+
+function editVerticalFlatRow(verticalId, rowIdx) {
+  const v = reconVerticals.find(x => String(x.id) === String(verticalId));
+  if (!v) return;
+  const gl = (v.gl_codes || [])[rowIdx] || '';
+  const hoa = (v.matched_hoas || [])[rowIdx] || '';
+  if ($('rvEditId')) $('rvEditId').value = `${verticalId}__${rowIdx}`;
+  if ($('rvName')) $('rvName').value = v.vertical_name || '';
+  if ($('rvGlCode')) $('rvGlCode').value = gl;
+  if ($('rvGlDesc')) $('rvGlDesc').value = (v.gl_descriptions || {})[gl] || '';
+  if ($('rvHoa')) $('rvHoa').value = hoa;
+  if ($('rvHoaDesc')) $('rvHoaDesc').value = (v.hoa_descriptions || {})[hoa] || '';
+}
+
+function deleteVerticalFlatRow(verticalId, rowIdx) {
+  if (!confirm('Delete this GL / HOA row?')) return;
+  const v = reconVerticals.find(x => String(x.id) === String(verticalId));
+  if (!v) return;
+  if (Array.isArray(v.gl_codes) && rowIdx < v.gl_codes.length) {
+    const removedGl = v.gl_codes.splice(rowIdx, 1)[0];
+    if (v.gl_descriptions && removedGl) delete v.gl_descriptions[removedGl];
+  }
+  if (Array.isArray(v.matched_hoas) && rowIdx < v.matched_hoas.length) {
+    const removedHoa = v.matched_hoas.splice(rowIdx, 1)[0];
+    if (v.hoa_descriptions && removedHoa) delete v.hoa_descriptions[removedHoa];
+  }
+  saveReconVerticalsLocal();
+  renderVerticalWiseReport();
+}
+
+renderReconVerticalMasterTable = function() {
+  const body = $('rvMasterTableBody');
+  const rows = getFlattenedVerticalRows();
+  if ($('rvCountBadge')) $('rvCountBadge').innerText = String(rows.length);
+  populateRvCopyVerticalSelect();
+  if (!body) return;
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">No vertical mappings configured.</td></tr>';
+    return;
+  }
+  const esc = escapeMonthlyReportHtml;
+  body.innerHTML = rows.map(r => `
+    <tr class="hover:bg-indigo-50/40">
+      <td class="p-1.5 font-bold text-indigo-950 whitespace-nowrap">${esc(r.vertical_name)}</td>
+      <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.gl_code || '—')}</td>
+      <td class="p-1.5">${esc(r.gl_desc || '—')}</td>
+      <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.hoa || '—')}</td>
+      <td class="p-1.5">${esc(r.hoa_desc || '—')}</td>
+      <td class="p-1.5 text-center whitespace-nowrap">
+        <button type="button" onclick="editVerticalFlatRow('${esc(r.verticalId)}', ${r.rowIdx})" class="text-blue-700 hover:underline font-bold mr-2 cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteVerticalFlatRow('${esc(r.verticalId)}', ${r.rowIdx})" class="text-rose-700 hover:underline font-bold cursor-pointer">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+};
+
+resetReconVerticalForm = function() {
+  if ($('rvEditId')) $('rvEditId').value = '';
+  if ($('rvName')) $('rvName').value = '';
+  if ($('rvGlCode')) $('rvGlCode').value = '';
+  if ($('rvGlDesc')) $('rvGlDesc').value = '';
+  if ($('rvHoa')) $('rvHoa').value = '';
+  if ($('rvHoaDesc')) $('rvHoaDesc').value = '';
+};
+
+saveReconVerticalEntry = function(e) {
+  e.preventDefault();
+  const name = ($('rvName')?.value || '').trim();
+  const glCode = ($('rvGlCode')?.value || '').trim();
+  const glDesc = ($('rvGlDesc')?.value || '').trim();
+  const hoa = normalizeHoa13Or15(($('rvHoa')?.value || '').trim()) || ($('rvHoa')?.value || '').trim();
+  const hoaDesc = ($('rvHoaDesc')?.value || '').trim();
+  if (!name || !glCode) return alert('Vertical and GL Code are required.');
+
+  const editVal = ($('rvEditId')?.value || '').trim();
+  if (editVal && editVal.includes('__')) {
+    const [vid, idxStr] = editVal.split('__');
+    const idx = Number(idxStr);
+    const v = reconVerticals.find(x => String(x.id) === String(vid));
+    if (v) {
+      v.vertical_name = name;
+      v.gl_codes = v.gl_codes || [];
+      v.gl_descriptions = v.gl_descriptions || {};
+      v.matched_hoas = v.matched_hoas || [];
+      v.hoa_descriptions = v.hoa_descriptions || {};
+      v.gl_codes[idx] = glCode;
+      if (glDesc) v.gl_descriptions[glCode] = glDesc;
+      if (hoa) {
+        v.matched_hoas[idx] = hoa;
+        if (hoaDesc) v.hoa_descriptions[hoa] = hoaDesc;
+      }
+    }
+  } else {
+    let v = reconVerticals.find(x => String(x.vertical_name).toLowerCase() === name.toLowerCase());
+    if (!v) {
+      v = { id: `v_${Date.now()}`, vertical_name: name, gl_codes: [], gl_descriptions: {}, matched_hoas: [], hoa_descriptions: {} };
+      reconVerticals.push(v);
+    }
+    v.gl_codes = v.gl_codes || [];
+    v.gl_descriptions = v.gl_descriptions || {};
+    v.matched_hoas = v.matched_hoas || [];
+    v.hoa_descriptions = v.hoa_descriptions || {};
+    if (!v.gl_codes.includes(glCode)) v.gl_codes.push(glCode);
+    if (glDesc) v.gl_descriptions[glCode] = glDesc;
+    if (hoa && !v.matched_hoas.includes(hoa)) v.matched_hoas.push(hoa);
+    if (hoa && hoaDesc) v.hoa_descriptions[hoa] = hoaDesc;
+  }
+
+  saveReconVerticalsLocal();
+  resetReconVerticalForm();
+  renderVerticalWiseReport();
+};
+
+
+populateRvCopyVerticalSelect = function() {
+  const sel = $('rvFilterVerticalSelect');
+  if (!sel) return;
+  const prev = sel.value || '';
+  const names = [...new Set((reconVerticals || []).map(v => v.vertical_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">All Verticals</option>' + names.map(n => `<option value="${escapeMonthlyReportHtml(n)}" ${prev === n ? 'selected' : ''}>${escapeMonthlyReportHtml(n)}</option>`).join('');
+};
+
+renderReconVerticalMasterTable = function() {
+  const body = $('rvMasterTableBody');
+  populateRvCopyVerticalSelect();
+  const filterV = String($('rvFilterVerticalSelect')?.value || '').trim();
+  const allRows = getFlattenedVerticalRows();
+  const rows = filterV ? allRows.filter(r => String(r.vertical_name || '').trim() === filterV) : allRows;
+  if ($('rvCountBadge')) $('rvCountBadge').innerText = String(rows.length);
+  if (!body) return;
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">No vertical mappings configured.</td></tr>';
+    return;
+  }
+  const esc = escapeMonthlyReportHtml;
+  body.innerHTML = rows.map(r => `
+    <tr class="hover:bg-indigo-50/40">
+      <td class="p-1.5 font-bold text-indigo-950 whitespace-nowrap">${esc(r.vertical_name)}</td>
+      <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.gl_code || '—')}</td>
+      <td class="p-1.5">${esc(r.gl_desc || '—')}</td>
+      <td class="p-1.5 font-mono whitespace-nowrap">${esc(r.hoa || '—')}</td>
+      <td class="p-1.5">${esc(r.hoa_desc || '—')}</td>
+      <td class="p-1.5 text-center whitespace-nowrap">
+        <button type="button" onclick="editVerticalFlatRow('${esc(r.verticalId)}', ${r.rowIdx})" class="text-blue-700 hover:underline font-bold mr-2 cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteVerticalFlatRow('${esc(r.verticalId)}', ${r.rowIdx})" class="text-rose-700 hover:underline font-bold cursor-pointer">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+};
+
+async function importVerticalMasterExcelCsv(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(new Uint8Array(buf), { type: 'array', raw: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+    if (!rows.length) return alert('No rows found in file.');
+
+    const normKey = k => String(k || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    let importedCount = 0;
+
+    rows.forEach(rawRow => {
+      const mapped = {};
+      Object.entries(rawRow).forEach(([k, v]) => { mapped[normKey(k)] = String(v ?? '').trim(); });
+      const vName = mapped['vertical'] || mapped['verticalname'] || '';
+      const glCode = mapped['glcode'] || mapped['gl'] || '';
+      const glDesc = mapped['gldescription'] || mapped['gldesc'] || mapped['accountcodedescription'] || '';
+      const rawHoa = mapped['hoa'] || mapped['matchedhoa'] || '';
+      const hoa = normalizeHoa13Or15(rawHoa) || rawHoa;
+      const hoaDesc = mapped['hoadescription'] || mapped['hoadesc'] || mapped['functionheaddesc'] || '';
+      if (!vName && !glCode && !hoa) return;
+
+      const targetVerticalName = vName || 'Unassigned';
+      let vObj = reconVerticals.find(x => String(x.vertical_name).toLowerCase() === targetVerticalName.toLowerCase());
+      if (!vObj) {
+        vObj = { id: `v_${Date.now()}_${importedCount}`, vertical_name: targetVerticalName, gl_codes: [], gl_descriptions: {}, matched_hoas: [], hoa_descriptions: {} };
+        reconVerticals.push(vObj);
+      }
+      vObj.gl_codes = vObj.gl_codes || [];
+      vObj.gl_descriptions = vObj.gl_descriptions || {};
+      vObj.matched_hoas = vObj.matched_hoas || [];
+      vObj.hoa_descriptions = vObj.hoa_descriptions || {};
+
+      if (glCode) {
+        if (!vObj.gl_codes.includes(glCode)) vObj.gl_codes.push(glCode);
+        if (glDesc) vObj.gl_descriptions[glCode] = glDesc;
+      }
+      if (hoa) {
+        if (!vObj.matched_hoas.includes(hoa)) vObj.matched_hoas.push(hoa);
+        if (hoaDesc) vObj.hoa_descriptions[hoa] = hoaDesc;
+      }
+      importedCount++;
+    });
+
+    saveReconVerticalsLocal();
+    renderVerticalWiseReport();
+    alert(`Imported ${importedCount} vertical mapping row(s) from ${file.name}.`);
+  } catch (err) {
+    alert('Failed to import Vertical Master file: ' + err.message);
+  } finally {
+    event.target.value = '';
+  }
+}
+
+function exportVerticalMasterExcelCsv(fmt = 'xlsx') {
+  const filterV = String($('rvFilterVerticalSelect')?.value || '').trim();
+  const allRows = getFlattenedVerticalRows();
+  const rows = filterV ? allRows.filter(r => String(r.vertical_name || '').trim() === filterV) : allRows;
+  if (!rows.length) return alert('No vertical rows to export.');
+  const data = rows.map(r => ({
+    'Vertical': r.vertical_name,
+    'GL Code': r.gl_code,
+    'GL Description': r.gl_desc,
+    'HOA': r.hoa,
+    'HOA Description': r.hoa_desc
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Vertical_Master');
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (fmt === 'csv') {
+    XLSX.writeFile(wb, `Vertical_Master_${stamp}.csv`, { bookType: 'csv' });
+  } else {
+    XLSX.writeFile(wb, `Vertical_Master_${stamp}.xlsx`);
+  }
+}
 
 </script>
 
