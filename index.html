@@ -4,31 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Krishna's Portal</title>
-  <!-- Warm up CDN connections used by the portal. -->
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <!-- Supabase JS v2 & Tailwind CSS via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
   
   <script>
-    if (window.tailwind) {
-      window.tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ['"Segoe UI"', '"Open Sans"', 'Roboto', 'system-ui', '-apple-system', 'Arial', 'sans-serif']
-            },
-            colors: {
-              postRed: { 50: '#FDF2F4', 100: '#FCE7EB', 600: '#C4122F', 700: '#A80F28', 800: '#8A0C21', 900: '#6E081A' },
-              postGold: { 50: '#FFFDF5', 100: '#FEF9C3', 400: '#FACC15', 500: '#F8B133', 600: '#D97706', 700: '#B45309' }
-            }
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Segoe UI"', '"Open Sans"', 'Roboto', 'system-ui', '-apple-system', 'Arial', 'sans-serif']
+          },
+          colors: {
+            postRed: { 50: '#FDF2F4', 100: '#FCE7EB', 600: '#C4122F', 700: '#A80F28', 800: '#8A0C21', 900: '#6E081A' },
+            postGold: { 50: '#FFFDF5', 100: '#FEF9C3', 400: '#FACC15', 500: '#F8B133', 600: '#D97706', 700: '#B45309' }
           }
         }
-      };
-    } else {
-      console.warn('Tailwind CDN did not load; utility styling may be unavailable.');
+      }
     }
   </script>
   <!-- Excel, PDF & HTML2Canvas Export Libraries -->
@@ -36,6 +29,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- SQL.js (Local In-Browser SQLite Engine) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
+
 
   <style id="portalResolutionResponsiveStyle">
     html, body {
@@ -1345,6 +1341,20 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
               </div>
             </div>
 
+            <!-- LOCAL SQLITE (.sqlite / .db) WORKING DATABASE & EXPLICIT SYNC BAR -->
+            <div class="px-3 py-2 bg-slate-900 text-white border-b border-postGold-500 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-postGold-400">🗄️ Local SQLite Engine (sql.js):</span>
+                <span id="reconSqliteStatusBadge" class="font-mono text-[11px] bg-slate-800 border border-slate-600 px-2 py-0.5 rounded text-emerald-300">Initializing...</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <input type="file" id="reconSqliteImportInput" accept=".sqlite,.db,.sqlite3" class="hidden" onchange="importReconSqliteFile(event)">
+                <button type="button" onclick="syncWorkingArraysIntoSqlite(true)" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Load current browser memory rows into indexed SQLite tables">⚡ Load into SQLite</button>
+                <button type="button" onclick="exportReconSqliteFile()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Export local SQLite database as a downloadable .sqlite file">💾 Export .sqlite</button>
+                <button type="button" onclick="$('reconSqliteImportInput').click()" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Import a previously saved .sqlite / .db file">📂 Import .sqlite</button>
+                <button type="button" onclick="syncLocalSqliteToSupabase()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-3 py-1 rounded font-bold cursor-pointer shadow-xs" title="Push local SQLite reconciliation records and nullifications to Supabase">☁️ Sync to Supabase</button>
+              </div>
+            </div>
             <!-- DATA CONTROLS: DELETE FROM DB RESTRICTED TO ADMIN & SUPERADMIN ALONE -->
             <div class="px-3 pt-2.5 pb-1 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 flex-wrap">
@@ -22734,68 +22744,77 @@ let reconTeDayMatrixRows = [];
 
 
 function findTeCombinationForDiff(tePool, targetDiff) {
-  if (!tePool.length || Math.abs(targetDiff) < 0.01) return null;
+  if (!tePool || !tePool.length || Math.abs(targetDiff) < 0.01) return null;
   const candidates = tePool.filter(r => Math.abs(Number(r._signedAmt) || 0) >= 0.01);
   if (!candidates.length) return null;
 
   const targetCents = Math.round(Number(targetDiff) * 100);
   const absTargetCents = Math.abs(targetCents);
 
-  // 1. Single TE entry exact match (signed or magnitude)
-  for (const r of candidates) {
+  // Build O(1) hash maps by signed cents and magnitude cents for instant matching without freezing Chrome
+  const bySigned = new Map();
+  const byAbs = new Map();
+  const pool = candidates.slice(0, 600);
+  for (let i = 0; i < pool.length; i++) {
+    const r = pool[i];
     const c = Math.round((Number(r._signedAmt) || 0) * 100);
-    if (Math.abs(c - targetCents) <= 1 || Math.abs(Math.abs(c) - absTargetCents) <= 1) {
+    const m = Math.abs(c);
+    // 1. Single TE entry exact match (signed or magnitude)
+    if (Math.abs(c - targetCents) <= 1 || Math.abs(m - absTargetCents) <= 1) {
       return [r];
     }
+    if (!bySigned.has(c)) bySigned.set(c, r);
+    if (!byAbs.has(m)) byAbs.set(m, r);
   }
 
-  // 2. Pair (2-item) match supporting signed sum, reversal/difference, or combined magnitude
-  const pool = candidates.slice(0, 600);
-  let steps = 0;
-  const maxSteps = 1000000;
+  // 2. O(N) Pair (2-item) hash-indexed lookup (signed sum, opposite sum, reversal/diff, combined magnitude)
   for (let i = 0; i < pool.length; i++) {
-    const a1 = Number(pool[i]._signedAmt) || 0;
-    const c1 = Math.round(a1 * 100);
+    const r1 = pool[i];
+    const c1 = Math.round((Number(r1._signedAmt) || 0) * 100);
     const m1 = Math.abs(c1);
-    for (let j = i + 1; j < pool.length; j++) {
-      if (++steps > maxSteps) return null;
-      const a2 = Number(pool[j]._signedAmt) || 0;
-      const c2 = Math.round(a2 * 100);
-      const m2 = Math.abs(c2);
 
-      if (Math.abs((c1 + c2) - targetCents) <= 1 || Math.abs((c1 + c2) + targetCents) <= 1) {
-        return [pool[i], pool[j]];
+    // c1 + c2 == targetCents  OR  c1 + c2 == -targetCents
+    for (const need of [targetCents - c1, -targetCents - c1]) {
+      for (const delta of [0, -1, 1]) {
+        const r2 = bySigned.get(need + delta);
+        if (r2 && r2 !== r1) return [r1, r2];
       }
-      if (Math.abs((m1 - m2) - absTargetCents) <= 1 || Math.abs((m2 - m1) - absTargetCents) <= 1 || Math.abs((m1 + m2) - absTargetCents) <= 1) {
-        return [pool[i], pool[j]];
+    }
+    // |m1 - m2| == absTargetCents  OR  m1 + m2 == absTargetCents
+    for (const needAbs of [m1 - absTargetCents, m1 + absTargetCents, absTargetCents - m1]) {
+      if (needAbs <= 0) continue;
+      for (const delta of [0, -1, 1]) {
+        const r2 = byAbs.get(needAbs + delta);
+        if (r2 && r2 !== r1) return [r1, r2];
       }
     }
   }
 
-  // 3. Subset / combination match (3 to 7 TE rows) supporting signed sum or net magnitude match
-  const smallPool = pool.slice(0, 32);
+  // 3. Strictly bounded subset / combination match (3 to 5 TE rows) with fast step guard so UI never freezes
+  const smallPool = pool.slice(0, 20);
   let foundCombo = null;
+  let steps = 0;
+  const maxSteps = 25000;
 
-  function dfs(startIdx, currentSum, chosen, targetLen) {
+  function dfs(startIdx, currentSumCents, chosen, targetLen) {
     if (foundCombo || ++steps > maxSteps) return;
     if (chosen.length === targetLen) {
-      const sumCents = Math.round(currentSum * 100);
-      if (Math.abs(sumCents - targetCents) <= 1 || Math.abs(Math.abs(sumCents) - absTargetCents) <= 1) {
+      if (Math.abs(currentSumCents - targetCents) <= 1 || Math.abs(Math.abs(currentSumCents) - absTargetCents) <= 1) {
         foundCombo = [...chosen];
       }
       return;
     }
     for (let i = startIdx; i < smallPool.length; i++) {
       if (steps > maxSteps) return;
-      const amt = Number(smallPool[i]._signedAmt) || 0;
+      const cAmt = Math.round((Number(smallPool[i]._signedAmt) || 0) * 100);
       chosen.push(smallPool[i]);
-      dfs(i + 1, Number((currentSum + amt).toFixed(2)), chosen, targetLen);
+      dfs(i + 1, currentSumCents + cAmt, chosen, targetLen);
       chosen.pop();
       if (foundCombo) return;
     }
   }
 
-  for (let kLen = 3; kLen <= Math.min(7, smallPool.length); kLen++) {
+  for (let kLen = 3; kLen <= Math.min(5, smallPool.length); kLen++) {
     dfs(0, 0, [], kLen);
     if (foundCombo || steps > maxSteps) break;
   }
@@ -25920,7 +25939,276 @@ function exportOfficeMasterFromDbExcel(filteredOnly = false) {
 }
 
 
-  </script>
+  
+// =========================================================================
+// LOCAL SQLITE ENGINE (sql.js) + .sqlite EXPORT/IMPORT + SYNC TO SUPABASE
+// =========================================================================
+let reconSqlJs = null;
+let reconSqliteDb = null;
+
+async function initReconSqliteDb() {
+  if (reconSqliteDb) return reconSqliteDb;
+  const badge = $('reconSqliteStatusBadge');
+  try {
+    if (typeof initSqlJs !== 'function') {
+      if (badge) badge.innerText = 'sql.js CDN not loaded (using in-memory fallback)';
+      return null;
+    }
+    reconSqlJs = await initSqlJs({
+      locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}`
+    });
+    reconSqliteDb = new reconSqlJs.Database();
+    createReconSqliteSchema(reconSqliteDb);
+    if (badge) badge.innerText = 'Ready (0 rows indexed)';
+    return reconSqliteDb;
+  } catch (err) {
+    console.warn('SQLite init failed:', err);
+    if (badge) badge.innerText = 'SQLite init error';
+    return null;
+  }
+}
+
+function createReconSqliteSchema(db) {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS treasury_records (
+      local_key TEXT PRIMARY KEY,
+      import_id TEXT, row_number INTEGER, posting_date TEXT, receipt_type TEXT,
+      office_id TEXT, office_name TEXT, gl_code TEXT, account_description TEXT,
+      hoa TEXT, treasury_tran_id TEXT, source_tran_id TEXT, source_date TEXT,
+      total_txns REAL, total_amount REAL, remarks TEXT, source_file TEXT, payload_json TEXT
+    );
+    CREATE TABLE IF NOT EXISTS transfer_entry_records (
+      local_key TEXT PRIMARY KEY,
+      import_id TEXT, row_number INTEGER, transaction_id TEXT, transaction_date TEXT,
+      created_date TEXT, ddo_code TEXT, account_code TEXT, account_description TEXT,
+      transfer_amount REAL, transfer_type TEXT, receipt_type TEXT, approval_status TEXT,
+      remarks TEXT, source_file TEXT, payload_json TEXT
+    );
+    CREATE TABLE IF NOT EXISTS elekha_records (
+      local_key TEXT PRIMARY KEY,
+      import_id TEXT, row_number INTEGER, ddo_code TEXT, ddo_name TEXT,
+      from_date TEXT, to_date TEXT, accounting_month TEXT, financial_year TEXT,
+      hoa TEXT, function_head_desc TEXT, expenditure REAL, balance REAL,
+      source_file TEXT, payload_json TEXT
+    );
+    CREATE TABLE IF NOT EXISTS recon_nullifications (
+      recon_key TEXT PRIMARY KEY,
+      ddo_code TEXT, recon_date TEXT, hoa TEXT, amount REAL,
+      voucher_no TEXT, remarks TEXT, updated_at TEXT, updated_by TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_tr_date_hoa ON treasury_records(posting_date, hoa, office_id);
+    CREATE INDEX IF NOT EXISTS idx_te_ddo_hoa ON transfer_entry_records(ddo_code, account_code, transaction_date);
+    CREATE INDEX IF NOT EXISTS idx_el_ddo_hoa ON elekha_records(ddo_code, hoa, from_date);
+  `);
+}
+
+function updateSqliteStatusBadge() {
+  const badge = $('reconSqliteStatusBadge');
+  if (!badge || !reconSqliteDb) return;
+  try {
+    const cnt = (tbl) => {
+      const res = reconSqliteDb.exec(`SELECT COUNT(*) FROM ${tbl}`);
+      return (res && res[0] && res[0].values && res[0].values[0]) ? Number(res[0].values[0][0]) : 0;
+    };
+    const tr = cnt('treasury_records');
+    const te = cnt('transfer_entry_records');
+    const el = cnt('elekha_records');
+    const nu = cnt('recon_nullifications');
+    badge.innerText = `SQLite: ${tr.toLocaleString('en-IN')} Trsry | ${te.toLocaleString('en-IN')} TE | ${el.toLocaleString('en-IN')} eLekha | ${nu.toLocaleString('en-IN')} Nullified`;
+  } catch (_) {}
+}
+
+async function syncWorkingArraysIntoSqlite(showToast = false) {
+  const db = await initReconSqliteDb();
+  if (!db) return;
+  db.run('BEGIN TRANSACTION;');
+  try {
+    db.run('DELETE FROM treasury_records; DELETE FROM transfer_entry_records; DELETE FROM elekha_records; DELETE FROM recon_nullifications;');
+
+    const stmtTr = db.prepare(`INSERT OR REPLACE INTO treasury_records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    (reconTreasuryLocalRows || []).forEach((r, idx) => {
+      stmtTr.run([
+        r.localKey || `tr_${idx}`, r.importId || '', Number(r.rowNumber) || idx + 1,
+        r.postingDate || '', r.receiptType || '', r.officeId || '', r.officeName || '',
+        r.glCode || '', r.accountDescription || '', r.hoa || '', r.treasuryTranId || '',
+        r.sourceTranId || '', r.sourceDate || '', Number(r.totalTxns) || 0,
+        Number(r.totalAmount) || 0, r.remarks || '', r.sourceFile || '', JSON.stringify(r)
+      ]);
+    });
+    stmtTr.free();
+
+    const stmtTe = db.prepare(`INSERT OR REPLACE INTO transfer_entry_records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    (reconTeLocalRows || []).forEach((r, idx) => {
+      stmtTe.run([
+        r.localKey || `te_${idx}`, r.importId || '', Number(r.rowNumber) || idx + 1,
+        r.transactionId || '', r.transactionDate || '', r.createdDate || '',
+        r.ddoCode || '', r.accountCode || '', r.accountDescription || '',
+        Number(r.transferAmount ?? r.totalAmount ?? 0) || 0, r.transferType || '',
+        r.receiptType || '', r.approvalStatus || '', r.resolvedRemarks || r.remarks || '',
+        r.sourceFile || '', JSON.stringify(r)
+      ]);
+    });
+    stmtTe.free();
+
+    const stmtEl = db.prepare(`INSERT OR REPLACE INTO elekha_records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    (reconElekhaLocalRows || []).forEach((r, idx) => {
+      stmtEl.run([
+        r.localKey || `el_${idx}`, r.importId || '', Number(r.rowNumber) || idx + 1,
+        r.ddoCode || '', r.ddoName || '', r.fromDate || '', r.toDate || '',
+        r.accountingMonth || '', r.financialYear || '', r.hoa || '',
+        r.functionHeadDesc || r.function_head_desc || '', Number(r.expenditure) || 0,
+        Number(r.balance) || 0, r.sourceFile || '', JSON.stringify(r)
+      ]);
+    });
+    stmtEl.free();
+
+    const stmtNu = db.prepare(`INSERT OR REPLACE INTO recon_nullifications VALUES (?,?,?,?,?,?,?,?,?)`);
+    Object.values(reconNullifications || {}).forEach(n => {
+      stmtNu.run([
+        n.reconKey || '', n.ddoCode || '', n.reconDate || '', n.hoa || '',
+        Number(n.amount) || 0, n.voucherNo || '', n.sanctionNote || '',
+        n.updatedAt || new Date().toISOString(), n.updatedBy || ''
+      ]);
+    });
+    stmtNu.free();
+
+    db.run('COMMIT;');
+    updateSqliteStatusBadge();
+    if (showToast) {
+      alert('Loaded current Treasury, TE, eLekha, and Nullification records into local SQLite database.');
+    }
+  } catch (err) {
+    db.run('ROLLBACK;');
+    console.error('SQLite sync error:', err);
+    if (showToast) alert('Failed to load into SQLite: ' + err.message);
+  }
+}
+
+async function exportReconSqliteFile() {
+  const db = await initReconSqliteDb();
+  if (!db) return alert('SQLite engine is not ready.');
+  await syncWorkingArraysIntoSqlite(false);
+  const data = db.export();
+  const blob = new Blob([data], { type: 'application/x-sqlite3' });
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Krishna_Recon_Local_${stamp}.sqlite`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+async function importReconSqliteFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (typeof initSqlJs !== 'function') {
+      return alert('sql.js library not loaded. Check internet connection for CDN.');
+    }
+    if (!reconSqlJs) {
+      reconSqlJs = await initSqlJs({
+        locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}`
+      });
+    }
+    const buf = await file.arrayBuffer();
+    reconSqliteDb = new reconSqlJs.Database(new Uint8Array(buf));
+    createReconSqliteSchema(reconSqliteDb);
+
+    const readJsonRows = (tbl) => {
+      const res = reconSqliteDb.exec(`SELECT payload_json FROM ${tbl}`);
+      if (!res || !res[0]) return [];
+      return res[0].values.map(v => { try { return JSON.parse(v[0]); } catch (_) { return null; } }).filter(Boolean);
+    };
+
+    reconTreasuryLocalRows = readJsonRows('treasury_records');
+    reconTeLocalRows = readJsonRows('transfer_entry_records');
+    reconElekhaLocalRows = readJsonRows('elekha_records');
+
+    const nuRes = reconSqliteDb.exec('SELECT recon_key, ddo_code, recon_date, hoa, amount, voucher_no, remarks, updated_at, updated_by FROM recon_nullifications');
+    const nuMap = {};
+    if (nuRes && nuRes[0]) {
+      nuRes[0].values.forEach(([reconKey, ddoCode, reconDate, hoa, amount, voucherNo, sanctionNote, updatedAt, updatedBy]) => {
+        nuMap[reconKey] = { reconKey, ddoCode, reconDate, hoa, amount: Number(amount) || 0, voucherNo, sanctionNote, updatedAt, updatedBy };
+      });
+    }
+    reconNullifications = nuMap;
+
+    // Persist into IndexedDB backup as well
+    await putReconStore('treasury', reconTreasuryLocalRows, true);
+    await putReconStore('te', reconTeLocalRows, true);
+    await putReconStore('elekha', reconElekhaLocalRows, true);
+    await putReconStore('nullifications', Object.values(reconNullifications), true);
+
+    if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
+    if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
+    if ($('reconElekhaCountBadge')) $('reconElekhaCountBadge').innerText = `${reconElekhaLocalRows.length.toLocaleString('en-IN')} local rows`;
+    updateSqliteStatusBadge();
+    populateTeFiltersAndHoaDescriptions();
+    renderTreasuryElekhaComparison();
+    alert(`Imported ${file.name}: ${reconTreasuryLocalRows.length} Treasury, ${reconTeLocalRows.length} TE, ${reconElekhaLocalRows.length} eLekha, ${Object.keys(reconNullifications).length} nullifications.`);
+  } catch (err) {
+    console.error('SQLite import error:', err);
+    alert('Failed to import .sqlite file: ' + err.message);
+  } finally {
+    event.target.value = '';
+  }
+}
+
+async function syncLocalSqliteToSupabase() {
+  if (!currentUser?.id) return alert('Please log in before syncing to Supabase.');
+  await syncWorkingArraysIntoSqlite(false);
+  const msg = `Sync local SQLite data to Supabase?
+
+• Treasury: ${reconTreasuryLocalRows.length} rows
+• TE: ${reconTeLocalRows.length} rows
+• eLekha: ${reconElekhaLocalRows.length} rows
+• Nullifications: ${Object.keys(reconNullifications).length} rows`;
+  if (!confirm(msg)) return;
+
+  const badge = $('reconSqliteStatusBadge');
+  if (badge) badge.innerText = 'Syncing to Supabase...';
+  try {
+    // 1. Sync Nullifications
+    const nuRows = Object.values(reconNullifications || {}).map(item => ({
+      recon_key: item.reconKey,
+      ddo_code: item.ddoCode || null,
+      recon_date: item.reconDate || null,
+      hoa: item.hoa || null,
+      amount: Number(item.amount) || 0,
+      voucher_no: item.voucherNo || null,
+      remarks: item.sanctionNote || null,
+      updated_by: currentUser.id,
+      updated_at: item.updatedAt || new Date().toISOString()
+    }));
+    for (let i = 0; i < nuRows.length; i += 400) {
+      const { error } = await supabaseClient.from('recon_nullifications').upsert(nuRows.slice(i, i + 400), { onConflict: 'recon_key' });
+      if (error) throw error;
+    }
+
+    // 2. Call existing cloud save helpers if present
+    if (reconTreasuryLocalRows.length && typeof saveReconTreasuryToDb === 'function') await saveReconTreasuryToDb();
+    if (reconTeLocalRows.length && typeof saveReconTeToDb === 'function') await saveReconTeToDb();
+    if (reconElekhaLocalRows.length && typeof saveReconElekhaToDb === 'function') await saveReconElekhaToDb();
+
+    updateSqliteStatusBadge();
+    alert('Local SQLite reconciliation data synced to Supabase successfully.');
+  } catch (err) {
+    console.error('Supabase sync failed:', err);
+    updateSqliteStatusBadge();
+    alert('Sync to Supabase failed: ' + (err?.message || err));
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initReconSqliteDb();
+});
+
+</script>
 
   <!-- RECONCILIATION AMOUNT DRILLDOWN MODAL (GL-WISE & ROW-WISE) -->
   <div id="reconDrilldownModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) closeReconDrilldownModal()">
