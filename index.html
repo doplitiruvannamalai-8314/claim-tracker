@@ -4,24 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Krishna's Portal</title>
+  <!-- Warm up CDN connections used by the portal. -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <!-- Supabase JS v2 & Tailwind CSS via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
   
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Segoe UI"', '"Open Sans"', 'Roboto', 'system-ui', '-apple-system', 'Arial', 'sans-serif']
-          },
-          colors: {
-            postRed: { 50: '#FDF2F4', 100: '#FCE7EB', 600: '#C4122F', 700: '#A80F28', 800: '#8A0C21', 900: '#6E081A' },
-            postGold: { 50: '#FFFDF5', 100: '#FEF9C3', 400: '#FACC15', 500: '#F8B133', 600: '#D97706', 700: '#B45309' }
+    if (window.tailwind) {
+      window.tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Segoe UI"', '"Open Sans"', 'Roboto', 'system-ui', '-apple-system', 'Arial', 'sans-serif']
+            },
+            colors: {
+              postRed: { 50: '#FDF2F4', 100: '#FCE7EB', 600: '#C4122F', 700: '#A80F28', 800: '#8A0C21', 900: '#6E081A' },
+              postGold: { 50: '#FFFDF5', 100: '#FEF9C3', 400: '#FACC15', 500: '#F8B133', 600: '#D97706', 700: '#B45309' }
+            }
           }
         }
-      }
+      };
+    } else {
+      console.warn('Tailwind CDN did not load; utility styling may be unavailable.');
     }
   </script>
   <!-- Excel, PDF & HTML2Canvas Export Libraries -->
@@ -21294,7 +21301,8 @@ function parseTeAmountFlexible(val) {
 }
 
 function getSignedTreasuryAmount(row) {
-  const amt = parseTeAmountFlexible(row.totalAmount ?? row.transferAmount ?? 0);
+  const rawVal = row.totalAmount ?? row.transferAmount ?? 0;
+  const amt = parseTeAmountFlexible(rawVal);
   const rtype = String(row.receiptType || row.transferType || '').trim().toLowerCase();
   if (/payment|debit|pay(ment)?\s*side/.test(rtype)) {
     return -Math.abs(amt);
@@ -21302,6 +21310,8 @@ function getSignedTreasuryAmount(row) {
   if (/receipt|credit|receipt\s*side/.test(rtype)) {
     return Math.abs(amt);
   }
+  if (typeof rawVal === 'number' && rawVal < 0) return -Math.abs(amt);
+  if (typeof rawVal === 'string' && /-/.test(rawVal)) return -Math.abs(amt);
   return amt;
 }
 
@@ -21756,7 +21766,8 @@ async function loadReconLocalData(target = 'both', msg = '') {
   reconTreasuryLocalRows = trRows || [];
   reconTeLocalRows = teRows || [];
   reconElekhaLocalRows = elRows || [];
-  reconNullifications = Object.fromEntries((adjRows || []).map(a => [a.reconKey, a]));
+  const localAdjMap = Object.fromEntries((adjRows || []).map(a => [a.reconKey, a]));
+  reconNullifications = { ...reconNullifications, ...localAdjMap };
 
   if ($('reconTreasuryCountBadge')) $('reconTreasuryCountBadge').innerText = `${reconTreasuryLocalRows.length.toLocaleString('en-IN')} local rows`;
   if ($('reconTeCountBadge')) $('reconTeCountBadge').innerText = `${reconTeLocalRows.length.toLocaleString('en-IN')} local rows`;
@@ -22738,10 +22749,10 @@ function findTeCombinationForDiff(tePool, targetDiff) {
     }
   }
 
-  // 2. Pair (2-item) match supporting signed sum or reversal difference
-  const pool = candidates.slice(0, 50);
+  // 2. Pair (2-item) match supporting signed sum, reversal/difference, or combined magnitude
+  const pool = candidates.slice(0, 600);
   let steps = 0;
-  const maxSteps = 4000;
+  const maxSteps = 1000000;
   for (let i = 0; i < pool.length; i++) {
     const a1 = Number(pool[i]._signedAmt) || 0;
     const c1 = Math.round(a1 * 100);
@@ -22752,17 +22763,17 @@ function findTeCombinationForDiff(tePool, targetDiff) {
       const c2 = Math.round(a2 * 100);
       const m2 = Math.abs(c2);
 
-      if (Math.abs((c1 + c2) - targetCents) <= 1) {
+      if (Math.abs((c1 + c2) - targetCents) <= 1 || Math.abs((c1 + c2) + targetCents) <= 1) {
         return [pool[i], pool[j]];
       }
-      if (Math.abs((m1 - m2) - absTargetCents) <= 1 || Math.abs((m2 - m1) - absTargetCents) <= 1) {
+      if (Math.abs((m1 - m2) - absTargetCents) <= 1 || Math.abs((m2 - m1) - absTargetCents) <= 1 || Math.abs((m1 + m2) - absTargetCents) <= 1) {
         return [pool[i], pool[j]];
       }
     }
   }
 
-  // 3. Bounded subset / combination match (3 to 4 TE rows) with strict iteration guard
-  const smallPool = pool.slice(0, 14);
+  // 3. Subset / combination match (3 to 7 TE rows) supporting signed sum or net magnitude match
+  const smallPool = pool.slice(0, 32);
   let foundCombo = null;
 
   function dfs(startIdx, currentSum, chosen, targetLen) {
@@ -22784,13 +22795,11 @@ function findTeCombinationForDiff(tePool, targetDiff) {
     }
   }
 
-  for (let kLen = 3; kLen <= Math.min(4, smallPool.length); kLen++) {
+  for (let kLen = 3; kLen <= Math.min(7, smallPool.length); kLen++) {
     dfs(0, 0, [], kLen);
     if (foundCombo || steps > maxSteps) break;
   }
   return foundCombo;
-
-  return null;
 }
 
 function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasuryAndTe) {
@@ -22798,20 +22807,35 @@ function suggestAndMatchTeForDiff(ddoCode, dateStr, hoa, rawDiff, combinedTreasu
     return { hints: [], matchedTeRows: [], autoTeNullify: null };
   }
   const ym = (dateStr && dateStr !== 'UNSPECIFIED_DATE' && dateStr.length >= 7) ? dateStr.slice(0, 7) : '';
-  const allTeForDdoHoa = combinedTreasuryAndTe.filter(r =>
-    r._dataSource === 'TE' &&
-    r._ddoCode === ddoCode &&
-    r._normHoa === hoa
-  );
+  const normTargetHoa = normalizeHoa13Or15(hoa) || String(hoa || '').trim();
 
-  // Prefer TE entries matching exact date or month first, then same DDO + HOA
+  const allTeForDdoHoa = combinedTreasuryAndTe.filter(r => {
+    if (r._dataSource !== 'TE') return false;
+    const rHoa = normalizeHoa13Or15(r._normHoa || r.hoa) || String(r._normHoa || r.hoa || '').trim();
+    if (normTargetHoa && rHoa !== normTargetHoa) return false;
+    if (ddoCode && ddoCode !== 'UNMAPPED') {
+      return r._ddoCode === ddoCode || String(r.ddoCode || '').trim() === ddoCode;
+    }
+    return true;
+  });
+
+  const allTeForHoaFallback = combinedTreasuryAndTe.filter(r => {
+    if (r._dataSource !== 'TE') return false;
+    const rHoa = normalizeHoa13Or15(r._normHoa || r.hoa) || String(r._normHoa || r.hoa || '').trim();
+    return normTargetHoa && rHoa === normTargetHoa;
+  });
+
+  // Prefer TE entries matching exact date or month first, then same DDO + HOA, then same HOA
   const dateOrMonthPool = allTeForDdoHoa.filter(r => {
     const srcYm = r._srcTxnDate ? r._srcTxnDate.slice(0, 7) : '';
     const crtYm = r._postingDate ? r._postingDate.slice(0, 7) : '';
     return r._srcTxnDate === dateStr || r._postingDate === dateStr || r._reconDate === dateStr || (ym && (srcYm === ym || crtYm === ym));
   });
 
-  const combo = findTeCombinationForDiff(dateOrMonthPool, rawDiff) || findTeCombinationForDiff(allTeForDdoHoa, rawDiff);
+  const combo =
+    findTeCombinationForDiff(dateOrMonthPool, rawDiff) ||
+    findTeCombinationForDiff(allTeForDdoHoa, rawDiff) ||
+    findTeCombinationForDiff(allTeForHoaFallback, rawDiff);
   if (!combo || !combo.length) {
     return { hints: [], matchedTeRows: [], autoTeNullify: null };
   }
@@ -23619,9 +23643,10 @@ function renderTreasuryElekhaComparison() {
       ? suggestAndMatchTeForDiff(r.ddoCode, r.date, r.hoa, rawDiff, combinedTreasuryAndTe)
       : { hints: [], matchedTeRows: [], autoTeNullify: null };
 
-    const manualAdj = reconNullifications[r.reconKey] || null;
+    const normHoaKey = `${r.ddoCode}|${r.date}|${normalizeHoa13Or15(r.hoa)}`;
+    const manualAdj = reconNullifications[r.reconKey] || reconNullifications[normHoaKey] || null;
     const effectiveAdj = hasRawDiff ? (manualAdj || teMatchResult.autoTeNullify || null) : null;
-    const nullifiedAmt = effectiveAdj ? Number(effectiveAdj.amount) || 0 : 0;
+    const nullifiedAmt = effectiveAdj ? (Number(effectiveAdj.amount) || 0) : 0;
     const pendingNetDiff = Number((rawDiff - nullifiedAmt).toFixed(2));
     const isManuallyNullified = hasRawDiff && Boolean(effectiveAdj) && Math.abs(pendingNetDiff) < 0.01;
     const isPendingRecon = Math.abs(pendingNetDiff) >= 0.01;
@@ -24081,6 +24106,8 @@ function openReconDrilldown(side, reconKey) {
 function resetReconDrilldownRowFilters() {
   if ($('ddFilterOffice')) $('ddFilterOffice').value = '';
   if ($('ddFilterGlCode')) $('ddFilterGlCode').value = '';
+  if ($('ddSearchAmount')) $('ddSearchAmount').value = '';
+  if ($('ddSortField')) $('ddSortField').value = 'default';
   renderReconDrilldownRowTable();
 }
 
@@ -24091,11 +24118,47 @@ function renderReconDrilldownRowTable() {
   const selOffice = $('ddFilterOffice')?.value || '';
   const selGl = $('ddFilterGlCode')?.value || '';
 
-  const visibleObjs = (rawObjects || []).filter(r =>
-    (!selOffice || r._officeLabel === selOffice) &&
-    (!selGl || r._glLabel === selGl)
-  );
+  const amtQuery = String($('ddSearchAmount')?.value || '').replace(/[₹$€,\s]/g, '').trim().toLowerCase();
+  const sortBy = $('ddSortField')?.value || 'default';
+
+  let visibleObjs = (rawObjects || []).filter(r => {
+    if (selOffice && r._officeLabel !== selOffice) return false;
+    if (selGl && r._glLabel !== selGl) return false;
+    if (amtQuery) {
+      const signedVal = Number(r._signedAmt ?? r.expenditure ?? 0);
+      const absVal = Math.abs(signedVal);
+      const sStr = signedVal.toFixed(2).toLowerCase();
+      const aStr = absVal.toFixed(2).toLowerCase();
+      const sInt = Math.round(signedVal).toString();
+      const aInt = Math.round(absVal).toString();
+      if (!sStr.includes(amtQuery) && !aStr.includes(amtQuery) && !sInt.includes(amtQuery) && !aInt.includes(amtQuery)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  if (sortBy === 'amount_desc') {
+    visibleObjs = [...visibleObjs].sort((a, b) => (Number(b._signedAmt ?? b.expenditure ?? 0)) - (Number(a._signedAmt ?? a.expenditure ?? 0)));
+  } else if (sortBy === 'amount_asc') {
+    visibleObjs = [...visibleObjs].sort((a, b) => (Number(a._signedAmt ?? a.expenditure ?? 0)) - (Number(b._signedAmt ?? b.expenditure ?? 0)));
+  } else if (sortBy === 'date_desc') {
+    visibleObjs = [...visibleObjs].sort((a, b) => String(b._srcTxnDate || b._postingDate || b.fromDate || '').localeCompare(String(a._srcTxnDate || a._postingDate || a.fromDate || '')));
+  } else if (sortBy === 'date_asc') {
+    visibleObjs = [...visibleObjs].sort((a, b) => String(a._srcTxnDate || a._postingDate || a.fromDate || '').localeCompare(String(b._srcTxnDate || b._postingDate || b.fromDate || '')));
+  } else if (sortBy === 'gl_asc') {
+    visibleObjs = [...visibleObjs].sort((a, b) => String(a._glLabel || '').localeCompare(String(b._glLabel || '')));
+  }
+
   reconDrilldownState.filteredObjects = visibleObjs;
+
+  if ($('reconDrilldownTrsryTeCounts')) {
+    const trsryRows = visibleObjs.filter(r => r._dataSource !== 'TE');
+    const teRows = visibleObjs.filter(r => r._dataSource === 'TE');
+    const trsrySum = trsryRows.reduce((s, r) => s + (Number(r._signedAmt ?? r.expenditure ?? 0) || 0), 0);
+    const teSum = teRows.reduce((s, r) => s + (Number(r._signedAmt ?? 0) || 0), 0);
+    $('reconDrilldownTrsryTeCounts').innerText = `Treasury: ${money(trsrySum)} (${trsryRows.length}) | TE: ${money(teSum)} (${teRows.length})`;
+  }
 
   if (side === 'treasury') {
     const rows = visibleObjs.map(r => [
@@ -25868,6 +25931,7 @@ function exportOfficeMasterFromDbExcel(filteredOnly = false) {
           <p id="reconDrilldownSubtitle" class="text-[11px] text-slate-600 font-mono mt-0.5">-</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+          <span id="reconDrilldownTrsryTeCounts" class="text-[11px] font-mono bg-white border border-amber-300 px-2.5 py-1 rounded text-slate-800 font-bold">Treasury: ₹0.00 (0) | TE: ₹0.00 (0)</span>
           <button type="button" onclick="exportReconDrilldown('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📊 Export Excel</button>
           <button type="button" onclick="exportReconDrilldown('pdf')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">📄 Export PDF (10pt)</button>
           <button type="button" onclick="closeReconDrilldownModal()" class="text-xl font-bold text-slate-500 hover:text-slate-800 cursor-pointer px-2">&times;</button>
@@ -25905,6 +25969,19 @@ function exportOfficeMasterFromDbExcel(filteredOnly = false) {
               <label class="font-bold text-slate-700">GL Code:
                 <select id="ddFilterGlCode" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
                   <option value="">All GL Codes</option>
+                </select>
+              </label>
+              <label class="font-bold text-slate-700">₹ Amount:
+                <input type="text" id="ddSearchAmount" oninput="renderReconDrilldownRowTable()" placeholder="Search amt..." class="border border-slate-300 rounded px-2 py-0.5 bg-white font-mono ml-1 w-28">
+              </label>
+              <label class="font-bold text-slate-700">Sort By:
+                <select id="ddSortField" onchange="renderReconDrilldownRowTable()" class="border border-slate-300 rounded px-2 py-0.5 bg-white font-semibold ml-1">
+                  <option value="default">Default Order</option>
+                  <option value="amount_desc">Amount (High → Low)</option>
+                  <option value="amount_asc">Amount (Low → High)</option>
+                  <option value="date_desc">Date (Newest First)</option>
+                  <option value="date_asc">Date (Oldest First)</option>
+                  <option value="gl_asc">GL Code (A → Z)</option>
                 </select>
               </label>
               <button type="button" onclick="resetReconDrilldownRowFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer">Reset</button>
