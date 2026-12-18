@@ -3869,9 +3869,9 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
   </div>
 </div>
 
-<!-- MODAL: SB-46 LETTER GENERATOR DIALOG -->
+<!-- MODAL: SB-46 LETTER GENERATOR DIALOG (HORIZONTAL LAYOUT) -->
 <div id="sb46GeneratorModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-  <div class="bg-white rounded-2xl p-4 max-w-lg w-full space-y-3 shadow-2xl border-t-8 border-postRed-600">
+  <div class="bg-white rounded-2xl p-4 max-w-4xl w-full space-y-3 shadow-2xl border-t-8 border-postRed-600 max-h-[92vh] overflow-y-auto">
     <div class="border-b pb-2 border-amber-200 flex justify-between items-center">
       <h3 class="font-bold text-sm text-postRed-700 flex items-center gap-1.5">
         <span>✉️</span> Generate &amp; Print SB-46 Verification Letters
@@ -3879,108 +3879,115 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
       <button type="button" onclick="closeSb46GeneratorModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none cursor-pointer">&times;</button>
     </div>
 
-    <div class="space-y-2.5 text-xs">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div>
-          <label for="sb46OfficePincode" class="block font-bold text-slate-700 mb-0.5">Pincode (6 Digits)</label>
-          <input type="text" id="sb46OfficePincode" maxlength="6" pattern="\d{6}" oninput="handleSb46OfficePincodeInput(this)" placeholder="Optional 6-digit PIN" class="w-full border border-slate-300 p-1.5 rounded font-mono bg-white">
-          <p id="sb46OfficePincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Lists default scope offices only.</p>
-        </div>
-        <div class="sm:col-span-2">
-          <label for="sb46OfficeFilter" class="block font-bold text-slate-700 mb-0.5">1. Filter by Office (Default Scope)</label>
-          <select id="sb46OfficeFilter" onchange="onSb46OfficeChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
-            <option value="">All Scope Offices</option>
-          </select>
-          <p id="sb46EligibleCount" class="mt-1 text-[11px] font-bold text-emerald-800">Matching eligible accounts: checking…</p>
-        </div>
-      </div>
-      <div>
-        <label for="sb46IssuerSignatureSelect" class="block font-bold text-slate-700 mb-0.5">Issuer Signature (optional)</label>
-        <select id="sb46IssuerSignatureSelect" class="w-full border border-slate-300 p-1.5 rounded bg-white"><option value="">Use first signature saved for each office</option></select>
-        <p class="text-[10px] text-slate-500 mt-0.5">Choose a saved signature; it is applied to accounts belonging to that signature’s office.</p>
-      </div>
-      <div>
-        <label class="block font-bold text-slate-700 mb-0.5">2. Print Generation Mode</label>
-        <select id="sb46PrintMode" onchange="toggleSb46ModeInputs(); updateSb46EligibleCount()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
-          <option value="range">Bulk Mode: Serial Number Range (From Sl - To Sl)</option>
-          <option value="scheme">Bulk Mode: By Scheme / Account Type</option>
-          <option value="individual">Individual Mode: Specific Account Number</option>
-        </select>
-      </div>
-
-      <!-- Mode 1: Sl No Range -->
-      <div id="sb46RangeContainer" class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded border border-slate-200">
-        <div>
-          <label class="block font-bold text-slate-700 mb-0.5">From Sl. No.</label>
-          <input type="number" id="sb46FromSl" min="1" placeholder="1" onchange="updateSb46EligibleCount()" class="w-full border p-1 rounded font-mono bg-white">
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-0.5">To Sl. No.</label>
-          <input type="number" id="sb46ToSl" min="1" placeholder="100" onchange="updateSb46EligibleCount()" class="w-full border p-1 rounded font-mono bg-white">
-        </div>
-      </div>
-
-      <!-- Mode 2: Scheme Select -->
-      <div id="sb46SchemeContainer" class="hidden bg-slate-50 p-2.5 rounded border border-slate-200 space-y-2">
-        <div class="flex justify-between items-center mb-0.5">
-          <label class="block font-bold text-slate-700 text-xs">Select Scheme to Print *</label>
-          <span id="sb46SchemeLoadingIndicator" class="text-[10px] text-slate-400 font-semibold hidden">Refreshing...</span>
-        </div>
-        <select id="sb46SchemeSelect" onchange="onSb46SchemeSelectChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold text-xs bg-white outline-none focus:border-postRed-600">
-          <option value="ALL">-- Loading Imported Schemes... --</option>
-        </select>
+    <!-- 2-COLUMN HORIZONTAL GRID -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <!-- LEFT COLUMN: OFFICE SCOPE, PINCODE SEARCH, SIGNATURE & MODE -->
+      <div class="space-y-2.5">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
-            <label for="sb46SchemeFromSl" class="block font-bold text-slate-700 mb-0.5">From Sl. No.</label>
-            <input type="number" id="sb46SchemeFromSl" min="1" placeholder="1" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-mono bg-white">
+            <label for="sb46OfficePincode" class="block font-bold text-slate-700 mb-0.5">Pincode (6 Digits)</label>
+            <input type="text" id="sb46OfficePincode" maxlength="6" pattern="\d{6}" oninput="handleSb46OfficePincodeInput(this)" placeholder="Optional PIN" class="w-full border border-slate-300 p-1.5 rounded font-mono bg-white">
+            <p id="sb46OfficePincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Enter 6-digit pincode first.</p>
           </div>
-          <div>
-            <label for="sb46SchemeToSl" class="block font-bold text-slate-700 mb-0.5">To Sl. No.</label>
-            <input type="number" id="sb46SchemeToSl" min="1" placeholder="Last" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-mono bg-white">
-          </div>
-          <div>
-            <label for="sb46SchemePrintStatus" class="block font-bold text-slate-700 mb-0.5">Print Status</label>
-            <select id="sb46SchemePrintStatus" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-semibold bg-white">
-              <option value="all">All eligible</option>
-              <option value="not_printed">Not printed</option>
-              <option value="printed">Already printed</option>
+          <div class="sm:col-span-2">
+            <label for="sb46OfficeFilter" class="block font-bold text-slate-700 mb-0.5">1. Filter by Office (Mapped to Pincode)</label>
+            <select id="sb46OfficeFilter" onchange="onSb46OfficeChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
+              <option value="">-- Enter 6-digit pincode first --</option>
             </select>
+            <p id="sb46EligibleCount" class="mt-1 text-[11px] font-bold text-emerald-800">Matching eligible accounts: checking…</p>
           </div>
         </div>
-        <div class="mt-2 border border-slate-300 rounded-lg bg-white p-2">
-          <label for="sb46PincodeMode" class="block font-bold text-slate-700 mb-1">Addressee Pincode Filter</label>
-          <select id="sb46PincodeMode" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold">
-            <option value="all">All pincodes</option>
-            <option value="include">Only selected pincodes</option>
-            <option value="exclude">Exclude selected pincodes</option>
+
+        <div>
+          <label for="sb46IssuerSignatureSelect" class="block font-bold text-slate-700 mb-0.5">Issuer Signature (optional)</label>
+          <select id="sb46IssuerSignatureSelect" class="w-full border border-slate-300 p-1.5 rounded bg-white">
+            <option value="">Use first signature saved for each office</option>
           </select>
-          <input type="search" id="sb46PincodeSearch" oninput="filterSb46PincodeOptions()" placeholder="Search 6-digit pincode..." aria-label="Search pincode list" class="w-full border border-slate-300 p-1.5 rounded mt-1.5 outline-none focus:ring-2 focus:ring-postRed-600">
-          <div id="sb46PincodeList" class="h-24 overflow-y-auto border border-slate-200 rounded mt-1 p-1 space-y-1" role="group" aria-label="Select one or more addressee pincodes">
-            <p class="text-[10px] text-slate-500">Open this dialog to load pincodes from customer addresses.</p>
-          </div>
-          <p id="sb46PincodeHint" class="text-[10px] text-slate-500 mt-1">Pincodes are detected from the six-digit number in each customer address.</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Applied to accounts belonging to that signature’s office.</p>
+        </div>
+
+        <div>
+          <label for="sb46PrintMode" class="block font-bold text-slate-700 mb-0.5">2. Print Generation Mode</label>
+          <select id="sb46PrintMode" onchange="toggleSb46ModeInputs(); updateSb46EligibleCount()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
+            <option value="range">Bulk Mode: Serial Number Range (From Sl - To Sl)</option>
+            <option value="scheme">Bulk Mode: By Scheme / Account Type</option>
+            <option value="individual">Individual Mode: Specific Account Number</option>
+          </select>
+        </div>
+
+        <div class="bg-amber-50 p-2 rounded border border-amber-200 text-[11px] text-amber-900 leading-snug">
+          💡 <b>Format Notice:</b> Generates formal <b>SB-46</b> passbook verification inquiries pre-populated with Divisional Office headers, depositor balances, and return address slips.
+        </div>
+
+        <div class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+          <input type="checkbox" id="sb46ExcludeBarcodeCheckbox" class="w-4 h-4 text-postRed-600 rounded border-slate-300 focus:ring-postRed-500 cursor-pointer">
+          <label for="sb46ExcludeBarcodeCheckbox" class="text-xs font-bold text-slate-800 cursor-pointer select-none">
+            Exclude Barcode &amp; Article Number from printed notices
+          </label>
         </div>
       </div>
 
-      <!-- Mode 3: Single Account No -->
-      <div id="sb46IndividualContainer" class="hidden bg-slate-50 p-2.5 rounded border border-slate-200">
-        <label class="block font-bold text-slate-700 mb-0.5">Target Account Number</label>
-        <input type="text" id="sb46TargetAccNo" placeholder="Enter full account number" onchange="updateSb46EligibleCount()" class="w-full border p-1 rounded font-mono font-bold bg-white uppercase">
-      </div>
+      <!-- RIGHT COLUMN: MODE-SPECIFIC INPUTS -->
+      <div class="space-y-2.5">
+        <!-- Mode 1: Sl No Range -->
+        <div id="sb46RangeContainer" class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded border border-slate-200">
+          <div>
+            <label class="block font-bold text-slate-700 mb-0.5">From Sl. No.</label>
+            <input type="number" id="sb46FromSl" min="1" placeholder="1" onchange="updateSb46EligibleCount()" class="w-full border p-1.5 rounded font-mono bg-white">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-0.5">To Sl. No.</label>
+            <input type="number" id="sb46ToSl" min="1" placeholder="100" onchange="updateSb46EligibleCount()" class="w-full border p-1.5 rounded font-mono bg-white">
+          </div>
+        </div>
 
-      <div class="bg-amber-50 p-2 rounded border border-amber-200 text-[11px] text-amber-900 leading-snug">
-        💡 <b>Format Notice:</b> Generates formal <b>SB-46</b> passbook verification inquiries pre-populated with Divisional Office headers, depositor balances, and return address slips.
-      </div>
-      <!-- EXCLUDE BARCODE CHECKBOX OPTION -->
-      <div class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200 mt-2">
-        <input 
-          type="checkbox" 
-          id="sb46ExcludeBarcodeCheckbox" 
-          class="w-4 h-4 text-postRed-600 rounded border-slate-300 focus:ring-postRed-500 cursor-pointer"
-        >
-        <label for="sb46ExcludeBarcodeCheckbox" class="text-xs font-bold text-slate-800 cursor-pointer select-none">
-          Exclude Barcode & Article Number from printed notices
-        </label>
+        <!-- Mode 2: Scheme Select -->
+        <div id="sb46SchemeContainer" class="hidden bg-slate-50 p-3 rounded border border-slate-200 space-y-2">
+          <div class="flex justify-between items-center">
+            <label class="block font-bold text-slate-700 text-xs">Select Scheme to Print *</label>
+            <span id="sb46SchemeLoadingIndicator" class="text-[10px] text-slate-400 font-semibold hidden">Refreshing...</span>
+          </div>
+          <select id="sb46SchemeSelect" onchange="onSb46SchemeSelectChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold text-xs bg-white outline-none focus:border-postRed-600">
+            <option value="ALL">-- Loading Imported Schemes... --</option>
+          </select>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label for="sb46SchemeFromSl" class="block font-bold text-slate-700 mb-0.5">From Sl. No.</label>
+              <input type="number" id="sb46SchemeFromSl" min="1" placeholder="1" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-mono bg-white">
+            </div>
+            <div>
+              <label for="sb46SchemeToSl" class="block font-bold text-slate-700 mb-0.5">To Sl. No.</label>
+              <input type="number" id="sb46SchemeToSl" min="1" placeholder="Last" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-mono bg-white">
+            </div>
+            <div>
+              <label for="sb46SchemePrintStatus" class="block font-bold text-slate-700 mb-0.5">Print Status</label>
+              <select id="sb46SchemePrintStatus" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1 rounded font-semibold bg-white">
+                <option value="all">All eligible</option>
+                <option value="not_printed">Not printed</option>
+                <option value="printed">Already printed</option>
+              </select>
+            </div>
+          </div>
+          <div class="border border-slate-300 rounded-lg bg-white p-2">
+            <label for="sb46PincodeMode" class="block font-bold text-slate-700 mb-1">Addressee Pincode Filter</label>
+            <select id="sb46PincodeMode" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold">
+              <option value="all">All pincodes</option>
+              <option value="include">Only selected pincodes</option>
+              <option value="exclude">Exclude selected pincodes</option>
+            </select>
+            <input type="search" id="sb46PincodeSearch" oninput="filterSb46PincodeOptions()" placeholder="Search 6-digit pincode..." aria-label="Search pincode list" class="w-full border border-slate-300 p-1.5 rounded mt-1.5 outline-none focus:ring-2 focus:ring-postRed-600">
+            <div id="sb46PincodeList" class="h-24 overflow-y-auto border border-slate-200 rounded mt-1 p-1 space-y-1" role="group" aria-label="Select one or more addressee pincodes">
+              <p class="text-[10px] text-slate-500">Open this dialog to load pincodes from customer addresses.</p>
+            </div>
+            <p id="sb46PincodeHint" class="text-[10px] text-slate-500 mt-1">Pincodes are detected from the six-digit number in each customer address.</p>
+          </div>
+        </div>
+
+        <!-- Mode 3: Single Account No -->
+        <div id="sb46IndividualContainer" class="hidden bg-slate-50 p-3 rounded border border-slate-200">
+          <label class="block font-bold text-slate-700 mb-0.5">Target Account Number</label>
+          <input type="text" id="sb46TargetAccNo" placeholder="Enter full account number" onchange="updateSb46EligibleCount()" class="w-full border p-1.5 rounded font-mono font-bold bg-white uppercase">
+        </div>
       </div>
     </div>
 
@@ -16123,7 +16130,7 @@ function populateCentVfnOfficeFilters() {
   const source = $('vfnFilterOffice');
   if (!source) return;
 
-  ['vfnDatewiseOfficeFilter', 'vfnSchemeOfficeFilter', 'sb46OfficeFilter'].forEach(id => {
+  ['vfnDatewiseOfficeFilter', 'vfnSchemeOfficeFilter'].forEach(id => {
     const select = $(id);
     if (!select) return;
     const selectedValue = select.value;
@@ -17543,7 +17550,10 @@ let sb46PincodeScopeKey = '';
 let sb46PincodeRequestId = 0;
 
 function getPincodesFromAddress(address) {
-  return [...new Set(String(address || '').match(/\b\d{6}\b/g) || [])];
+  const str = String(address || '');
+  // Match 6-digit Indian pincodes even if adjacent to commas, hyphens, colons, or brackets (e.g. "Chennai-600008")
+  const matches = str.match(/(?:^|[^\d])(\d{6})(?=[^\d]|$)/g) || [];
+  return [...new Set(matches.map(m => m.replace(/\D/g, '')).filter(p => p.length === 6))];
 }
 
 function getSelectedSb46Pincodes() {
@@ -17551,19 +17561,19 @@ function getSelectedSb46Pincodes() {
 }
 
 function filterSb46PincodeOptions() {
-  const query = ($('sb46PincodeSearch')?.value || '').trim();
+  const query = ($('sb46PincodeSearch')?.value || '').trim().replace(/\D/g, '');
   $('sb46PincodeList')?.querySelectorAll('label').forEach(label => {
-    label.classList.toggle('hidden', !label.textContent.includes(query));
+    label.classList.toggle('hidden', Boolean(query) && !label.textContent.includes(query));
   });
 }
 
-async function loadSb46PincodeOptions() {
+async function loadSb46PincodeOptions(forceRefresh = false) {
   const list = $('sb46PincodeList');
   if (!list) return;
   const office = $('sb46OfficeFilter')?.value?.trim() || '';
   const scheme = $('sb46SchemeSelect')?.value || 'ALL';
   const scopeKey = `${office}|${scheme}`;
-  if (scopeKey === sb46PincodeScopeKey) return;
+  if (!forceRefresh && scopeKey === sb46PincodeScopeKey && sb46PincodeRecords.length) return;
 
   const requestId = ++sb46PincodeRequestId;
   const selected = getSelectedSb46Pincodes();
@@ -17584,17 +17594,14 @@ async function loadSb46PincodeOptions() {
       if (scheme && scheme !== 'ALL') query = query.eq('scheme', scheme);
       const { data, error } = await query.order('id', { ascending: true }).range(from, from + 999);
       if (error) throw error;
-      let scoped = data || [];
-      if (office) scoped = scoped.filter(record => record.office_name === office);
-      if (scheme && scheme !== 'ALL') scoped = scoped.filter(record => record.scheme === scheme);
-      records.push(...scoped);
+      records.push(...(data || []));
       if (!data || data.length < 1000) break;
     }
     if (requestId !== sb46PincodeRequestId) return;
     sb46PincodeRecords = records;
     sb46PincodeScopeKey = scopeKey;
     const pincodes = [...new Set(records.flatMap(record => getPincodesFromAddress(record.address)))].sort();
-    list.innerHTML = pincodes.length ? pincodes.map(pincode => `<label class="flex items-center gap-2 py-0.5"><input type="checkbox" name="sb46PincodeOption" value="${pincode}" ${selected.has(pincode) ? 'checked' : ''} onchange="updateSb46EligibleCount()" class="h-4 w-4 accent-postRed-600"><span class="font-mono">${pincode}</span></label>`).join('')
+    list.innerHTML = pincodes.length ? pincodes.map(pincode => `<label class="flex items-center gap-2 py-0.5 cursor-pointer"><input type="checkbox" name="sb46PincodeOption" value="${pincode}" ${selected.has(pincode) ? 'checked' : ''} onchange="updateSb46EligibleCount()" class="h-4 w-4 accent-postRed-600"><span class="font-mono">${pincode}</span></label>`).join('')
       : '<p class="text-[10px] text-slate-500">No six-digit pincodes found in customer addresses for this selection.</p>';
     filterSb46PincodeOptions();
   } catch (error) {
@@ -17607,7 +17614,12 @@ async function loadSb46PincodeOptions() {
 
 function getSb46PincodeFilteredRecords(records) {
   const mode = $('sb46PincodeMode')?.value || 'all';
+  const typedPin = String($('sb46PincodeSearch')?.value || '').replace(/\D/g, '').slice(0, 6);
   const selected = getSelectedSb46Pincodes();
+  // Allow either checked checkboxes OR a typed 6-digit pincode in the search box
+  if (typedPin.length === 6 && !selected.size) {
+    selected.add(typedPin);
+  }
   if (mode === 'all' || !selected.size) return records;
   return records.filter(record => {
     const matches = getPincodesFromAddress(record.address).some(pincode => selected.has(pincode));
@@ -27591,71 +27603,78 @@ function populateSb46ScopedOffices(pincodeFilter = '') {
   const sel = $('sb46OfficeFilter');
   const statusEl = $('sb46OfficePincodeStatus');
   if (!sel) return;
-  if (!pincodeFilter && !($('sb46OfficeQuery')?.value || '').trim()) {
-    sel.innerHTML = '<option value="">-- Enter Office Name / ID or 6-digit PIN &amp; click Fetch --</option>';
-    if (statusEl) statusEl.innerText = 'No bulk office list loaded. Enter Office/PIN and click Fetch.';
+
+  const cleanPin = String(pincodeFilter || $('sb46OfficePincode')?.value || '').replace(/\D/g, '').slice(0, 6);
+  if (cleanPin.length !== 6) {
+    sel.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+    if (statusEl) statusEl.innerText = 'Enter a 6-digit pincode to list mapped offices.';
+    return;
   }
+
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const scoped = rows.filter(o => String(o.pincode || '').trim() === cleanPin);
+  const names = [...new Set(scoped.map(r => String(r.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+  if (!names.length) {
+    sel.innerHTML = '<option value="">-- No office mapped to this pincode --</option>';
+    if (statusEl) statusEl.innerText = `No offices mapped to pincode ${cleanPin}.`;
+    return;
+  }
+
+  sel.innerHTML = names.map(n => {
+    const esc = typeof escapeMonthlyReportHtml === 'function'
+      ? escapeMonthlyReportHtml(n)
+      : n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return `<option value="${esc}">${esc}</option>`;
+  }).join('');
+  sel.value = names[0];
+  if (statusEl) statusEl.innerText = `${names.length} office(s) mapped to PIN ${cleanPin}.`;
 }
 
 async function fetchSb46OfficesOnDemand() {
   const sel = $('sb46OfficeFilter');
   const statusEl = $('sb46OfficePincodeStatus');
   const pin = String($('sb46OfficePincode')?.value || '').replace(/\D/g, '').slice(0, 6);
-  const q = String($('sb46OfficeQuery')?.value || '').trim();
   if (!sel) return;
 
-  if (!pin && !q) {
-    alert('Please enter an Office Name/ID or a 6-digit Pincode to fetch offices.');
+  if (pin.length !== 6) {
+    populateSb46ScopedOffices('');
+    if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
     return;
   }
 
   sel.innerHTML = '<option value="">Searching officemaster...</option>';
-  if (statusEl) statusEl.innerText = 'Fetching matching offices...';
+  if (statusEl) statusEl.innerText = `Searching offices mapped to pincode ${pin}...`;
 
   try {
-    let query = supabaseClient
+    const { data, error } = await supabaseClient
       .from('officemaster')
       .select('office_name, office_id, pincode, division_name, sub_division_name, ho_name')
+      .eq('pincode', pin)
+      .order('office_name', { ascending: true })
       .limit(200);
-
-    if (pin.length === 6) {
-      query = query.eq('pincode', pin);
-    }
-    if (q) {
-      query = query.ilike('office_name', `%${q}%`);
-    }
-
-    const scopeMode = globalMappedScope?.mode || 'division';
-    if (scopeMode !== 'all' || !isCurrentUserSuperadmin()) {
-      if (scopeMode === 'sub_division' && globalMappedScope?.subDivisionName) {
-        query = query.ilike('sub_division_name', globalMappedScope.subDivisionName);
-      } else if (scopeMode === 'ho' && globalMappedScope?.hoName) {
-        query = query.ilike('ho_name', globalMappedScope.hoName);
-      } else if (globalMappedScope?.divisionName) {
-        query = query.ilike('division_name', globalMappedScope.divisionName);
-      }
-    }
-
-    const { data, error } = await query.order('office_name', { ascending: true });
     if (error) throw error;
 
     const names = [...new Set((data || []).map(r => String(r.office_name || '').trim()).filter(Boolean))];
     if (!names.length) {
-      sel.innerHTML = '<option value="">-- No matching offices in default scope --</option>';
-      if (statusEl) statusEl.innerText = '0 matching offices found.';
+      sel.innerHTML = '<option value="">-- No office mapped to this pincode --</option>';
+      if (statusEl) statusEl.innerText = `0 offices mapped to PIN ${pin}.`;
       return;
     }
 
-    sel.innerHTML = '<option value="">All Fetched Scope Offices</option>' + names.map(n => {
-      const esc = escapeMonthlyReportHtml(n);
+    // Strictly populate ONLY the office(s) mapped to the entered pincode
+    sel.innerHTML = names.map(n => {
+      const esc = typeof escapeMonthlyReportHtml === 'function'
+        ? escapeMonthlyReportHtml(n)
+        : n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       return `<option value="${esc}">${esc}</option>`;
     }).join('');
-    if (names.length === 1) sel.value = names[0];
-    if (statusEl) statusEl.innerText = `${names.length} office(s) fetched.`;
+    sel.value = names[0];
+    if (statusEl) statusEl.innerText = `${names.length} office(s) mapped to PIN ${pin}.`;
     if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
   } catch (err) {
-    sel.innerHTML = '<option value="">-- Fetch failed --</option>';
-    if (statusEl) statusEl.innerText = 'Fetch error: ' + err.message;
+    populateSb46ScopedOffices(pin);
+    if (statusEl) statusEl.innerText = 'Lookup note: ' + err.message;
   }
 }
 
@@ -27666,7 +27685,10 @@ function handleSb46OfficePincodeInput(el) {
   const pin = el.value.trim();
   clearTimeout(sb46PinTimer);
   if (pin.length === 6) {
-    sb46PinTimer = setTimeout(() => fetchSb46OfficesOnDemand(), 200);
+    sb46PinTimer = setTimeout(() => fetchSb46OfficesOnDemand(), 150);
+  } else if (pin.length === 0) {
+    populateSb46ScopedOffices('');
+    if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
   }
 }
 
@@ -27713,24 +27735,17 @@ updateSb46EligibleCount = async function() {
   }
 };
 
-// Patch openSb46GeneratorModal to add Office Search input + Fetch button and avoid loading all offices
+// Patch openSb46GeneratorModal to start strictly from pincode (no Fetch button, no all-offices list)
 const _origOpenSb46V60 = typeof openSb46GeneratorModal === 'function' ? openSb46GeneratorModal : null;
 if (_origOpenSb46V60) {
   openSb46GeneratorModal = async function() {
-    const officeField = $('sb46OfficeFilter');
-    if (officeField && !$('sb46OfficeQuery')) {
-      const wrapper = officeField.closest('.grid');
-      if (wrapper) {
-        const fetchBar = document.createElement('div');
-        fetchBar.className = 'sm:col-span-3 flex gap-1.5 items-center mb-1';
-        fetchBar.innerHTML = `
-          <input type="text" id="sb46OfficeQuery" placeholder="Type Office Name / ID to fetch..." class="flex-1 border border-slate-300 p-1.5 rounded bg-white text-xs">
-          <button type="button" onclick="fetchSb46OfficesOnDemand()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">🔍 Fetch Office</button>
-        `;
-        wrapper.prepend(fetchBar);
-      }
+    const pinInput = $('sb46OfficePincode');
+    const pin = String(pinInput?.value || '').replace(/\D/g, '').slice(0, 6);
+    if (pin.length === 6) {
+      await fetchSb46OfficesOnDemand();
+    } else {
+      populateSb46ScopedOffices('');
     }
-    populateSb46ScopedOffices('');
     return _origOpenSb46V60.apply(this, arguments);
   };
 }
