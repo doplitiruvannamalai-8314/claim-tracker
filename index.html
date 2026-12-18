@@ -17615,7 +17615,7 @@ function getSb46PincodeFilteredRecords(records) {
   });
 }
 
-async async function updateSb46EligibleCount() {
+async function updateSb46EligibleCount() {
   const countEl = $('sb46EligibleCount');
   if (!countEl) return;
 
@@ -17684,7 +17684,7 @@ async function onSb46OfficeChange() {
 // -------------------------------------------------------------
 
 // Fetch bulk print records in explicit pages to avoid PostgREST's 1,000-row cap.
-async async function fetchSb46BulkRecords(buildQuery) {
+async function fetchSb46BulkRecords(buildQuery) {
   const pageSize = 1000;
   const countQuery = buildQuery(
     supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true })
@@ -17971,7 +17971,7 @@ function renderSb46PrintWindow(accounts) {
       : `<div style="height: 35px;"></div>`;
     const referenceNo = officeConfig.short_code
       ? `TNN/CentVfn/SB-46/${officeConfig.short_code}/${acc.sl_no}`
-      : `${referenceNo}`;
+      : `TNN/CentVfn/SB-46/${acc.sl_no}`;
     const senderDesignation = officeConfig.sender_designation || 'The Senior Superintendent of Post Offices';
     const senderDivision = officeConfig.sender_division || 'Chennai City Central Division';
     const senderAddress = officeConfig.sender_address || 'Chennai - 600017';
