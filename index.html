@@ -3880,12 +3880,19 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
     </div>
 
     <div class="space-y-2.5 text-xs">
-      <div>
-        <label for="sb46OfficeFilter" class="block font-bold text-slate-700 mb-0.5">1. Filter by Office</label>
-        <select id="sb46OfficeFilter" onchange="onSb46OfficeChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
-          <option value="">All Offices</option>
-        </select>
-        <p id="sb46EligibleCount" class="mt-1 text-[11px] font-bold text-emerald-800">Matching eligible accounts: checking…</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <label for="sb46OfficePincode" class="block font-bold text-slate-700 mb-0.5">Pincode (6 Digits)</label>
+          <input type="text" id="sb46OfficePincode" maxlength="6" pattern="\d{6}" oninput="handleSb46OfficePincodeInput(this)" placeholder="Optional 6-digit PIN" class="w-full border border-slate-300 p-1.5 rounded font-mono bg-white">
+          <p id="sb46OfficePincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Lists default scope offices only.</p>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="sb46OfficeFilter" class="block font-bold text-slate-700 mb-0.5">1. Filter by Office (Default Scope)</label>
+          <select id="sb46OfficeFilter" onchange="onSb46OfficeChange()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
+            <option value="">All Scope Offices</option>
+          </select>
+          <p id="sb46EligibleCount" class="mt-1 text-[11px] font-bold text-emerald-800">Matching eligible accounts: checking…</p>
+        </div>
       </div>
       <div>
         <label for="sb46IssuerSignatureSelect" class="block font-bold text-slate-700 mb-0.5">Issuer Signature (optional)</label>
@@ -27574,6 +27581,69 @@ function handleVfnImportPincodeInput(el) {
       if (statusEl) statusEl.innerText = 'Error loading offices: ' + err.message;
     }
   }, 150);
+}
+
+
+// =========================================================================
+// SB-46 DEFAULT SCOPE OFFICE FILTER + PINCODE LOOKUP (v59)
+// =========================================================================
+function populateSb46ScopedOffices(pincodeFilter = '') {
+  const sel = $('sb46OfficeFilter');
+  if (!sel) return;
+  const statusEl = $('sb46OfficePincodeStatus');
+  const prev = sel.value || '';
+  const allRows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const scopedNames = typeof getScopedOfficeNamesForCurrentScope === 'function'
+    ? getScopedOfficeNamesForCurrentScope()
+    : null;
+  const scopedSet = Array.isArray(scopedNames) ? new Set(scopedNames.map(n => n.toLowerCase())) : null;
+
+  let candidates = allRows.filter(o => {
+    const oName = String(o.office_name || '').trim();
+    if (!oName) return false;
+    if (scopedSet && scopedSet.size > 0 && !scopedSet.has(oName.toLowerCase())) return false;
+    if (pincodeFilter && pincodeFilter.length === 6) {
+      return String(o.pincode || '').trim() === pincodeFilter;
+    }
+    return true;
+  });
+
+  const uniqueNames = [...new Set(candidates.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = (uniqueNames.length ? '<option value="">All Scope Offices</option>' : '<option value="">-- No Matching Offices --</option>')
+    + uniqueNames.map(name => {
+      const esc = escapeMonthlyReportHtml(name);
+      return `<option value="${esc}" ${prev === name ? 'selected' : ''}>${esc}</option>`;
+    }).join('');
+
+  if (statusEl) {
+    statusEl.innerText = pincodeFilter && pincodeFilter.length === 6
+      ? `${uniqueNames.length} scope office(s) for PIN ${pincodeFilter}.`
+      : `${uniqueNames.length} office(s) in current default scope.`;
+  }
+}
+
+let sb46PinTimer = null;
+function handleSb46OfficePincodeInput(el) {
+  if (!el) return;
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  const pin = el.value.trim();
+  clearTimeout(sb46PinTimer);
+  sb46PinTimer = setTimeout(() => {
+    populateSb46ScopedOffices(pin.length === 6 ? pin : '');
+    if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
+  }, 120);
+}
+
+// Wrap openSb46GeneratorModal so it always populates default scope offices + pincode filter
+const _origOpenSb46ModalV59 = typeof openSb46GeneratorModal === 'function' ? openSb46GeneratorModal : null;
+if (_origOpenSb46ModalV59) {
+  openSb46GeneratorModal = async function() {
+    if (typeof loadOfficeMasterConfig === 'function' && (!Array.isArray(officeMasterRecords) || !officeMasterRecords.length)) {
+      try { await loadOfficeMasterConfig(); } catch (_) {}
+    }
+    populateSb46ScopedOffices(($('sb46OfficePincode')?.value || '').trim());
+    return _origOpenSb46ModalV59.apply(this, arguments);
+  };
 }
 
 </script>
