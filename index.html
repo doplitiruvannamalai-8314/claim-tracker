@@ -97,7 +97,7 @@
             <img id="loginLogoImg" src="" alt="India Post Logo" class="h-16 w-24 object-contain bg-white p-1 rounded border-2 border-postGold-500 shadow-sm">
           </div>
           <h1 class="text-lg font-extrabold text-postRed-700 uppercase tracking-tight">Krishna's Portal</h1>
-          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">TAMILNADU Circle</p>
+          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">--- Division</p>
           <div class="h-1 w-16 bg-postGold-500 mx-auto mt-1.5 rounded"></div>
         </div>
 
@@ -168,6 +168,27 @@
 
       <!-- MAIN DASHBOARD -->
       <div id="mainDashboard" class="hidden space-y-4">
+        <!-- GLOBAL OFFICEID MAPPED DIVISION / SUB-DVN / HO DEFAULT SCOPE BAR -->
+        <div id="globalOfficeScopeBar" class="hidden bg-gradient-to-r from-slate-900 to-postRed-900 text-white px-3.5 py-2 rounded-xl border border-postGold-500 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="font-bold text-postGold-400">📍 Default Mapped Scope:</span>
+            <span>Office ID: <strong id="scopeBarOfficeId" class="font-mono text-white">-</strong></span>
+            <span>Office: <strong id="scopeBarOfficeName" class="text-white">-</strong></span>
+            <span>Division: <strong id="scopeBarDivision" class="text-amber-200">-</strong></span>
+            <span>Sub-Division: <strong id="scopeBarSubDivision" class="text-amber-200">-</strong></span>
+            <span>HO: <strong id="scopeBarHo" class="text-amber-200">-</strong></span>
+            <span>eLekha DDO: <strong id="scopeBarDdo" class="font-mono text-emerald-300">-</strong></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="globalScopeModeSelect" class="text-[11px] font-bold text-postGold-300">Fetch Scope:</label>
+            <select id="globalScopeModeSelect" onchange="onGlobalScopeModeChange()" class="bg-white text-slate-900 rounded px-2 py-0.5 text-[11px] font-bold outline-none">
+              <option value="division" selected>My Division (Default)</option>
+              <option value="sub_division">My Sub-Division</option>
+              <option value="ho">My HO</option>
+              <option value="all">All (Superadmin Only)</option>
+            </select>
+          </div>
+        </div>
 
         <!-- CONSOLIDATED 4-TAB NAVIGATION -->
         <div class="flex flex-wrap gap-2 border-b border-amber-300 pb-2">
@@ -3435,11 +3456,16 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
         </div>
       </div>
 
-      <div id="vfnManualModeFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+      <div id="vfnManualModeFields" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <div>
+          <label for="vfnImportPincode" class="block font-bold text-slate-700 mb-0.5">Pincode (6 Digits) *</label>
+          <input type="text" id="vfnImportPincode" maxlength="6" pattern="\d{6}" oninput="handleVfnImportPincodeInput(this)" placeholder="Enter 6-digit pincode" class="w-full border border-slate-300 p-1.5 rounded bg-white font-mono outline-none focus:border-emerald-600">
+          <p id="vfnImportPincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Enter pincode to list offices.</p>
+        </div>
         <div>
           <label class="block font-bold text-slate-700 mb-0.5">Select Office Name *</label>
           <select id="vfnImportOfficeDropdown" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none focus:border-emerald-600">
-            <option value="">-- Select Office --</option>
+            <option value="">-- Enter 6-digit pincode first --</option>
           </select>
         </div>
         <div>
@@ -27407,6 +27433,147 @@ function exportVerticalMasterExcelCsv(fmt = 'xlsx') {
   } else {
     XLSX.writeFile(wb, `Vertical_Master_${stamp}.xlsx`);
   }
+}
+
+
+// =========================================================================
+// GLOBAL OFFICEID -> DIVISION / SUB-DIV / HO DEFAULT SCOPE & SB-46 PINCODE (v58)
+// =========================================================================
+let globalMappedScope = {
+  officeId: '',
+  officeName: '',
+  divisionName: '',
+  subDivisionName: '',
+  hoName: '',
+  ddoCode: '',
+  mode: 'division'
+};
+
+function resolveAndRenderGlobalOfficeScope() {
+  const bar = $('globalOfficeScopeBar');
+  if (!bar || !userProfile) return;
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const uOffId = String(userProfile.office_id || '').trim();
+  const uOffName = String(userProfile.office_name || '').trim().toLowerCase();
+
+  const rec = (uOffId && rows.find(o => String(o.office_id || '').trim() === uOffId))
+    || (uOffName && rows.find(o => String(o.office_name || '').trim().toLowerCase() === uOffName))
+    || null;
+
+  globalMappedScope.officeId = rec?.office_id || uOffId || '';
+  globalMappedScope.officeName = rec?.office_name || userProfile.office_name || '';
+  globalMappedScope.divisionName = rec?.division_name || userProfile.division_name || '';
+  globalMappedScope.subDivisionName = rec?.sub_division_name || '';
+  globalMappedScope.hoName = rec?.ho_name || '';
+  globalMappedScope.ddoCode = rec?.ddo_code_elekha || '';
+
+  if ($('scopeBarOfficeId')) $('scopeBarOfficeId').innerText = globalMappedScope.officeId || '—';
+  if ($('scopeBarOfficeName')) $('scopeBarOfficeName').innerText = globalMappedScope.officeName || '—';
+  if ($('scopeBarDivision')) $('scopeBarDivision').innerText = globalMappedScope.divisionName || '—';
+  if ($('scopeBarSubDivision')) $('scopeBarSubDivision').innerText = globalMappedScope.subDivisionName || '—';
+  if ($('scopeBarHo')) $('scopeBarHo').innerText = globalMappedScope.hoName || '—';
+  if ($('scopeBarDdo')) $('scopeBarDdo').innerText = globalMappedScope.ddoCode || '—';
+
+  const modeSel = $('globalScopeModeSelect');
+  if (modeSel) {
+    const allOpt = modeSel.querySelector('option[value="all"]');
+    if (allOpt) allOpt.disabled = !isCurrentUserSuperadmin();
+    if (!isCurrentUserSuperadmin() && modeSel.value === 'all') modeSel.value = 'division';
+    globalMappedScope.mode = modeSel.value || 'division';
+  }
+
+  bar.classList.remove('hidden');
+
+  // Auto-select mapped eLekha DDO for Supabase Load DDO dropdown if empty
+  const ddoSel = $('reconDbDdoSelect');
+  if (ddoSel && !ddoSel.value && globalMappedScope.ddoCode) {
+    const opt = Array.from(ddoSel.options).find(o => o.value === globalMappedScope.ddoCode);
+    if (opt) ddoSel.value = globalMappedScope.ddoCode;
+  }
+}
+
+function getScopedOfficeNamesForCurrentScope() {
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const mode = globalMappedScope.mode || 'division';
+  if (mode === 'all' && isCurrentUserSuperadmin()) return null; // null = unrestricted
+  if (mode === 'sub_division' && globalMappedScope.subDivisionName) {
+    const target = globalMappedScope.subDivisionName.toLowerCase();
+    return [...new Set(rows.filter(o => String(o.sub_division_name || '').trim().toLowerCase() === target).map(o => String(o.office_name || '').trim()).filter(Boolean))];
+  }
+  if (mode === 'ho' && globalMappedScope.hoName) {
+    const target = globalMappedScope.hoName.toLowerCase();
+    return [...new Set(rows.filter(o => String(o.ho_name || '').trim().toLowerCase() === target).map(o => String(o.office_name || '').trim()).filter(Boolean))];
+  }
+  if (globalMappedScope.divisionName) {
+    const target = globalMappedScope.divisionName.toLowerCase();
+    return [...new Set(rows.filter(o => String(o.division_name || '').trim().toLowerCase() === target).map(o => String(o.office_name || '').trim()).filter(Boolean))];
+  }
+  return globalMappedScope.officeName ? [globalMappedScope.officeName] : [];
+}
+
+function onGlobalScopeModeChange() {
+  const modeSel = $('globalScopeModeSelect');
+  globalMappedScope.mode = modeSel?.value || 'division';
+  if (typeof renderTreasuryElekhaComparison === 'function') renderTreasuryElekhaComparison();
+  if (typeof loadClaimsSummary === 'function') loadClaimsSummary();
+  if (typeof loadMonthlyReports === 'function' && currentActiveTab === 'monthlyReports') loadMonthlyReports();
+  if (typeof loadBookingDashboardData === 'function' && currentActiveTab === 'bookingDash') loadBookingDashboardData();
+  if (typeof loadCentVfnData === 'function' && currentActiveTab === 'centVfn') loadCentVfnData(1);
+}
+
+// Re-apply scope banner automatically whenever user logs in or office master loads
+const _origInitAppV58 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV58) {
+  initApp = async function() {
+    await _origInitAppV58.apply(this, arguments);
+    resolveAndRenderGlobalOfficeScope();
+  };
+}
+
+// SB-46 Import Modal Pincode -> Office Lookup (mirrors User Registration)
+let vfnPincodeLookupTimer = null;
+function handleVfnImportPincodeInput(el) {
+  if (!el) return;
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  const pin = el.value.trim();
+  const select = $('vfnImportOfficeDropdown');
+  const statusEl = $('vfnImportPincodeStatus');
+  if (!select) return;
+
+  clearTimeout(vfnPincodeLookupTimer);
+  if (pin.length < 6) {
+    select.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+    if (statusEl) statusEl.innerText = 'Enter a 6-digit pincode to list available offices.';
+    return;
+  }
+
+  select.innerHTML = '<option value="">-- Searching offices... --</option>';
+  if (statusEl) statusEl.innerText = `Searching offices for pincode ${pin}...`;
+
+  vfnPincodeLookupTimer = setTimeout(async () => {
+    try {
+      const { data: offices, error } = await supabaseClient
+        .from('officemaster')
+        .select('office_name, pincode')
+        .eq('pincode', pin)
+        .order('office_name', { ascending: true });
+      if (error) throw error;
+      const uniqueOffices = [...new Set((offices || []).map(o => String(o.office_name || '').trim()).filter(Boolean))];
+      if (uniqueOffices.length) {
+        select.innerHTML = '<option value="">-- Select Office --</option>' + uniqueOffices.map(name => {
+          const esc = escapeMonthlyReportHtml(name);
+          return `<option value="${esc}">${esc}</option>`;
+        }).join('');
+        if (statusEl) statusEl.innerText = `${uniqueOffices.length} office(s) found for pincode ${pin}.`;
+      } else {
+        select.innerHTML = '<option value="">-- Pincode Not Available --</option>';
+        if (statusEl) statusEl.innerText = `No offices found for pincode ${pin}.`;
+      }
+    } catch (err) {
+      select.innerHTML = '<option value="">-- Unable to Load Offices --</option>';
+      if (statusEl) statusEl.innerText = 'Error loading offices: ' + err.message;
+    }
+  }, 150);
 }
 
 </script>
