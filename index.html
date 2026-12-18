@@ -17615,7 +17615,7 @@ function getSb46PincodeFilteredRecords(records) {
   });
 }
 
-async function updateSb46EligibleCount() {
+async async function updateSb46EligibleCount() {
   const countEl = $('sb46EligibleCount');
   if (!countEl) return;
 
@@ -17684,7 +17684,7 @@ async function onSb46OfficeChange() {
 // -------------------------------------------------------------
 
 // Fetch bulk print records in explicit pages to avoid PostgREST's 1,000-row cap.
-async function fetchSb46BulkRecords(buildQuery) {
+async async function fetchSb46BulkRecords(buildQuery) {
   const pageSize = 1000;
   const countQuery = buildQuery(
     supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true })
@@ -27585,40 +27585,77 @@ function handleVfnImportPincodeInput(el) {
 
 
 // =========================================================================
-// SB-46 DEFAULT SCOPE OFFICE FILTER + PINCODE LOOKUP (v59)
+// SB-46 ON-DEMAND OFFICE FETCH, EXACT ELIGIBLE COUNT & PRINT FIX (v60)
 // =========================================================================
 function populateSb46ScopedOffices(pincodeFilter = '') {
   const sel = $('sb46OfficeFilter');
-  if (!sel) return;
   const statusEl = $('sb46OfficePincodeStatus');
-  const prev = sel.value || '';
-  const allRows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
-  const scopedNames = typeof getScopedOfficeNamesForCurrentScope === 'function'
-    ? getScopedOfficeNamesForCurrentScope()
-    : null;
-  const scopedSet = Array.isArray(scopedNames) ? new Set(scopedNames.map(n => n.toLowerCase())) : null;
+  if (!sel) return;
+  if (!pincodeFilter && !($('sb46OfficeQuery')?.value || '').trim()) {
+    sel.innerHTML = '<option value="">-- Enter Office Name / ID or 6-digit PIN &amp; click Fetch --</option>';
+    if (statusEl) statusEl.innerText = 'No bulk office list loaded. Enter Office/PIN and click Fetch.';
+  }
+}
 
-  let candidates = allRows.filter(o => {
-    const oName = String(o.office_name || '').trim();
-    if (!oName) return false;
-    if (scopedSet && scopedSet.size > 0 && !scopedSet.has(oName.toLowerCase())) return false;
-    if (pincodeFilter && pincodeFilter.length === 6) {
-      return String(o.pincode || '').trim() === pincodeFilter;
+async function fetchSb46OfficesOnDemand() {
+  const sel = $('sb46OfficeFilter');
+  const statusEl = $('sb46OfficePincodeStatus');
+  const pin = String($('sb46OfficePincode')?.value || '').replace(/\D/g, '').slice(0, 6);
+  const q = String($('sb46OfficeQuery')?.value || '').trim();
+  if (!sel) return;
+
+  if (!pin && !q) {
+    alert('Please enter an Office Name/ID or a 6-digit Pincode to fetch offices.');
+    return;
+  }
+
+  sel.innerHTML = '<option value="">Searching officemaster...</option>';
+  if (statusEl) statusEl.innerText = 'Fetching matching offices...';
+
+  try {
+    let query = supabaseClient
+      .from('officemaster')
+      .select('office_name, office_id, pincode, division_name, sub_division_name, ho_name')
+      .limit(200);
+
+    if (pin.length === 6) {
+      query = query.eq('pincode', pin);
     }
-    return true;
-  });
+    if (q) {
+      query = query.ilike('office_name', `%${q}%`);
+    }
 
-  const uniqueNames = [...new Set(candidates.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  sel.innerHTML = (uniqueNames.length ? '<option value="">All Scope Offices</option>' : '<option value="">-- No Matching Offices --</option>')
-    + uniqueNames.map(name => {
-      const esc = escapeMonthlyReportHtml(name);
-      return `<option value="${esc}" ${prev === name ? 'selected' : ''}>${esc}</option>`;
+    const scopeMode = globalMappedScope?.mode || 'division';
+    if (scopeMode !== 'all' || !isCurrentUserSuperadmin()) {
+      if (scopeMode === 'sub_division' && globalMappedScope?.subDivisionName) {
+        query = query.ilike('sub_division_name', globalMappedScope.subDivisionName);
+      } else if (scopeMode === 'ho' && globalMappedScope?.hoName) {
+        query = query.ilike('ho_name', globalMappedScope.hoName);
+      } else if (globalMappedScope?.divisionName) {
+        query = query.ilike('division_name', globalMappedScope.divisionName);
+      }
+    }
+
+    const { data, error } = await query.order('office_name', { ascending: true });
+    if (error) throw error;
+
+    const names = [...new Set((data || []).map(r => String(r.office_name || '').trim()).filter(Boolean))];
+    if (!names.length) {
+      sel.innerHTML = '<option value="">-- No matching offices in default scope --</option>';
+      if (statusEl) statusEl.innerText = '0 matching offices found.';
+      return;
+    }
+
+    sel.innerHTML = '<option value="">All Fetched Scope Offices</option>' + names.map(n => {
+      const esc = escapeMonthlyReportHtml(n);
+      return `<option value="${esc}">${esc}</option>`;
     }).join('');
-
-  if (statusEl) {
-    statusEl.innerText = pincodeFilter && pincodeFilter.length === 6
-      ? `${uniqueNames.length} scope office(s) for PIN ${pincodeFilter}.`
-      : `${uniqueNames.length} office(s) in current default scope.`;
+    if (names.length === 1) sel.value = names[0];
+    if (statusEl) statusEl.innerText = `${names.length} office(s) fetched.`;
+    if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
+  } catch (err) {
+    sel.innerHTML = '<option value="">-- Fetch failed --</option>';
+    if (statusEl) statusEl.innerText = 'Fetch error: ' + err.message;
   }
 }
 
@@ -27628,21 +27665,73 @@ function handleSb46OfficePincodeInput(el) {
   el.value = el.value.replace(/\D/g, '').slice(0, 6);
   const pin = el.value.trim();
   clearTimeout(sb46PinTimer);
-  sb46PinTimer = setTimeout(() => {
-    populateSb46ScopedOffices(pin.length === 6 ? pin : '');
-    if (typeof onSb46OfficeChange === 'function') onSb46OfficeChange();
-  }, 120);
+  if (pin.length === 6) {
+    sb46PinTimer = setTimeout(() => fetchSb46OfficesOnDemand(), 200);
+  }
 }
 
-// Wrap openSb46GeneratorModal so it always populates default scope offices + pincode filter
-const _origOpenSb46ModalV59 = typeof openSb46GeneratorModal === 'function' ? openSb46GeneratorModal : null;
-if (_origOpenSb46ModalV59) {
-  openSb46GeneratorModal = async function() {
-    if (typeof loadOfficeMasterConfig === 'function' && (!Array.isArray(officeMasterRecords) || !officeMasterRecords.length)) {
-      try { await loadOfficeMasterConfig(); } catch (_) {}
+// Accurate eligible count using exact DB count (no 1,000-row cap / no reply_received exclusion mismatch)
+updateSb46EligibleCount = async function() {
+  const countEl = $('sb46EligibleCount');
+  if (!countEl) return;
+  const reqId = ++sb46CountRequestId;
+  const mode = $('sb46PrintMode')?.value || 'range';
+  const office = ($('sb46OfficeFilter')?.value || '').trim();
+  const scheme = ($('sb46SchemeSelect')?.value || 'ALL').trim();
+
+  countEl.innerText = 'Matching eligible accounts: checking…';
+  try {
+    let q = supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true });
+    if (office) q = q.eq('office_name', office);
+    if (mode === 'range') {
+      const fromSl = parseInt($('sb46FromSl')?.value, 10) || 1;
+      const toSl = parseInt($('sb46ToSl')?.value, 10) || 999999;
+      q = q.gte('sl_no', fromSl).lte('sl_no', toSl);
+    } else if (mode === 'scheme') {
+      if (scheme && scheme !== 'ALL') q = q.eq('scheme', scheme);
+      const fromSl = parseInt($('sb46SchemeFromSl')?.value, 10);
+      const toSl = parseInt($('sb46SchemeToSl')?.value, 10);
+      if (Number.isFinite(fromSl)) q = q.gte('sl_no', fromSl);
+      if (Number.isFinite(toSl)) q = q.lte('sl_no', toSl);
+    } else if (mode === 'individual') {
+      const acc = ($('sb46TargetAccNo')?.value || '').trim();
+      if (!acc) {
+        if (reqId === sb46CountRequestId) countEl.innerText = 'Matching eligible accounts: 0 (enter account no)';
+        return;
+      }
+      q = q.eq('account_no', acc);
     }
-    populateSb46ScopedOffices(($('sb46OfficePincode')?.value || '').trim());
-    return _origOpenSb46ModalV59.apply(this, arguments);
+    const { count, error } = await q;
+    if (error) throw error;
+    if (reqId === sb46CountRequestId) {
+      countEl.innerText = `Matching eligible accounts: ${(count || 0).toLocaleString('en-IN')}`;
+    }
+  } catch (err) {
+    if (reqId === sb46CountRequestId) {
+      countEl.innerText = 'Matching eligible accounts: unable to verify (' + err.message + ')';
+    }
+  }
+};
+
+// Patch openSb46GeneratorModal to add Office Search input + Fetch button and avoid loading all offices
+const _origOpenSb46V60 = typeof openSb46GeneratorModal === 'function' ? openSb46GeneratorModal : null;
+if (_origOpenSb46V60) {
+  openSb46GeneratorModal = async function() {
+    const officeField = $('sb46OfficeFilter');
+    if (officeField && !$('sb46OfficeQuery')) {
+      const wrapper = officeField.closest('.grid');
+      if (wrapper) {
+        const fetchBar = document.createElement('div');
+        fetchBar.className = 'sm:col-span-3 flex gap-1.5 items-center mb-1';
+        fetchBar.innerHTML = `
+          <input type="text" id="sb46OfficeQuery" placeholder="Type Office Name / ID to fetch..." class="flex-1 border border-slate-300 p-1.5 rounded bg-white text-xs">
+          <button type="button" onclick="fetchSb46OfficesOnDemand()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">🔍 Fetch Office</button>
+        `;
+        wrapper.prepend(fetchBar);
+      }
+    }
+    populateSb46ScopedOffices('');
+    return _origOpenSb46V60.apply(this, arguments);
   };
 }
 
