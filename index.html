@@ -17965,7 +17965,19 @@ function renderSb46PrintWindow(accounts) {
     return String(code).replace(/\s+/g, '').toUpperCase();
   };
 
-  let pagesHtml = '';
+  const sb46SigMap = {};
+  const sb46SigByData = new Map();
+  let sb46SigSeq = 0;
+  function registerSb46Sig(dataUrl) {
+    if (!dataUrl) return '';
+    if (sb46SigByData.has(dataUrl)) return sb46SigByData.get(dataUrl);
+    const key = 's' + (++sb46SigSeq);
+    sb46SigByData.set(dataUrl, key);
+    sb46SigMap[key] = dataUrl;
+    return key;
+  }
+
+  const pagesChunks = [];
   accounts.forEach((acc, i) => {
     const balStr = (parseFloat(acc.balance) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
     const officeName = String(acc.office_name || '').trim();
@@ -17978,8 +17990,9 @@ function renderSb46PrintWindow(accounts) {
     const officeSignature = selectedSignatureOffice === officeName
       ? officeSignatures.find(signature => signature.id === selectedSignatureId)?.data
       : officeSignatures[0]?.data;
-    const sigHtml = officeSignature
-      ? `<img src="${officeSignature}" alt="Issuer signature for ${officeName || 'office'}" style="max-height: 45px; max-width: 140px; margin: 0 auto -8px auto; display: block; object-fit: contain;" />`
+    const sigKey = officeSignature ? registerSb46Sig(officeSignature) : '';
+    const sigHtml = sigKey
+      ? `<img data-sig-key="${sigKey}" alt="Issuer signature for ${officeName || 'office'}" class="sb46-sig-img" style="max-height: 45px; max-width: 140px; margin: 0 auto -8px auto; display: block; object-fit: contain;" />`
       : `<div style="height: 35px;"></div>`;
     const referenceNo = officeConfig.short_code
       ? `TNN/CentVfn/SB-46/${officeConfig.short_code}/${acc.sl_no}`
@@ -18004,7 +18017,7 @@ function renderSb46PrintWindow(accounts) {
     // -------------------------------------------------------------
     // PAGE 1: SB-46 NOTICE WITH OPTIONAL ARTICLE NO (NO BARCODES)
     // -------------------------------------------------------------
-    pagesHtml += `
+    pagesChunks.push(`
       <div class="page-sheet page-notice">
         <!-- TOP SECTION: HEADER + NOTICE BODY -->
         <div class="notice-top-container">
@@ -18015,7 +18028,7 @@ function renderSb46PrintWindow(accounts) {
               <p class="division-sub">CHENNAI CITY CENTRAL DIVISION, CHENNAI - 600017</p>
             </div>
             <div class="header-logo-block">
-            ${typeof currentAppLogo !== 'undefined' && currentAppLogo ? `<img src="${currentAppLogo}" style="height: 62px; width: 84px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : ''}
+            ${typeof currentAppLogo !== 'undefined' && currentAppLogo ? `<img class="sb46-logo-img" style="height: 62px; width: 84px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : ''}
             </div>
           </div>
           
@@ -18241,7 +18254,7 @@ function renderSb46PrintWindow(accounts) {
         </div>
       </div>
       ${i < accounts.length - 1 ? '<div class="page-break"></div>' : ''}
-    `;
+    `);
   });
 
   printWindow.document.open();
@@ -18382,7 +18395,7 @@ function renderSb46PrintWindow(accounts) {
         <button onclick="handleManualPrint()" style="background: #A80F28; color: white; border: none; padding: 6px 16px; font-weight: bold; border-radius: 4px; cursor: pointer;">🖨️ Print All Notices &amp; Mailers (${accounts.length * 2} Pages)</button>
         <button onclick="handleManualClose()" style="margin-left: 8px; padding: 6px 12px; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer;">Close &amp; Return</button>
       </div>
-      ${pagesHtml}
+      <div id="sb46PagesRoot"></div>
       <script>
         function notifyParent() {
           if (window.opener && !window.opener.closed && typeof window.opener.promptPrintConfirmation === 'function') {
@@ -18397,6 +18410,20 @@ function renderSb46PrintWindow(accounts) {
     </html>
   `);
   printWindow.document.close();
+  // Hydrate SB-46 pages in chunks and assign logo/signatures once via DOM (prevents RangeError: Invalid string length)
+  const pagesRoot = printWindow.document.getElementById('sb46PagesRoot');
+  if (pagesRoot) {
+    for (let c = 0; c < pagesChunks.length; c += 25) {
+      pagesRoot.insertAdjacentHTML('beforeend', pagesChunks.slice(c, c + 25).join(''));
+    }
+  }
+  if (typeof currentAppLogo !== 'undefined' && currentAppLogo) {
+    printWindow.document.querySelectorAll('img.sb46-logo-img').forEach(img => { img.src = currentAppLogo; });
+  }
+  printWindow.document.querySelectorAll('img.sb46-sig-img').forEach(img => {
+    const k = img.getAttribute('data-sig-key');
+    if (k && sb46SigMap[k]) img.src = sb46SigMap[k];
+  });
 
   const checkWindowClosed = setInterval(() => {
     if (printWindow.closed) {
