@@ -83,6 +83,7 @@
       </div>
       <div class="flex items-center gap-3 text-xs">
         <span id="userInfo" class="bg-postRed-900 border border-postGold-500/40 px-2.5 py-1 rounded text-postGold-100 font-medium"></span>
+        <button type="button" onclick="openElekhaPortalModal()" class="bg-amber-100 hover:bg-white text-postRed-900 px-3 py-1 rounded font-bold transition shadow-xs cursor-pointer border border-postGold-400">🏛️ eLekha Portal</button>
         <button type="button" onclick="handleLogout()" class="bg-postGold-500 hover:bg-postGold-600 text-postRed-900 px-3 py-1 rounded font-bold transition shadow-xs cursor-pointer">Logout</button>
       </div>
     </nav>
@@ -177,6 +178,7 @@
             <span>Division: <strong id="scopeBarDivision" class="text-amber-200">-</strong></span>
             <span>Sub-Division: <strong id="scopeBarSubDivision" class="text-amber-200">-</strong></span>
             <span>HO: <strong id="scopeBarHo" class="text-amber-200">-</strong></span>
+            <span>SO: <strong id="scopeBarSo" class="text-amber-200">-</strong></span>
             <span>eLekha DDO: <strong id="scopeBarDdo" class="font-mono text-emerald-300">-</strong></span>
           </div>
           <div class="flex items-center gap-2">
@@ -185,6 +187,7 @@
               <option value="division" selected>My Division (Default)</option>
               <option value="sub_division">My Sub-Division</option>
               <option value="ho">My HO</option>
+              <option value="so">My SO</option>
               <option value="all">All (Superadmin Only)</option>
             </select>
           </div>
@@ -363,9 +366,14 @@
     <div class="lg:col-span-7 space-y-2.5">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-0.5">Raised for Office Name *</label>
+          <label for="claimOfficePincode" class="block text-xs font-bold text-slate-700 mb-0.5">Pincode (6 Digits) *</label>
+          <input type="text" id="claimOfficePincode" maxlength="6" pattern="\d{6}" oninput="handleClaimOfficePincodeInput(this)" placeholder="Enter 6-digit pincode" class="w-full border border-slate-300 p-1.5 rounded text-xs font-mono bg-white outline-none focus:border-postRed-600">
+          <p id="claimOfficePincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Enter pincode to list offices.</p>
+        </div>
+        <div>
+          <label for="claimOffice" class="block text-xs font-bold text-slate-700 mb-0.5">Raised for Office Name *</label>
           <select id="claimOffice" required class="w-full border border-slate-300 p-1.5 rounded text-xs bg-white outline-none">
-            <option value="">-- Loading Offices... --</option>
+            <option value="">-- Enter 6-digit pincode first --</option>
           </select>
         </div>
         <div>
@@ -590,6 +598,37 @@
             <div class="flex gap-1.5">
               <button type="button" onclick="generateMISReport(currentMISReportFilter)" class="w-full bg-postRed-600 hover:bg-postRed-700 text-white px-2 py-1.5 rounded font-bold text-xs cursor-pointer shadow-xs transition">Filter</button>
               <button type="button" onclick="resetMISFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1.5 rounded font-bold text-xs cursor-pointer transition">Reset</button>
+            </div>
+            <!-- HIERARCHY-WISE DEPENDENT FILTERS (SUPERADMIN / ADMIN SCOPED) -->
+            <div id="misHierarchyFilterBar" class="col-span-full pt-2 mt-1 border-t border-amber-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]">
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">Circle</label>
+                <select id="misFilterCircle" onchange="onMisHierarchyChange('circle')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Circles --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">Region</label>
+                <select id="misFilterRegion" onchange="onMisHierarchyChange('region')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Regions --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">Division</label>
+                <select id="misFilterDivision" onchange="onMisHierarchyChange('division')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Divisions --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">Sub-Division</label>
+                <select id="misFilterSubDivision" onchange="onMisHierarchyChange('subDivision')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Sub-Divisions --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">HO</label>
+                <select id="misFilterHo" onchange="onMisHierarchyChange('ho')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All HOs --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">SO</label>
+                <select id="misFilterSo" onchange="onMisHierarchyChange('so')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All SOs --</option></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-0.5">BO</label>
+                <select id="misFilterBo" onchange="onMisHierarchyChange('bo')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All BOs --</option></select>
+              </div>
             </div>
           </div>
 
@@ -1347,6 +1386,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
               <button type="button" onclick="switchReconSubView('dataControls')" class="bg-postRed-700 hover:bg-postRed-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">📤 Open Data Upload &amp; Controls</button>
             </div>
             <div class="p-3 space-y-3">
+              <div id="reconCommonControlsWrapper" class="space-y-3">
               <!-- VERTICAL MULTI-SELECT TALLY FILTER -->
               <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
@@ -1500,6 +1540,8 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                   <strong id="teSumNetDiff" class="text-sm text-rose-900">₹0.00</strong>
                 </div>
               </div>
+
+              </div> <!-- /reconCommonControlsWrapper -->
 
                             <!-- SUB-VIEW 0: DATA UPLOAD HUB, SQLITE & DATABASE CONTROLS (SEPARATE TAB) -->
               <div id="reconSubViewDataControls" class="recon-sub-view hidden border border-postRed-200 rounded-xl overflow-hidden bg-white">
@@ -2506,8 +2548,9 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
             </div>
             <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-amber-200/60">
               <input type="file" id="customLogoFileInput" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
-              <button type="button" onclick="document.getElementById('customLogoFileInput').click()" class="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-xs font-semibold shadow-xs cursor-pointer">📤 Upload Logo</button>
-              <button type="button" onclick="resetDefaultLogo()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded text-xs font-semibold cursor-pointer">↺ Default</button>
+              <button type="button" onclick="document.getElementById('customLogoFileInput').click()" class="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-xs font-semibold shadow-xs cursor-pointer">📤 Change Logo</button>
+              <button type="button" onclick="resetDefaultLogo()" class="bg-amber-200 hover:bg-amber-300 text-amber-900 px-2 py-1 rounded text-xs font-semibold cursor-pointer">↺ Default</button>
+              <button type="button" onclick="removeDivisionLogo()" class="bg-slate-200 hover:bg-rose-100 text-rose-700 px-2 py-1 rounded text-xs font-semibold cursor-pointer">🗑️ Remove</button>
             </div>
           </div>
 
@@ -2523,10 +2566,15 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
                 <p class="text-[11px] text-slate-600">Choose offices and add one or more signature images; select the desired signer when preparing SB‑46 notices.</p>
               </div>
             </div>
-            <div>
-              <label for="issuerSignatureOfficeSelect" class="block text-[10px] font-bold text-blue-900 mb-0.5">Applicable Office(s)</label>
+            <div class="space-y-1">
+              <div class="flex items-center gap-1.5">
+                <label for="issuerSigPincodeInput" class="text-[10px] font-bold text-blue-900 whitespace-nowrap">PIN Search:</label>
+                <input type="text" id="issuerSigPincodeInput" maxlength="6" oninput="handleIssuerSigPincodeInput(this)" placeholder="6-digit pincode" class="w-28 border border-blue-300 rounded px-1.5 py-0.5 text-[11px] font-mono bg-white outline-none focus:border-blue-600">
+                <span id="issuerSigPinStatus" class="text-[10px] text-slate-500 truncate">Scoped offices</span>
+              </div>
+              <label for="issuerSignatureOfficeSelect" class="block text-[10px] font-bold text-blue-900 mb-0.5">Applicable Office(s) (Under Your Scope)</label>
               <select id="issuerSignatureOfficeSelect" multiple size="3" onchange="updateIssuerSignaturePreview()" class="w-full border border-blue-300 rounded bg-white p-1 text-[11px]" aria-label="Select offices for issuer signature">
-                <option value="">Loading offices...</option>
+                <option value="">-- Enter 6-digit pincode or select scoped office --</option>
               </select>
               <p id="issuerSignatureStatus" class="text-[10px] text-slate-500 mt-0.5">Select offices, then choose a signature image to assign it.</p>
             </div>
@@ -4294,7 +4342,12 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
               <input type="tel" id="editUserMobile" maxlength="10" minlength="10" oninput="cleanPhoneInput(this)" required class="w-full border p-1.5 rounded text-xs font-mono">
             </div>
             <div>
-              <label class="block font-bold mb-0.5">Office *</label>
+              <label for="editUserPincode" class="block font-bold mb-0.5">Pincode (6 Digits) to Search Office</label>
+              <input type="text" id="editUserPincode" maxlength="6" pattern="\d{6}" oninput="handleEditUserPincodeInput(this)" placeholder="Enter 6-digit pincode" class="w-full border border-slate-300 p-1.5 rounded text-xs font-mono bg-white focus:ring-2 focus:ring-postRed-600 outline-none">
+              <p id="editUserPincodeStatus" class="text-[10px] text-slate-500 mt-0.5">Enter 6-digit pincode to fetch matching offices.</p>
+            </div>
+            <div>
+              <label for="editUserOffice" class="block font-bold mb-0.5">Office *</label>
               <select id="editUserOffice" required class="w-full border p-1.5 rounded text-xs bg-white"></select>
             </div>
             <div>
@@ -4400,6 +4453,44 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
 
     </div>
   </div>
+
+
+<!-- eLEKHA PORTAL EMBEDDED MODAL -->
+<div id="elekhaPortalModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3" role="dialog" aria-modal="true" onclick="if(event.target===this) closeElekhaPortalModal()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[90vh] overflow-hidden flex flex-col border-t-8 border-postRed-700">
+    <div class="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="font-extrabold text-postRed-900 uppercase">🏛️ eLekha CGA Portal</span>
+        <span class="font-mono text-[10px] text-slate-500">https://elekha.cga.gov.in/Login.aspx</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <input type="text" id="elekhaSavedUsername" placeholder="eLekha Username" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono w-36">
+        <input type="password" id="elekhaSavedPassword" placeholder="eLekha Password" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono w-36">
+        <label class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" id="elekhaRememberCreds" checked class="accent-postRed-600">
+          <span>Save</span>
+        </label>
+        <button type="button" onclick="saveElekhaCredentials()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer">💾 Save Login</button>
+        <button type="button" onclick="copyElekhaCredential('user')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">Copy User</button>
+        <button type="button" onclick="copyElekhaCredential('pass')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded font-bold cursor-pointer">Copy Pass</button>
+        <a href="https://elekha.cga.gov.in/Login.aspx" target="_blank" rel="noopener" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded font-bold">↗ External</a>
+        <button type="button" onclick="closeElekhaPortalModal()" class="text-slate-600 hover:text-slate-900 font-bold text-lg px-2 cursor-pointer">&times;</button>
+      </div>
+    </div>
+    <div id="elekhaPortalNotice" class="px-4 py-2 bg-amber-100/70 text-[11px] text-amber-950 border-b border-amber-200 shrink-0 flex flex-wrap items-center justify-between gap-2">
+      <span><strong>elekha.cga.gov.in</strong> blocks iframe embedding in Firefox/Chrome. Save credentials locally above, copy them, and open in a dedicated popup/window.</span>
+      <button type="button" onclick="launchElekhaPopupWindow()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1 rounded font-bold cursor-pointer">🪟 Open eLekha Window</button>
+    </div>
+    <div class="flex-1 w-full bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-3">
+      <div class="max-w-md bg-white border border-amber-300 rounded-2xl p-5 shadow-sm space-y-2.5">
+        <div class="text-2xl">🏛️</div>
+        <h4 class="font-bold text-sm text-postRed-900">eLekha CGA Portal Opens in a Separate Window</h4>
+        <p class="text-xs text-slate-600">For security, CGA prevents embedding <code>Login.aspx</code> inside a frame. Use <strong>Copy User</strong> / <strong>Copy Pass</strong> in the bar above, then click below.</p>
+        <button type="button" onclick="launchElekhaPopupWindow()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-4 py-2 rounded-lg font-bold text-xs cursor-pointer">🪟 Launch https://elekha.cga.gov.in/Login.aspx</button>
+      </div>
+    </div>
+  </div>
+</div>
 
   <!-- FOOTER -->
   <footer class="w-full bg-white border-t border-amber-300 py-3 mt-8 text-center text-xs text-slate-600 shadow-inner">
@@ -5751,25 +5842,25 @@ async function copyOfficeMasterSetupSql() {
 
 async function populateMonthlyReportOffices() {
   const container = $('monthlyReportOfficeChecklist');
-  if (!container || monthlyReportOfficesLoaded) return;
+  if (!container) return;
 
   try {
-    const { data, error } = await supabaseClient
-      .from('officemaster')
-      .select('office_name')
-      .order('office_name', { ascending: true });
-    if (error) throw error;
-
     const selected = new Set(Array.from(container.querySelectorAll('input:checked')).map(input => input.value));
-    const officeNames = [...new Set((data || []).map(row => String(row.office_name || '').trim()).filter(Boolean))];
+    const scopedNames = typeof getScopedOfficeNamesForCurrentScope === 'function'
+      ? getScopedOfficeNamesForCurrentScope()
+      : [];
+    const officeNames = scopedNames === null
+      ? [...new Set((Array.isArray(officeMasterRecords) ? officeMasterRecords : []).map(r => String(r.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+      : scopedNames;
+
     container.innerHTML = officeNames.length ? officeNames.map(name => {
       const escaped = escapeMonthlyReportHtml(name);
       return `<label class="flex items-center gap-2 py-1"><input type="checkbox" name="monthlyReportOfficeOption" value="${escaped}" ${selected.has(name) ? 'checked' : ''} onchange="handleMonthlyReportOfficeChange()" class="h-4 w-4 accent-postRed-600"><span>${escaped}</span></label>`;
-    }).join('') : '<p class="text-[10px] text-slate-500">No offices found.</p>';
-    updateMonthlyReportSelectAllState();
+    }).join('') : '<p class="text-[10px] text-slate-500">No offices in current Fetch Scope.</p>';
+    if (typeof updateMonthlyReportSelectAllState === 'function') updateMonthlyReportSelectAllState();
     monthlyReportOfficesLoaded = true;
   } catch (error) {
-    console.warn('Monthly report office list load failed:', error);
+    console.warn('Monthly report scoped office list load failed:', error);
     container.innerHTML = '<p class="text-rose-600">Office list unavailable.</p>';
   }
 }
@@ -27788,6 +27879,645 @@ if (_origOpenSb46V60) {
       populateSb46ScopedOffices('');
     }
     return _origOpenSb46V60.apply(this, arguments);
+  };
+}
+
+
+// =========================================================================
+// v7 ENHANCEMENTS: SPO/HPO/SO SCOPE, OFFICE-SCOPED DROPDOWNS, LOGO REMOVE,
+// ISSUER SIGNATURE PINCODE SEARCH & DYNAMIC cent_vfn_schemes FOR IMPORT
+// =========================================================================
+
+async function removeDivisionLogo() {
+  if (!confirm("Remove the current division logo?")) return;
+  try {
+    await supabaseClient.from('configurationmaster').upsert([{
+      id: 'app_logo', config_key: 'APP_LOGO_BASE64', config_value: ''
+    }], { onConflict: 'config_key' });
+    currentAppLogo = '';
+    cachedPdfLogoBase64 = null;
+    if ($('navLogoImg')) $('navLogoImg').src = '';
+    if ($('loginLogoImg')) $('loginLogoImg').src = '';
+    if ($('adminLogoPreview')) $('adminLogoPreview').src = '';
+    alert("Division logo removed.");
+  } catch (err) {
+    alert("Could not remove logo: " + err.message);
+  }
+}
+
+function getLoggedInOfficeTypeCode() {
+  const rec = typeof getLoggedInUserOfficeRecord === 'function' ? getLoggedInUserOfficeRecord() : null;
+  return String(rec?.office_type_code || userProfile?.office_type_code || '').trim().toUpperCase();
+}
+
+function getScopedOfficeRecordsForCurrentScope() {
+  const rows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const mode = (typeof globalMappedScope !== 'undefined' && globalMappedScope.mode) || $('globalScopeModeSelect')?.value || 'division';
+  const superadmin = typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin();
+
+  if (mode === 'all' && superadmin) return rows;
+
+  const uRec = typeof getLoggedInUserOfficeRecord === 'function' ? getLoggedInUserOfficeRecord() : null;
+  const uOfficeId = String(uRec?.office_id || userProfile?.office_id || '').trim();
+  const uType = getLoggedInOfficeTypeCode();
+
+  // Strict SPO restriction: offices whose so_id matches logged-in user's office_id (plus self)
+  if (mode === 'so' || (!superadmin && (uType === 'SPO' || uType === 'SO'))) {
+    if (!uOfficeId) return uRec ? [uRec] : [];
+    return rows.filter(o =>
+      String(o.so_id || '').trim() === uOfficeId ||
+      String(o.office_id || '').trim() === uOfficeId
+    );
+  }
+
+  // Strict HPO restriction: offices whose ho_id OR accounting_office_id matches logged-in user's office_id (plus self)
+  if (mode === 'ho' || (!superadmin && uType === 'HPO')) {
+    if (uOfficeId) {
+      return rows.filter(o =>
+        String(o.ho_id || '').trim() === uOfficeId ||
+        String(o.accounting_office_id || '').trim() === uOfficeId ||
+        String(o.office_id || '').trim() === uOfficeId
+      );
+    }
+    const hoName = String(globalMappedScope?.hoName || uRec?.ho_name || '').trim().toLowerCase();
+    if (hoName) {
+      return rows.filter(o => String(o.ho_name || '').trim().toLowerCase() === hoName);
+    }
+  }
+
+  if (mode === 'sub_division') {
+    const subId = String(uRec?.sub_division_office_id || '').trim();
+    const subName = String(globalMappedScope?.subDivisionName || uRec?.sub_division_name || '').trim().toLowerCase();
+    if (subId) return rows.filter(o => String(o.sub_division_office_id || '').trim() === subId);
+    if (subName) return rows.filter(o => String(o.sub_division_name || '').trim().toLowerCase() === subName);
+  }
+
+  const divId = String(uRec?.division_office_id || '').trim();
+  const divName = String(globalMappedScope?.divisionName || uRec?.division_name || '').trim().toLowerCase();
+  if (divId) return rows.filter(o => String(o.division_office_id || '').trim() === divId);
+  if (divName) return rows.filter(o => String(o.division_name || '').trim().toLowerCase() === divName);
+
+  return uRec ? [uRec] : [];
+}
+
+// Override getScopedOfficeNamesForCurrentScope with strict office_id/so_id/ho_id/accounting_office_id logic
+getScopedOfficeNamesForCurrentScope = function() {
+  const mode = (typeof globalMappedScope !== 'undefined' && globalMappedScope.mode) || $('globalScopeModeSelect')?.value || 'division';
+  if (mode === 'all' && typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin()) return null;
+  const recs = getScopedOfficeRecordsForCurrentScope();
+  return [...new Set(recs.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+};
+
+function applyOfficeTypeVisibilityAndScope() {
+  const superadmin = typeof isCurrentUserSuperadmin === 'function' && isCurrentUserSuperadmin();
+  const uRec = typeof getLoggedInUserOfficeRecord === 'function' ? getLoggedInUserOfficeRecord() : null;
+  const uType = getLoggedInOfficeTypeCode();
+  const scopeSel = $('globalScopeModeSelect');
+
+  if ($('scopeBarSo')) {
+    $('scopeBarSo').innerText = uRec?.so_name || uRec?.so_id || (uType === 'SPO' || uType === 'SO' ? (uRec?.office_name || '-') : '-');
+  }
+
+  if (scopeSel) {
+    const soOpt = scopeSel.querySelector('option[value="so"]');
+    if (soOpt) soOpt.hidden = (!superadmin && uType !== 'SPO' && uType !== 'SO');
+  }
+
+  if (!superadmin && (uType === 'SPO' || uType === 'SO')) {
+    // SPO users: hide Treasury vs. eLekha Reconciliation and Digital vs Cash Performance
+    if ($('tabBtnReconHub')) $('tabBtnReconHub').classList.add('hidden');
+    if ($('adminBookingDashTabBtn')) $('adminBookingDashTabBtn').classList.add('hidden');
+    if (scopeSel && scopeSel.value !== 'so') {
+      scopeSel.value = 'so';
+      if (typeof globalMappedScope !== 'undefined') globalMappedScope.mode = 'so';
+    }
+  } else if (!superadmin && uType === 'HPO') {
+    // HPO users: show Treasury vs. eLekha Reconciliation, default scope to HO (ho_id OR accounting_office_id)
+    if ($('tabBtnReconHub')) $('tabBtnReconHub').classList.remove('hidden');
+    if (scopeSel && scopeSel.value !== 'ho') {
+      scopeSel.value = 'ho';
+      if (typeof globalMappedScope !== 'undefined') globalMappedScope.mode = 'ho';
+    }
+  }
+}
+
+function syncScopedOfficeDropdowns() {
+  const scopedNames = getScopedOfficeNamesForCurrentScope();
+  const allNames = [...new Set((Array.isArray(officeMasterRecords) ? officeMasterRecords : [])
+    .map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const names = scopedNames === null ? allNames : scopedNames;
+
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const optionsHtml = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+
+  // Cent Percent Verification office filters (Date-wise, Scheme-wise, Search Account/Name)
+  ['vfnFilterOffice', 'vfnDatewiseOfficeFilter', 'vfnSchemeOfficeFilter', 'bookingFilterOffice'].forEach(id => {
+    const sel = $(id);
+    if (!sel) return;
+    const prev = sel.value;
+    const label = names.length ? `-- All Scope Offices (${names.length}) --` : '-- No Offices in Scope --';
+    sel.innerHTML = `<option value="">${label}</option>` + optionsHtml;
+    if (prev && names.includes(prev)) sel.value = prev;
+  });
+
+  // eMO Booking Reports office checklist
+  const emoList = $('monthlyReportOfficeChecklist');
+  if (emoList) {
+    const prevChecked = new Set(Array.from(emoList.querySelectorAll('input:checked')).map(i => i.value));
+    emoList.innerHTML = names.length
+      ? names.map(n => `<label class="flex items-center gap-2 py-1"><input type="checkbox" name="monthlyReportOfficeOption" value="${esc(n)}" ${prevChecked.has(n) ? 'checked' : ''} onchange="handleMonthlyReportOfficeChange()" class="h-4 w-4 accent-postRed-600"><span>${esc(n)}</span></label>`).join('')
+      : '<p class="text-[10px] text-slate-500">No offices in current scope.</p>';
+    if (typeof updateMonthlyReportSelectAllState === 'function') updateMonthlyReportSelectAllState();
+  }
+
+  // Issuer Signature office list (filtered by pincode if entered)
+  handleIssuerSigPincodeInput($('issuerSigPincodeInput'));
+}
+
+function handleIssuerSigPincodeInput(el) {
+  const sel = $('issuerSignatureOfficeSelect');
+  const statusEl = $('issuerSigPinStatus');
+  if (!sel) return;
+  const pin = el ? el.value.replace(/\D/g, '').slice(0, 6) : '';
+  if (el) el.value = pin;
+
+  const scopedRecs = getScopedOfficeRecordsForCurrentScope();
+  const matched = pin.length === 6
+    ? scopedRecs.filter(o => String(o.pincode || '').trim() === pin)
+    : scopedRecs;
+  const names = [...new Set(matched.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    : `<option value="">${pin.length === 6 ? 'No scoped office for PIN ' + pin : 'No offices in scope'}</option>`;
+  if (statusEl) {
+    statusEl.innerText = pin.length === 6
+      ? `${names.length} office(s) for PIN ${pin}`
+      : `${names.length} scoped office(s)`;
+  }
+  if (typeof updateIssuerSignaturePreview === 'function') updateIssuerSignaturePreview();
+}
+
+// Dynamic cent_vfn_schemes loader for Import Accounts modal (#vfnImportSchemeDropdown)
+async function loadCentVfnImportSchemes() {
+  const sel = $('vfnImportSchemeDropdown');
+  if (!sel) return;
+  try {
+    const { data, error } = await supabaseClient
+      .from('cent_vfn_schemes')
+      .select('scheme_code, scheme_description')
+      .order('scheme_code', { ascending: true });
+    if (error) throw error;
+    if (data && data.length) {
+      const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      sel.innerHTML = data.map(r => {
+        const code = String(r.scheme_code || '').trim();
+        const desc = String(r.scheme_description || '').trim();
+        return `<option value="${esc(code)}">${esc(code)}${desc ? ' - ' + esc(desc) : ''}</option>`;
+      }).join('');
+    }
+  } catch (err) {
+    console.warn('Could not load cent_vfn_schemes for import dropdown:', err);
+  }
+}
+
+// Hook openVfnImportModal to refresh schemes from cent_vfn_schemes
+const _origOpenVfnImportV7 = typeof openVfnImportModal === 'function' ? openVfnImportModal : null;
+if (_origOpenVfnImportV7) {
+  openVfnImportModal = function() {
+    loadCentVfnImportSchemes();
+    return _origOpenVfnImportV7.apply(this, arguments);
+  };
+}
+
+// Hook onGlobalScopeModeChange to sync all scoped dropdowns & tables immediately
+const _origGlobalScopeChangeV7 = typeof onGlobalScopeModeChange === 'function' ? onGlobalScopeModeChange : null;
+if (_origGlobalScopeChangeV7) {
+  onGlobalScopeModeChange = function() {
+    if (typeof globalMappedScope !== 'undefined') {
+      globalMappedScope.mode = $('globalScopeModeSelect')?.value || 'division';
+    }
+    syncScopedOfficeDropdowns();
+    return _origGlobalScopeChangeV7.apply(this, arguments);
+  };
+}
+
+// Hook initApp to apply SPO/HPO/SO visibility & scoped dropdowns after login
+const _origInitAppV7 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV7) {
+  initApp = async function() {
+    await _origInitAppV7.apply(this, arguments);
+    applyOfficeTypeVisibilityAndScope();
+    syncScopedOfficeDropdowns();
+    loadCentVfnImportSchemes();
+  };
+}
+
+// Strictly scope Registered Accounts for Cent Percent Verification to the default/selected office scope
+const _origLoadCentVfnDataV7 = typeof loadCentVfnData === 'function' ? loadCentVfnData : null;
+if (_origLoadCentVfnDataV7) {
+  loadCentVfnData = async function() {
+    syncScopedOfficeDropdowns();
+    return _origLoadCentVfnDataV7.apply(this, arguments);
+  };
+}
+
+
+// =========================================================================
+// v8 ENHANCEMENTS:
+// 1. Edit User Details & Role: Pincode-based Office Lookup
+// 2. Hide common Recon filter/summary bar on Data Upload & Vertical Master
+// =========================================================================
+
+let editUserPinTimer = null;
+function handleEditUserPincodeInput(el) {
+  if (!el) return;
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  const pin = el.value.trim();
+  const sel = $('editUserOffice');
+  const statusEl = $('editUserPincodeStatus');
+  if (!sel) return;
+
+  clearTimeout(editUserPinTimer);
+  if (pin.length < 6) {
+    if (statusEl) statusEl.innerText = 'Enter 6-digit pincode to fetch matching offices.';
+    return;
+  }
+
+  if (statusEl) statusEl.innerText = `Searching offices for pincode ${pin}...`;
+  editUserPinTimer = setTimeout(async () => {
+    try {
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('office_name, pincode')
+        .eq('pincode', pin)
+        .order('office_name', { ascending: true });
+      if (error) throw error;
+
+      const names = [...new Set((data || []).map(r => String(r.office_name || '').trim()).filter(Boolean))];
+      if (!names.length) {
+        if (statusEl) statusEl.innerText = `No offices found for pincode ${pin}.`;
+        return;
+      }
+      const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      sel.value = names[0];
+      if (statusEl) statusEl.innerText = `${names.length} office(s) found for pincode ${pin}.`;
+    } catch (err) {
+      if (statusEl) statusEl.innerText = 'Lookup error: ' + err.message;
+    }
+  }, 150);
+}
+
+// Clear pincode input when opening Edit User modal
+const _origOpenAdminUserEditV8 = typeof openAdminUserEditModal === 'function' ? openAdminUserEditModal : null;
+if (_origOpenAdminUserEditV8) {
+  openAdminUserEditModal = function() {
+    if ($('editUserPincode')) $('editUserPincode').value = '';
+    if ($('editUserPincodeStatus')) $('editUserPincodeStatus').innerText = 'Enter 6-digit pincode to fetch matching offices.';
+    return _origOpenAdminUserEditV8.apply(this, arguments);
+  };
+}
+
+// Hide common Recon filter bar & summary cards on Data Upload & Vertical Master tabs
+const _origSwitchReconSubViewV8 = typeof switchReconSubView === 'function' ? switchReconSubView : null;
+if (_origSwitchReconSubViewV8) {
+  switchReconSubView = function(subKey) {
+    const res = _origSwitchReconSubViewV8.apply(this, arguments);
+    const hideCommon = (subKey === 'dataControls' || subKey === 'verticals');
+    const wrap = $('reconCommonControlsWrapper');
+    if (wrap) wrap.classList.toggle('hidden', hideCommon);
+    return res;
+  };
+}
+
+
+// =========================================================================
+// v9 ENHANCEMENTS:
+// 1. Claim Registration Raised for Office Name pincode lookup
+// 2. Embedded eLekha CGA Portal modal with local saved credentials
+// 3. Role-based MIS Office Name & Hierarchy-Wise Dependent Filters
+// =========================================================================
+
+let claimPinTimer = null;
+function handleClaimOfficePincodeInput(el) {
+  if (!el) return;
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  const pin = el.value.trim();
+  const sel = $('claimOffice');
+  const statusEl = $('claimOfficePincodeStatus');
+  if (!sel) return;
+
+  clearTimeout(claimPinTimer);
+  if (pin.length < 6) {
+    if (statusEl) statusEl.innerText = 'Optional: enter PIN to filter offices.';
+    return;
+  }
+  if (statusEl) statusEl.innerText = `Searching offices for PIN ${pin}...`;
+  claimPinTimer = setTimeout(async () => {
+    try {
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('office_name, pincode')
+        .eq('pincode', pin)
+        .order('office_name', { ascending: true });
+      if (error) throw error;
+      const names = [...new Set((data || []).map(r => String(r.office_name || '').trim()).filter(Boolean))];
+      const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      if (!names.length) {
+        if (statusEl) statusEl.innerText = `No offices found for PIN ${pin}.`;
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Select Office --</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      sel.value = names[0];
+      if (statusEl) statusEl.innerText = `${names.length} office(s) found for PIN ${pin}.`;
+    } catch (err) {
+      if (statusEl) statusEl.innerText = 'Lookup error: ' + err.message;
+    }
+  }, 150);
+}
+
+const ELEKHA_CREDS_KEY = 'krishna_portal_elekha_creds_v1';
+function openElekhaPortalModal() {
+  const modal = $('elekhaPortalModal');
+  const frame = $('elekhaPortalFrame');
+  if (!modal) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(ELEKHA_CREDS_KEY) || '{}');
+    if ($('elekhaSavedUsername')) $('elekhaSavedUsername').value = saved.username || '';
+    if ($('elekhaSavedPassword')) $('elekhaSavedPassword').value = saved.password || '';
+  } catch (_) {}
+  if (frame && frame.src === 'about:blank') {
+    frame.src = 'https://elekha.cga.gov.in/Login.aspx';
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeElekhaPortalModal() {
+  $('elekhaPortalModal')?.classList.add('hidden');
+}
+
+function saveElekhaCredentials() {
+  const username = ($('elekhaSavedUsername')?.value || '').trim();
+  const password = $('elekhaSavedPassword')?.value || '';
+  if (!$('elekhaRememberCreds')?.checked) {
+    localStorage.removeItem(ELEKHA_CREDS_KEY);
+    return alert('Saved eLekha credentials cleared.');
+  }
+  localStorage.setItem(ELEKHA_CREDS_KEY, JSON.stringify({ username, password }));
+  alert('eLekha username & password saved locally in this browser.');
+}
+
+async function copyElekhaCredential(kind) {
+  const val = kind === 'user' ? ($('elekhaSavedUsername')?.value || '') : ($('elekhaSavedPassword')?.value || '');
+  if (!val) return alert(`No eLekha ${kind === 'user' ? 'username' : 'password'} entered.`);
+  try {
+    await navigator.clipboard.writeText(val);
+    alert(`eLekha ${kind === 'user' ? 'username' : 'password'} copied.`);
+  } catch (_) {
+    alert('Copy failed; please copy manually.');
+  }
+}
+
+function getMisAllowedOfficeNames() {
+  const role = String(userProfile?.role || 'viewer').trim().toLowerCase();
+  const allRows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const allNames = [...new Set(allRows.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+  if (role === 'superadmin') {
+    const hIds = ['misFilterCircle', 'misFilterRegion', 'misFilterDivision', 'misFilterSubDivision', 'misFilterHo', 'misFilterSo', 'misFilterBo'];
+    const keys = ['circle_name', 'region_name', 'division_name', 'sub_division_name', 'ho_name', 'so_name', 'bo_name'];
+    let filtered = allRows;
+    hIds.forEach((id, idx) => {
+      const val = ($(id)?.value || '').trim();
+      if (val) filtered = filtered.filter(o => String(o[keys[idx]] || '').trim() === val);
+    });
+    return [...new Set(filtered.map(o => String(o.office_name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  }
+
+  if (role === 'admin') {
+    const scoped = typeof getScopedOfficeNamesForCurrentScope === 'function' ? getScopedOfficeNamesForCurrentScope() : [];
+    if (Array.isArray(scoped) && scoped.length) return scoped;
+    return userProfile?.office_name ? [String(userProfile.office_name).trim()] : [];
+  }
+
+  // User / Viewer: only their mapped office
+  return userProfile?.office_name ? [String(userProfile.office_name).trim()] : [];
+}
+
+function populateMisHierarchyDropdowns() {
+  const role = String(userProfile?.role || 'viewer').trim().toLowerCase();
+  const bar = $('misHierarchyFilterBar');
+  if (bar) bar.classList.toggle('hidden', role !== 'superadmin');
+  if (role !== 'superadmin') return;
+
+  const allRows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  const pairs = [
+    ['misFilterCircle', 'circle_name', 'All Circles'],
+    ['misFilterRegion', 'region_name', 'All Regions'],
+    ['misFilterDivision', 'division_name', 'All Divisions'],
+    ['misFilterSubDivision', 'sub_division_name', 'All Sub-Divisions'],
+    ['misFilterHo', 'ho_name', 'All HOs'],
+    ['misFilterSo', 'so_name', 'All SOs'],
+    ['misFilterBo', 'bo_name', 'All BOs']
+  ];
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  let subset = allRows;
+  pairs.forEach(([id, key, label]) => {
+    const sel = $(id);
+    if (!sel) return;
+    const prev = sel.value;
+    const vals = [...new Set(subset.map(o => String(o[key] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    sel.innerHTML = `<option value="">-- ${label} --</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    if (prev && vals.includes(prev)) {
+      sel.value = prev;
+      subset = subset.filter(o => String(o[key] || '').trim() === prev);
+    }
+  });
+}
+
+function syncMisOfficeDropdownByRole() {
+  const sel = $('filterOfficeName');
+  if (!sel) return;
+  const role = String(userProfile?.role || 'viewer').trim().toLowerCase();
+  const allowed = getMisAllowedOfficeNames();
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const prev = sel.value;
+
+  if (role === 'user' || role === 'viewer') {
+    const mapped = userProfile?.office_name ? [String(userProfile.office_name).trim()] : [];
+    sel.innerHTML = mapped.length
+      ? mapped.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+      : '<option value="">-- Mapped Office --</option>';
+    if (mapped[0]) sel.value = mapped[0];
+    return;
+  }
+
+  sel.innerHTML = `<option value="">-- All Permitted Offices (${allowed.length}) --</option>` +
+    allowed.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (prev && allowed.includes(prev)) sel.value = prev;
+}
+
+function onMisHierarchyChange() {
+  populateMisHierarchyDropdowns();
+  syncMisOfficeDropdownByRole();
+  if (typeof generateMISReport === 'function') generateMISReport(currentMISReportFilter || 'All');
+}
+
+const _origInitAppV9 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV9) {
+  initApp = async function() {
+    await _origInitAppV9.apply(this, arguments);
+    populateMisHierarchyDropdowns();
+    syncMisOfficeDropdownByRole();
+  };
+}
+
+
+// =========================================================================
+// v10 FIXES:
+// 1. eLekha popup window (fixes Firefox frame-ancestors block)
+// 2. Strict pincode-gated Raised for Office Name * matching Import Accounts
+// 3. MIS & Refund - Settlement Reports role/office/hierarchy scoping
+// =========================================================================
+
+function launchElekhaPopupWindow() {
+  const win = window.open(
+    'https://elekha.cga.gov.in/Login.aspx',
+    'elekhaCgaPortal',
+    'width=1200,height=820,noopener=noreferrer'
+  );
+  if (!win) {
+    alert('Popup blocked by browser. Please allow popups for this site or click "↗ External".');
+  }
+}
+
+openElekhaPortalModal = function() {
+  const modal = $('elekhaPortalModal');
+  if (!modal) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(ELEKHA_CREDS_KEY) || '{}');
+    if ($('elekhaSavedUsername')) $('elekhaSavedUsername').value = saved.username || '';
+    if ($('elekhaSavedPassword')) $('elekhaSavedPassword').value = saved.password || '';
+  } catch (_) {}
+  modal.classList.remove('hidden');
+};
+
+handleClaimOfficePincodeInput = function(el) {
+  if (!el) return;
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  const pin = el.value.trim();
+  const sel = $('claimOffice');
+  const statusEl = $('claimOfficePincodeStatus');
+  if (!sel) return;
+
+  clearTimeout(claimPinTimer);
+  if (pin.length < 6) {
+    sel.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+    if (statusEl) statusEl.innerText = 'Enter pincode to list offices.';
+    return;
+  }
+  sel.innerHTML = '<option value="">-- Searching offices... --</option>';
+  if (statusEl) statusEl.innerText = `Searching offices for PIN ${pin}...`;
+  claimPinTimer = setTimeout(async () => {
+    try {
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('office_name, pincode')
+        .eq('pincode', pin)
+        .order('office_name', { ascending: true });
+      if (error) throw error;
+      const names = [...new Set((data || []).map(r => String(r.office_name || '').trim()).filter(Boolean))];
+      const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      if (!names.length) {
+        sel.innerHTML = '<option value="">-- No offices for PIN ' + esc(pin) + ' --</option>';
+        if (statusEl) statusEl.innerText = `No offices found for PIN ${pin}.`;
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Select Office --</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      sel.value = names[0];
+      if (statusEl) statusEl.innerText = `${names.length} office(s) found for PIN ${pin}.`;
+    } catch (err) {
+      sel.innerHTML = '<option value="">-- Enter 6-digit pincode first --</option>';
+      if (statusEl) statusEl.innerText = 'Lookup error: ' + err.message;
+    }
+  }, 150);
+};
+
+// Wrap generateMISReport so role-based office scope & hierarchy filters are strictly enforced
+const _origGenerateMISReportV10 = typeof generateMISReport === 'function' ? generateMISReport : null;
+if (_origGenerateMISReportV10) {
+  generateMISReport = async function(filterType = 'All') {
+    syncMisOfficeDropdownByRole();
+    const role = String(userProfile?.role || 'viewer').trim().toLowerCase();
+    const allowedOffices = getMisAllowedOfficeNames();
+    const selectedOffice = ($('filterOfficeName')?.value || '').trim();
+
+    const res = await _origGenerateMISReportV10.apply(this, arguments);
+
+    if (Array.isArray(rawMISMasterList) && rawMISMasterList.length) {
+      let scoped = rawMISMasterList;
+      if (role === 'user' || role === 'viewer') {
+        const myOff = String(userProfile?.office_name || '').trim().toLowerCase();
+        const myId = currentUser?.id;
+        scoped = scoped.filter(c =>
+          (myId && c.created_by === myId) ||
+          (myOff && String(c.raised_for_office || '').trim().toLowerCase() === myOff)
+        );
+      } else if (role === 'admin' || role === 'superadmin') {
+        if (selectedOffice) {
+          scoped = scoped.filter(c => String(c.raised_for_office || '').trim() === selectedOffice);
+        } else if (allowedOffices.length) {
+          const allowedSet = new Set(allowedOffices.map(o => o.toLowerCase()));
+          scoped = scoped.filter(c => allowedSet.has(String(c.raised_for_office || '').trim().toLowerCase()));
+        }
+      }
+
+      rawMISMasterList = scoped;
+      const totalCount = scoped.length;
+      const pendingClaims = scoped.filter(c => c.claim_status === 'Pending');
+      const inProgressClaims = scoped.filter(c => c.claim_status === 'In Progress');
+      const settledClaims = scoped.filter(c => c.claim_status === 'Settled');
+      const rejectedClaims = scoped.filter(c => c.claim_status === 'Rejected');
+
+      if ($('misTotal')) $('misTotal').innerText = totalCount;
+      if ($('misPending')) $('misPending').innerText = pendingClaims.length;
+      if ($('misInProgress')) $('misInProgress').innerText = inProgressClaims.length;
+      if ($('misSettled')) $('misSettled').innerText = settledClaims.length;
+      if ($('misRejected')) $('misRejected').innerText = rejectedClaims.length;
+
+      // Rebuild Office-wise Pendency & Status table strictly from scoped claims
+      const officeBody = $('officeSummaryTableBody');
+      if (officeBody) {
+        const stats = {};
+        scoped.forEach(c => {
+          const off = (c.raised_for_office || 'Unassigned').trim();
+          const amt = parseFloat(c.txn_amount) || 0;
+          if (!stats[off]) stats[off] = { reg: 0, pend: 0, inp: 0, set: 0, rej: 0, amt: 0 };
+          stats[off].reg++;
+          if (c.claim_status === 'Pending') { stats[off].pend++; stats[off].amt += amt; }
+          else if (c.claim_status === 'In Progress') { stats[off].inp++; stats[off].amt += amt; }
+          else if (c.claim_status === 'Settled') stats[off].set++;
+          else if (c.claim_status === 'Rejected') stats[off].rej++;
+        });
+        const keys = Object.keys(stats).sort();
+        officeBody.innerHTML = keys.length ? keys.map(off => {
+          const s = stats[off];
+          return `<tr>
+            <td class="p-1.5 font-semibold text-slate-800">${off}</td>
+            <td class="p-1.5 text-center font-bold">${s.reg}</td>
+            <td class="p-1.5 text-center text-amber-700 font-bold">${s.pend}</td>
+            <td class="p-1.5 text-center text-blue-700 font-bold">${s.inp}</td>
+            <td class="p-1.5 text-center text-emerald-700 font-bold">${s.set}</td>
+            <td class="p-1.5 text-center text-rose-700 font-bold">${s.rej}</td>
+            <td class="p-1.5 text-right font-bold text-postRed-800">₹${s.amt.toFixed(2)}</td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="7" class="p-3 text-center text-slate-400">No records in scope.</td></tr>';
+      }
+    }
+    return res;
   };
 }
 
