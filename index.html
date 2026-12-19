@@ -78,12 +78,12 @@
         <img id="navLogoImg" src="" alt="India Post Logo" class="h-8 w-12 object-contain bg-white p-0.5 rounded shadow-xs">
         <div>
           <div class="font-bold text-sm md:text-base tracking-wide text-white drop-shadow-xs leading-tight">Krishna's Portal</div>
-          <div class="text-postGold-300 text-[11px] font-semibold">--- Division &bull; ***</div>
+          <div class="text-postGold-300 text-[11px] font-semibold">TAMILNADU Circle</div>
         </div>
       </div>
       <div class="flex items-center gap-3 text-xs">
         <span id="userInfo" class="bg-postRed-900 border border-postGold-500/40 px-2.5 py-1 rounded text-postGold-100 font-medium"></span>
-        <button type="button" onclick="openElekhaPortalModal()" class="bg-amber-100 hover:bg-white text-postRed-900 px-3 py-1 rounded font-bold transition shadow-xs cursor-pointer border border-postGold-400">🏛️ eLekha Portal</button>
+        <button type="button" onclick="launchElekhaPopupWindow()" class="bg-amber-100 hover:bg-white text-postRed-900 px-3 py-1 rounded font-bold transition shadow-xs cursor-pointer border border-postGold-400">🪟 Launch eLekha Portal</button>
         <button type="button" onclick="handleLogout()" class="bg-postGold-500 hover:bg-postGold-600 text-postRed-900 px-3 py-1 rounded font-bold transition shadow-xs cursor-pointer">Logout</button>
       </div>
     </nav>
@@ -98,7 +98,7 @@
             <img id="loginLogoImg" src="" alt="India Post Logo" class="h-16 w-24 object-contain bg-white p-1 rounded border-2 border-postGold-500 shadow-sm">
           </div>
           <h1 class="text-lg font-extrabold text-postRed-700 uppercase tracking-tight">Krishna's Portal</h1>
-          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">--- Division</p>
+          <p class="text-xs font-bold text-postGold-700 mt-0.5 uppercase tracking-wide">TAMILNADU Circle</p>
           <div class="h-1 w-16 bg-postGold-500 mx-auto mt-1.5 rounded"></div>
         </div>
 
@@ -193,8 +193,62 @@
           </div>
         </div>
 
+        <!-- MODULE LAUNCHER CARDS (APT-STYLE HOMEPAGE) -->
+        <div id="portalModuleCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 my-3">
+          <button type="button" onclick="openPortalCardTab('claimsHub')" class="bg-slate-950 hover:bg-slate-900 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-postGold-500">
+            <div class="text-3xl shrink-0">📋</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Refund Claims Management</div>
+              <div class="text-xs text-slate-300 mt-0.5">Track, register claims &amp; MIS reports</div>
+            </div>
+          </button>
+          <button type="button" onclick="openPortalCardTab('reconHub')" class="bg-rose-500 hover:bg-rose-600 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-rose-800">
+            <div class="text-3xl shrink-0">⚖️</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Treasury vs. eLekha</div>
+              <div class="text-xs text-rose-100 mt-0.5">Reconciliation, TE &amp; cloud_storage</div>
+            </div>
+          </button>
+          <button type="button" onclick="openPortalCardTab('monthlyReports')" class="bg-purple-500 hover:bg-purple-600 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-purple-800">
+            <div class="text-3xl shrink-0">📅</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Monthly Reports</div>
+              <div class="text-xs text-purple-100 mt-0.5">eMO booking &amp; receipts analysis</div>
+            </div>
+          </button>
+          <button type="button" id="cardBtnBookingDash" onclick="openPortalCardTab('bookingDash')" class="hidden bg-orange-500 hover:bg-orange-600 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-orange-800">
+            <div class="text-3xl shrink-0">📈</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Digital vs Cash Performance</div>
+              <div class="text-xs text-orange-100 mt-0.5">Daily &amp; monthly channel adoption</div>
+            </div>
+          </button>
+          <button type="button" id="cardBtnUserMgmt" onclick="openPortalCardTab('adminRoleMgmt')" class="hidden bg-postRed-700 hover:bg-postRed-800 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-postGold-400">
+            <div class="text-3xl shrink-0">👥</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">User Management</div>
+              <div class="text-xs text-rose-100 mt-0.5">Roles, approvals &amp; signatures</div>
+            </div>
+          </button>
+          <button type="button" id="cardBtnCentVfn" onclick="openPortalCardTab('centVfn')" class="hidden bg-amber-600 hover:bg-amber-700 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-amber-900">
+            <div class="text-3xl shrink-0">🔍</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Cent Percent Verification</div>
+              <div class="text-xs text-amber-100 mt-0.5">SB-46 notices &amp; lot verification</div>
+            </div>
+          </button>
+          <button type="button" id="cardBtnMasterData" onclick="openPortalCardTab('masterDataManagement')" class="hidden bg-indigo-700 hover:bg-indigo-800 text-white rounded-2xl p-6 text-left shadow-md cursor-pointer transition flex items-center gap-4 border-b-4 border-indigo-950">
+            <div class="text-3xl shrink-0">⚙️</div>
+            <div>
+              <div class="font-extrabold text-base tracking-tight">Master Data Management</div>
+              <div class="text-xs text-indigo-100 mt-0.5">Office hierarchy &amp; 54-field master</div>
+            </div>
+          </button>
+        </div>
+
         <!-- CONSOLIDATED 4-TAB NAVIGATION -->
-        <div class="flex flex-wrap gap-2 border-b border-amber-300 pb-2">
+        <div id="portalTabBar" class="hidden flex flex-wrap items-center gap-2 border-b border-amber-300 pb-2">
+          <button type="button" onclick="showPortalHomeCards()" class="bg-slate-900 hover:bg-slate-800 text-postGold-300 px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer">🏠 Modules</button>
           <button type="button" id="tabBtnClaimsHub" onclick="showTab('claimsHub')" class="tab-btn bg-white text-slate-700 border border-amber-300 px-4 py-1.5 rounded-lg font-semibold text-xs hover:bg-amber-100/50 cursor-pointer flex items-center gap-1.5">
             📋 Refund Claims Management
           </button>
@@ -357,7 +411,10 @@
 <div id="registerClaimView" class="tab-content hidden bg-white p-5 rounded-xl shadow-md border border-amber-200">
   <div class="border-b pb-2 mb-3 border-amber-200 flex justify-between items-center">
     <h3 id="claimFormHeading" class="text-sm font-bold text-postRed-700 uppercase">New Claim Registration Form</h3>
-    <button type="button" id="btnCancelEditClaim" onclick="cancelClaimEditing()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1 rounded text-xs font-bold cursor-pointer">✕ Cancel Edit</button>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="resetClaimRegistrationToDefault()" class="bg-amber-100 hover:bg-amber-200 text-postRed-900 border border-amber-300 px-3 py-1 rounded text-xs font-bold cursor-pointer">↺ Reset to Default</button>
+      <button type="button" id="btnCancelEditClaim" onclick="cancelClaimEditing()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1 rounded text-xs font-bold cursor-pointer">✕ Cancel Edit</button>
+    </div>
   </div>
   
   <form id="claimRegistrationForm" onsubmit="validateClaimSubmission(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1549,8 +1606,8 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
             <div class="p-3 bg-postRed-50 border-b border-postRed-200 space-y-2">
               <div class="flex justify-between items-center flex-wrap gap-2">
                 <div>
-                  <h3 class="text-sm font-bold text-postRed-900 uppercase">⚖️ Treasury &amp; Transfer Entry (TE) vs. eLekha Reconciliation</h3>
-                  <p class="text-[11px] text-slate-600">Unified Data Upload Hub (auto-deduplicated/replaced on re-import) with local SQLite &amp; explicit Sync to Supabase.</p>
+                  <h3 class="text-sm font-bold text-postRed-900 uppercase">Unified Data Upload Hub</h3>
+                  <p class="text-[11px] text-slate-600">Auto-deduplicated/replaced on re-import with local SQLite &amp; explicit Sync to cloud_storage.</p>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap text-xs bg-white border border-postRed-200 rounded-lg p-1.5 shadow-2xs">
                   <span class="font-bold text-postRed-900 px-1">📤 Upload Hub:</span>
@@ -1561,12 +1618,21 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                   <input type="file" id="reconTeFilesInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple class="hidden" onchange="importReconTeFiles(event)">
                   <input type="file" id="reconTeFolderInput" accept=".xlsx,.xls,.csv,.html,.htm" multiple webkitdirectory directory class="hidden" onchange="importReconTeFiles(event)">
 
-                  <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 Treasury Files</button>
-                  <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 Treasury Folder</button>
-                  <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 TE Files</button>
-                  <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 TE Folder</button>
-                  <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2 py-1 rounded font-bold cursor-pointer">📥 eLekha Files</button>
-                  <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-2 py-1 rounded font-bold cursor-pointer">📁 eLekha Folder</button>
+                  <div class="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl p-1">
+                    <span class="text-[10px] font-extrabold text-emerald-900 uppercase px-1.5">Treasury</span>
+                    <button type="button" onclick="$('reconTreasuryFilesInput').click()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📥 Files</button>
+                    <button type="button" onclick="$('reconTreasuryFolderInput').click()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📁 Folder</button>
+                  </div>
+                  <div class="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl p-1">
+                    <span class="text-[10px] font-extrabold text-amber-900 uppercase px-1.5">TE</span>
+                    <button type="button" onclick="$('reconTeFilesInput').click()" class="bg-amber-700 hover:bg-amber-800 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📥 Files</button>
+                    <button type="button" onclick="$('reconTeFolderInput').click()" class="bg-amber-800 hover:bg-amber-900 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📁 Folder</button>
+                  </div>
+                  <div class="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-xl p-1">
+                    <span class="text-[10px] font-extrabold text-rose-900 uppercase px-1.5">eLekha</span>
+                    <button type="button" onclick="$('reconElekhaFilesInput').click()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📥 Files</button>
+                    <button type="button" onclick="$('reconElekhaFolderInput').click()" class="bg-postRed-800 hover:bg-postRed-900 text-white px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer shadow-xs">📁 Folder</button>
+                  </div>
                 </div>
               </div>
 
@@ -1594,7 +1660,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                 <button type="button" onclick="syncWorkingArraysIntoSqlite(true)" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Load current browser memory rows into indexed SQLite tables">⚡ Load into SQLite</button>
                 <button type="button" onclick="exportReconSqliteFile()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Export local SQLite database as a downloadable .sqlite file">💾 Export .sqlite</button>
                 <button type="button" onclick="$('reconSqliteImportInput').click()" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded font-bold cursor-pointer" title="Import a previously saved .sqlite / .db file">📂 Import .sqlite</button>
-                <button type="button" onclick="syncLocalSqliteToSupabase()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-3 py-1 rounded font-bold cursor-pointer shadow-xs" title="Push local SQLite reconciliation records and nullifications to Supabase">☁️ Sync to Supabase</button>
+                <button type="button" onclick="syncLocalSqliteToSupabase()" class="bg-postRed-600 hover:bg-postRed-700 text-white px-3 py-1 rounded font-bold cursor-pointer shadow-xs" title="Push local SQLite reconciliation records and nullifications to cloud_storage">☁️ Sync to cloud_storage</button>
               </div>
             </div>
             <!-- DATA CONTROLS: DELETE FROM DB RESTRICTED TO ADMIN & SUPERADMIN ALONE -->
@@ -2037,6 +2103,7 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                       <option value="">All Verticals</option>
                     </select>
                     <button type="button" onclick="renderReconVerticalMasterTable()" class="bg-slate-200 hover:bg-slate-300 text-slate-900 px-2.5 py-1 rounded font-bold cursor-pointer">🔄 Refresh Table</button>
+                    <button type="button" onclick="copyFilteredVerticalGlCodes()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 px-2.5 py-1 rounded font-bold cursor-pointer">📋 Copy GL Codes</button>
                   </div>
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <input type="file" id="rvImportExcelInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="importVerticalMasterExcelCsv(event)">
@@ -2220,6 +2287,47 @@ create policy "Users can delete own receipt payment records" on public.receipt_p
                       <button type="button" onclick="openReconPreviewModal('date_summary')" class="bg-emerald-800 hover:bg-emerald-900 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">👁️ Preview &amp; Print</button>
                       <button type="button" onclick="exportDateWiseThreeColRecon('excel')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded font-bold cursor-pointer">📊 Excel</button>
                     </div>
+                  </div>
+
+                  <!-- Card 8: Vertical-Wise Reconciliation Report -->
+                  <div id="reconReportCard8Vertical" class="md:col-span-2 lg:col-span-3 bg-white border-2 border-indigo-400 rounded-xl p-4 space-y-3 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2">
+                      <div>
+                        <div class="font-bold text-indigo-950 text-sm">8. Vertical-Wise Reconciliation Report</div>
+                        <p class="text-[11px] text-slate-600">Date-wise, Month-wise, From–To Date, or Financial Year up-to-date reconciliation by vertical.</p>
+                      </div>
+                      <span id="reconCard8CountBadge" class="text-[11px] font-mono font-bold bg-indigo-100 text-indigo-900 px-2.5 py-0.5 rounded">0 rows</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
+                      <div>
+                        <label for="reconCard8Mode" class="block font-bold text-slate-700 mb-0.5">Report View Mode</label>
+                        <select id="reconCard8Mode" onchange="syncVerticalReportFromCard8()" class="w-full border border-indigo-300 rounded p-1.5 bg-white font-bold">
+                          <option value="date_wise">Date-wise</option>
+                          <option value="month_wise">Month-wise (YYYY-MM)</option>
+                          <option value="from_to">From – To Date Consolidated</option>
+                          <option value="fy_ytd">Financial Year Up to Date</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label for="reconCard8From" class="block font-bold text-slate-700 mb-0.5">From Date</label>
+                        <input type="date" id="reconCard8From" onchange="syncVerticalReportFromCard8()" class="w-full border border-slate-300 rounded p-1.5 bg-white">
+                      </div>
+                      <div>
+                        <label for="reconCard8To" class="block font-bold text-slate-700 mb-0.5">To Date / As On</label>
+                        <input type="date" id="reconCard8To" onchange="syncVerticalReportFromCard8()" class="w-full border border-slate-300 rounded p-1.5 bg-white">
+                      </div>
+                      <div>
+                        <label for="reconCard8Fy" class="block font-bold text-slate-700 mb-0.5">Financial Year</label>
+                        <select id="reconCard8Fy" onchange="syncVerticalReportFromCard8()" class="w-full border border-slate-300 rounded p-1.5 bg-white font-mono font-bold">
+                          <option value="2026-2027" selected>FY 2026-2027</option>
+                          <option value="2025-2026">FY 2025-2026</option>
+                          <option value="2024-2025">FY 2024-2025</option>
+                        </select>
+                      </div>
+                      <button type="button" onclick="syncVerticalReportFromCard8()" class="bg-postRed-700 hover:bg-postRed-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">🔄 Generate Report</button>
+                      <button type="button" onclick="exportVerticalWiseReportExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer">📊 Export Excel</button>
+                    </div>
+                    <div id="reconCard8TableHost" class="border border-indigo-100 rounded-lg overflow-hidden"></div>
                   </div>
                 </div>
               </div>
@@ -28517,6 +28625,212 @@ if (_origGenerateMISReportV10) {
         }).join('') : '<tr><td colspan="7" class="p-3 text-center text-slate-400">No records in scope.</td></tr>';
       }
     }
+    return res;
+  };
+}
+
+
+// =========================================================================
+// v11 ENHANCEMENTS:
+// 1. Card-type portal dashboard landing & role card visibility
+// 2. Claim Registration Office * locked to mapped office unless PIN searched
+// 3. Bulk DDO mapping status banner auto-hide
+// 4. Copy GL Codes for selected vertical + cloud_storage terminology
+// =========================================================================
+
+function copyFilteredVerticalGlCodes() {
+  const vert = ($('rvFilterVerticalSelect')?.value || '').trim();
+  const rows = Array.isArray(window.reconVerticalMasterRows) ? window.reconVerticalMasterRows : [];
+  const filtered = vert ? rows.filter(r => String(r.vertical || '').trim() === vert) : rows;
+  const codes = [...new Set(filtered.map(r => String(r.gl_code || '').trim()).filter(Boolean))];
+  if (!codes.length) return alert('No GL codes found for the selected vertical.');
+  const text = codes.join(', ');
+  navigator.clipboard?.writeText(text).then(() => {
+    alert(`Copied ${codes.length} GL code(s)${vert ? ' for ' + vert : ''}.`);
+  }).catch(() => {
+    prompt('Copy GL codes:', text);
+  });
+}
+
+// Replace visible "Supabase" wording with "cloud_storage" in UI text
+(function normalizeCloudStorageLabels() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeValue && node.nodeValue.includes('Supabase')) {
+      node.nodeValue = node.nodeValue.replace(/Supabase/g, 'cloud_storage');
+    }
+  }
+})();
+
+// Show role-matched module cards after login & default to card dashboard view
+const _origInitAppV11 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV11) {
+  initApp = async function() {
+    await _origInitAppV11.apply(this, arguments);
+    const role = String(userProfile?.role || 'viewer').trim().toLowerCase();
+    const isAdmin = role === 'admin' || role === 'superadmin';
+    const isSuper = role === 'superadmin';
+    const canCent = role === 'centvfn' || isAdmin;
+    if ($('cardBtnBookingDash')) $('cardBtnBookingDash').classList.toggle('hidden', !isAdmin);
+    if ($('cardBtnUserMgmt')) $('cardBtnUserMgmt').classList.toggle('hidden', !isAdmin);
+    if ($('cardBtnCentVfn')) $('cardBtnCentVfn').classList.toggle('hidden', !canCent);
+    if ($('cardBtnMasterData')) $('cardBtnMasterData').classList.toggle('hidden', !isSuper);
+    if ($('claimOffice') && userProfile?.office_name && !($('claimOfficePincode')?.value || '').trim()) {
+      const esc = String(userProfile.office_name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      $('claimOffice').innerHTML = `<option value="${esc}">${esc}</option>`;
+      $('claimOffice').value = userProfile.office_name;
+    }
+  };
+}
+
+// Bulk DDO mapping feedback inside status banner then auto-hide
+const _origApplyBulkDdoV11 = typeof applyReconBulkDdoMapping === 'function' ? applyReconBulkDdoMapping : null;
+if (_origApplyBulkDdoV11) {
+  applyReconBulkDdoMapping = async function() {
+    const banner = $('reconMappingValidationBanner');
+    if (banner) {
+      banner.classList.remove('hidden');
+      banner.innerText = 'Updating Office Master DDO mappings...';
+    }
+    const res = await _origApplyBulkDdoV11.apply(this, arguments);
+    if (banner) {
+      setTimeout(() => { banner.classList.add('hidden'); }, 3500);
+    }
+    return res;
+  };
+}
+
+
+// =========================================================================
+// v12 FIXES:
+// 1. Cards-only homepage landing & tab navigation
+// 2. Reset to Default in New Claim Registration Form
+// 3. Robust GL code reader for copyFilteredVerticalGlCodes()
+// =========================================================================
+
+function showPortalHomeCards() {
+  $('portalModuleCards')?.classList.remove('hidden');
+  $('portalTabBar')?.classList.add('hidden');
+  document.querySelectorAll('#mainDashboard > .tab-content, #claimsHubView').forEach(el => el.classList.add('hidden'));
+}
+
+function openPortalCardTab(tabName) {
+  $('portalModuleCards')?.classList.add('hidden');
+  $('portalTabBar')?.classList.remove('hidden');
+  showTab(tabName);
+}
+
+function resetClaimRegistrationToDefault() {
+  $('claimRegistrationForm')?.reset();
+  if ($('editingClaimId')) $('editingClaimId').value = '';
+  if ($('claimOfficePincode')) $('claimOfficePincode').value = '';
+  if ($('claimOfficePincodeStatus')) $('claimOfficePincodeStatus').innerText = 'Enter pincode to list offices.';
+  if ($('claimUserMobile') && userProfile?.mobile_number) $('claimUserMobile').value = userProfile.mobile_number;
+  if ($('claimOffice') && userProfile?.office_name) {
+    const esc = String(userProfile.office_name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    $('claimOffice').innerHTML = `<option value="${esc}">${esc}</option>`;
+    $('claimOffice').value = userProfile.office_name;
+  }
+  if (typeof clearUserPastedImage === 'function') clearUserPastedImage();
+}
+
+copyFilteredVerticalGlCodes = function() {
+  const vert = ($('rvFilterVerticalSelect')?.value || '').trim().toLowerCase();
+  const candidates = [
+    window.reconVerticalMasterRows,
+    typeof reconVerticalMasterRows !== 'undefined' ? reconVerticalMasterRows : null,
+    typeof verticalMasterRecords !== 'undefined' ? verticalMasterRecords : null
+  ].find(arr => Array.isArray(arr) && arr.length) || [];
+
+  let codes = [];
+  if (candidates.length) {
+    const filtered = vert ? candidates.filter(r => String(r.vertical || r.vertical_name || '').trim().toLowerCase() === vert) : candidates;
+    codes = [...new Set(filtered.map(r => String(r.gl_code || r.glCode || '').trim()).filter(Boolean))];
+  } else {
+    const rows = Array.from(document.querySelectorAll('#rvMasterTableBody tr'));
+    codes = [...new Set(rows.map(tr => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length < 2) return '';
+      const rowVert = String(cells[0]?.textContent || '').trim().toLowerCase();
+      if (vert && rowVert !== vert) return '';
+      return String(cells[1]?.textContent || '').trim();
+    }).filter(Boolean))];
+  }
+
+  if (!codes.length) {
+    return alert('No GL codes found for the selected vertical (check Vertical Master rows or select a vertical with mapped GL codes).');
+  }
+  const text = codes.join(', ');
+  navigator.clipboard?.writeText(text).then(() => {
+    alert(`Copied ${codes.length} GL code(s)${vert ? ' for ' + $('rvFilterVerticalSelect').value : ''}.`);
+  }).catch(() => {
+    prompt('Copy GL codes:', text);
+  });
+};
+
+const _origInitAppV12 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV12) {
+  initApp = async function() {
+    await _origInitAppV12.apply(this, arguments);
+    if (!sessionStorage.getItem('portalCardEntered')) {
+      showPortalHomeCards();
+    }
+  };
+}
+
+const _origShowTabV12 = typeof showTab === 'function' ? showTab : null;
+if (_origShowTabV12) {
+  showTab = function(tabName) {
+    sessionStorage.setItem('portalCardEntered', '1');
+    $('portalModuleCards')?.classList.add('hidden');
+    $('portalTabBar')?.classList.remove('hidden');
+    return _origShowTabV12.apply(this, arguments);
+  };
+}
+
+
+// =========================================================================
+// v13 FIXES:
+// 1. Do not load Refund Claims Management by default on login
+// 2. Mount Vertical-Wise Reconciliation Report under Report No. 8
+// =========================================================================
+
+function syncVerticalReportFromCard8() {
+  if ($('rvReportMode') && $('reconCard8Mode')) $('rvReportMode').value = $('reconCard8Mode').value;
+  if ($('rvReportFrom') && $('reconCard8From')) $('rvReportFrom').value = $('reconCard8From').value;
+  if ($('rvReportTo') && $('reconCard8To')) $('rvReportTo').value = $('reconCard8To').value;
+  if ($('rvReportFy') && $('reconCard8Fy')) $('rvReportFy').value = $('reconCard8Fy').value;
+  if (typeof renderVerticalWiseReport === 'function') renderVerticalWiseReport();
+  mountVerticalReportInCard8();
+}
+
+function mountVerticalReportInCard8() {
+  const host = $('reconCard8TableHost');
+  const tableWrap = $('rvReportTableBody')?.closest('.border.border-indigo-200.rounded-lg.overflow-hidden');
+  if (host && tableWrap && tableWrap.parentElement !== host) {
+    host.appendChild(tableWrap);
+  }
+  if ($('reconCard8CountBadge') && $('rvReportCount')) {
+    $('reconCard8CountBadge').innerText = $('rvReportCount').innerText;
+  }
+}
+
+const _origInitAppV13 = typeof initApp === 'function' ? initApp : null;
+if (_origInitAppV13) {
+  initApp = async function() {
+    sessionStorage.removeItem('portalCardEntered');
+    await _origInitAppV13.apply(this, arguments);
+    showPortalHomeCards();
+    mountVerticalReportInCard8();
+  };
+}
+
+const _origSwitchReconSubViewV13 = typeof switchReconSubView === 'function' ? switchReconSubView : null;
+if (_origSwitchReconSubViewV13) {
+  switchReconSubView = function(subName) {
+    const res = _origSwitchReconSubViewV13.apply(this, arguments);
+    if (subName === 'reports') mountVerticalReportInCard8();
     return res;
   };
 }
