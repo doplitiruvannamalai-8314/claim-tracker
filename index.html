@@ -3063,6 +3063,35 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
             </div>
           </form>
 
+          
+          <!-- QUICK FIND & EDIT OFFICE (BY OFFICE NAME / OFFICE ID / PINCODE) -->
+          <div class="bg-indigo-50/80 border-2 border-indigo-300 rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-indigo-950 uppercase text-[11px]">🔎 Quick Find &amp; Edit Office (Name / Office ID / Pincode)</span>
+              <span id="mdmQuickFindStatus" class="text-[11px] font-semibold text-indigo-800">Type Office Name, Office ID, or 6-digit Pincode to load &amp; edit directly.</span>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <input type="text" id="mdmQuickFindInput" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchMdmOfficeQuickEdit();}" placeholder="Enter Office Name, Office ID (e.g. 29260015), or 6-digit Pincode..." class="flex-1 min-w-[260px] border border-indigo-300 px-2.5 py-1.5 rounded bg-white font-mono outline-none focus:ring-2 focus:ring-indigo-600">
+              <button type="button" onclick="searchMdmOfficeQuickEdit()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-1.5 rounded font-bold cursor-pointer">Find Office</button>
+              <button type="button" onclick="clearMdmOfficeQuickEdit()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold cursor-pointer">Clear</button>
+            </div>
+            <div id="mdmQuickFindResults" class="hidden max-h-56 overflow-auto border border-indigo-200 rounded-lg bg-white">
+              <table class="w-full text-left text-[11px] border-collapse">
+                <thead class="sticky top-0 bg-indigo-700 text-white">
+                  <tr>
+                    <th class="p-1.5">Office ID</th>
+                    <th class="p-1.5">Office Name</th>
+                    <th class="p-1.5">Pincode</th>
+                    <th class="p-1.5">Type</th>
+                    <th class="p-1.5">Division / Sub-Div</th>
+                    <th class="p-1.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="mdmQuickFindTbody" class="divide-y divide-indigo-100"></tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Hierarchy-Wise Cascading Filter & Search Toolbar -->
           <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200 space-y-2 text-xs">
             <div class="flex items-center justify-between flex-wrap gap-1">
@@ -19029,8 +19058,8 @@ function renderSb46PrintWindow(accounts) {
           <div class="header-banner">
             <div class="header-text-block">
               <h3>DEPARTMENT OF POSTS, INDIA</h3>
-              <h4>OFFICE OF THE SENIOR SUPERINTENDENT OF POST OFFICES</h4>
-              <p class="division-sub">CHENNAI CITY CENTRAL DIVISION, CHENNAI - 600017</p>
+              <h4>${senderDesignation ? 'OFFICE OF THE ' + String(senderDesignation).replace(/^(office\s+of\s+the\s+|the\s+)/i, '').trim().toUpperCase() : 'OFFICE OF THE SENIOR SUPERINTENDENT OF POST OFFICES'}</h4>
+              <p class="division-sub">${[senderDivision, senderAddress].filter(Boolean).join(', ').toUpperCase()}</p>
             </div>
             <div class="header-logo-block">
             ${typeof currentAppLogo !== 'undefined' && currentAppLogo ? `<img class="sb46-logo-img" style="height: 62px; width: 84px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : ''}
@@ -36688,6 +36717,137 @@ if (_origSwitchEfrmV19) {
     if (name === 'officemaster') syncEfrmOfficeMasterFromFetchScope();
     return _origSwitchEfrmV19.apply(this, arguments);
   };
+}
+
+
+
+// =========================================================================
+// MDM QUICK FIND & EDIT OFFICE (By Office Name / Office ID / Pincode)
+// Works directly against Supabase public.officemaster even when
+// Hierarchy-Wise Dependent Filters are empty.
+// =========================================================================
+window._mdmQuickFindMatches = [];
+
+function clearMdmOfficeQuickEdit() {
+  const inp = document.getElementById('mdmQuickFindInput');
+  const box = document.getElementById('mdmQuickFindResults');
+  const tbody = document.getElementById('mdmQuickFindTbody');
+  const st = document.getElementById('mdmQuickFindStatus');
+  if (inp) inp.value = '';
+  if (tbody) tbody.innerHTML = '';
+  if (box) box.classList.add('hidden');
+  if (st) st.textContent = 'Type Office Name, Office ID, or 6-digit Pincode to load & edit directly.';
+  window._mdmQuickFindMatches = [];
+}
+
+async function searchMdmOfficeQuickEdit() {
+  const inp = document.getElementById('mdmQuickFindInput');
+  const box = document.getElementById('mdmQuickFindResults');
+  const tbody = document.getElementById('mdmQuickFindTbody');
+  const st = document.getElementById('mdmQuickFindStatus');
+  const q = String(inp?.value || '').trim();
+  if (!q) {
+    if (st) st.textContent = 'Please enter an Office Name, Office ID, or Pincode.';
+    return;
+  }
+
+  if (st) st.textContent = 'Searching offices...';
+  const qLow = q.toLowerCase();
+  let matches = [];
+
+  // 1. Search local memory first if populated
+  const localList = (typeof officeMasterRecords !== 'undefined' && Array.isArray(officeMasterRecords))
+    ? officeMasterRecords
+    : (Array.isArray(window.officeMasterRecords) ? window.officeMasterRecords : []);
+
+  if (localList.length > 0) {
+    matches = localList.filter(o =>
+      String(o.office_name || '').toLowerCase().includes(qLow) ||
+      String(o.office_id || '').toLowerCase().includes(qLow) ||
+      String(o.pincode || '').toLowerCase().includes(qLow)
+    ).slice(0, 50);
+  }
+
+  // 2. Fallback / direct query to Supabase public.officemaster
+  if (matches.length === 0 && typeof supabaseClient !== 'undefined' && supabaseClient) {
+    try {
+      const safe = q.replace(/,/g, ' ');
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('*')
+        .or(`office_name.ilike.%${safe}%,office_id.ilike.%${safe}%,pincode.ilike.%${safe}%`)
+        .limit(50);
+      if (!error && Array.isArray(data)) matches = data;
+    } catch (e) {
+      console.warn('Quick Find Supabase error:', e);
+    }
+  }
+
+  window._mdmQuickFindMatches = matches;
+  if (!tbody || !box) return;
+
+  if (matches.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-500">No matching office found for "' + q.replace(/</g, '&lt;') + '".</td></tr>';
+    box.classList.remove('hidden');
+    if (st) st.textContent = '0 matching offices found.';
+    return;
+  }
+
+  const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  tbody.innerHTML = matches.map((o, idx) => `
+    <tr class="hover:bg-indigo-50/70">
+      <td class="p-1.5 font-mono">${esc(o.office_id || '-')}</td>
+      <td class="p-1.5 font-bold text-slate-900">${esc(o.office_name || '-')}</td>
+      <td class="p-1.5 font-mono">${esc(o.pincode || '-')}</td>
+      <td class="p-1.5">${esc(o.office_type_code || o.office_type || '-')}</td>
+      <td class="p-1.5">${esc([o.division_name, o.sub_division_name].filter(Boolean).join(' / ') || '-')}</td>
+      <td class="p-1.5 text-center">
+        <button type="button" onclick="loadMdmQuickFindIntoForm(${idx})" class="bg-postRed-600 hover:bg-postRed-700 text-white px-2.5 py-0.5 rounded font-bold cursor-pointer">✏️ Edit</button>
+      </td>
+    </tr>
+  `).join('');
+  box.classList.remove('hidden');
+  if (st) st.textContent = `Found ${matches.length} matching office(s). Click Edit to load into the form above.`;
+}
+
+function loadMdmQuickFindIntoForm(idx) {
+  const o = (window._mdmQuickFindMatches || [])[idx];
+  if (!o) return;
+  if (typeof editOfficeMasterRecord === 'function' && o.id) {
+    editOfficeMasterRecord(o.id);
+  }
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+  const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+
+  setVal('officeMasterEditingId', o.id || '');
+  setVal('officeMasterName', o.office_name || '');
+  setVal('officeMasterOfficeId', o.office_id || '');
+  setVal('officeMasterTypeCode', o.office_type_code || '');
+  setVal('officeMasterOfficeClass', o.office_class || '');
+  setVal('officeMasterCode', o.short_code || '');
+  setVal('officeMasterPincode', o.pincode || '');
+  setVal('officeMasterEmail', o.email_id || '');
+  setVal('officeMasterContact', o.contact_number || '');
+  setVal('officeMasterDdoCodeElekha', o.ddo_code_elekha || '');
+  setVal('officeMasterDdoOfficeId', o.ddo_office_id || '');
+  setVal('officeMasterHoId', o.ho_id || '');
+  setVal('officeMasterHoName', o.ho_name || '');
+  setVal('officeMasterAccountingOfficeId', o.accounting_office_id || '');
+  setVal('officeMasterDivisionName', o.division_name || '');
+  setVal('officeMasterDivisionOfficeId', o.division_office_id || '');
+  setVal('officeMasterSubDivisionName', o.sub_division_name || '');
+  setVal('officeMasterSubDivisionOfficeId', o.sub_division_office_id || '');
+  setVal('officeMasterReportingOfficeId', o.reporting_office_id || '');
+  setVal('officeMasterCopyToAddress', o.copy_to_address || '');
+  setChk('officeMasterCopyToEnabled', o.copy_to_enabled);
+  setChk('officeMasterDeliveryFlag', o.delivery_office_flag);
+  setChk('officeMasterAdminFlag', o.admin_flag);
+  setChk('officeMasterDeletedFlag', o.deleted_flag);
+
+  const cancelBtn = document.getElementById('officeMasterCancelEdit');
+  if (cancelBtn) cancelBtn.classList.remove('hidden');
+  const form = document.getElementById('officeMasterForm');
+  if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 </script>
