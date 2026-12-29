@@ -580,6 +580,32 @@
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         font-size: 11px;
        }
+
+    .page-split-3-3 {
+      display: grid;
+      grid-template-rows: 33.33% 33.34% 33.33%;
+      height: 277mm;
+      width: 190mm;
+      box-sizing: border-box;
+      page-break-after: always;
+      border: 1px solid #333;
+      padding: 4mm;
+      background: #fff;
+    }
+    .page-split-3-3 .zone-1-3 {
+      border-bottom: 1px dashed #333;
+      padding-bottom: 3mm;
+      overflow: hidden;
+    }
+    .page-split-3-3 .zone-2-3 {
+      border-bottom: 1px dashed #333;
+      padding: 3mm 0;
+      overflow: hidden;
+    }
+    .page-split-3-3 .zone-3-3 {
+      padding-top: 3mm;
+      overflow: hidden;
+    }
 </style>
 
 </head>
@@ -4889,6 +4915,14 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
             <option value="range">Bulk Mode: Serial Number Range (From Sl - To Sl)</option>
             <option value="scheme">Bulk Mode: By Scheme / Account Type</option>
             <option value="individual">Individual Mode: Specific Account Number</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="sb46LayoutStyle" class="block font-bold text-slate-700 mb-0.5">3. SB-46 Page Layout Style</label>
+          <select id="sb46LayoutStyle" onchange="updateSb46EligibleCount()" class="w-full border border-slate-300 p-1.5 rounded font-bold bg-white">
+            <option value="standard" selected>Standard SB-46 (Existing Pattern)</option>
+            <option value="split_3_3">3/3 Split A4 (1/3 Header+Address+Sub, 2/3 Table+Body+Sign, 3/3 Reply — No Article Details)</option>
           </select>
         </div>
 
@@ -15880,9 +15914,14 @@ async function loadCentVfnData(page = 1) {
 
     // 2. Server-side text search across account number, customer name, and barcodes
     if (rawSearch) {
-      query = query.or(
-        `account_no.ilike.%${rawSearch}%,customer_name.ilike.%${rawSearch}%,outward_article_no.ilike.%${rawSearch}%,reply_article_no.ilike.%${rawSearch}%,article_no.ilike.%${rawSearch}%`
-      );
+      // Restrict search input to plain account/barcode characters so PostgREST's
+      // filter grammar cannot be broken by quotes, commas, or parentheses.
+      const safeSearch = rawSearch.replace(/[^a-zA-Z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (safeSearch) {
+        query = query.or(
+          `account_no.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,outward_article_no.ilike.%${safeSearch}%,reply_article_no.ilike.%${safeSearch}%,article_no.ilike.%${safeSearch}%`
+        );
+      }
     }
 
     // 3. Office filter
@@ -26915,29 +26954,37 @@ function getOfficeNameByOfficeId(officeId) {
   return match ? String(match.office_name || '').trim() : '';
 }
 
+let _loadOfficeMasterConfigPromise = null;
 async function loadOfficeMasterConfig() {
-  const allRows = [];
-  const pageSize = 1000;
-  let from = 0;
-  while (true) {
-    const { data, error } = await supabaseClient
-      .from('officemaster')
-      .select('*')
-      .order('office_name', { ascending: true })
-      .range(from, from + pageSize - 1);
-    if (error) throw error;
-    const batch = data || [];
-    allRows.push(...batch);
-    if (batch.length < pageSize) break;
-    from += pageSize;
-  }
-  officeMasterRecords = allRows.map(row => ({
-    ...row,
-    office_name: String(row.office_name || '').trim(),
-    office_id: row.office_id ? String(row.office_id).trim() : '',
-    ddo_code_elekha: row.ddo_code_elekha ? String(row.ddo_code_elekha).trim() : '',
-  }));
-  return officeMasterRecords;
+  if (_loadOfficeMasterConfigPromise) return _loadOfficeMasterConfigPromise;
+  _loadOfficeMasterConfigPromise = (async () => {
+    const allRows = [];
+    const pageSize = 1000;
+    const maxPages = 50;
+    let from = 0;
+    for (let page = 0; page < maxPages; page++) {
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('*')
+        .order('office_name', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      const batch = Array.isArray(data) ? data : [];
+      allRows.push(...batch);
+      if (batch.length < pageSize) break;
+      from += pageSize;
+    }
+    officeMasterRecords = allRows.map(row => ({
+      ...row,
+      office_name: String(row.office_name || '').trim(),
+      office_id: row.office_id ? String(row.office_id).trim() : '',
+      ddo_code_elekha: row.ddo_code_elekha ? String(row.ddo_code_elekha).trim() : '',
+    }));
+    return officeMasterRecords;
+  })().finally(() => {
+    _loadOfficeMasterConfigPromise = null;
+  });
+  return _loadOfficeMasterConfigPromise;
 }
 
 let mdmFilteredOfficesCache = [];
@@ -36691,8 +36738,9 @@ if (typeof loadCentVfnSchemeBreakdown === 'function') {
 if (typeof loadCentVfnData === 'function') {
   const _origLoadV19 = loadCentVfnData;
   loadCentVfnData = async function() {
-    const off = String($('vfnFilterOffice')?.value || '').trim();
-    const res = await runWithCentVfnOfficeScope(off, _origLoadV19, this, arguments);
+    // The existing v16 loader already applies the selected office and allowed
+    // office scope. Avoid wrapping it a second time with another .in() filter.
+    const res = await _origLoadV19.apply(this, arguments);
     if (typeof loadCentVfnDatewiseReport === 'function') loadCentVfnDatewiseReport();
     if (typeof loadCentVfnSchemeBreakdown === 'function') loadCentVfnSchemeBreakdown();
     return res;
@@ -36848,6 +36896,284 @@ function loadMdmQuickFindIntoForm(idx) {
   if (cancelBtn) cancelBtn.classList.remove('hidden');
   const form = document.getElementById('officeMasterForm');
   if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+
+
+// =========================================================================
+// SB-46 3/3 SPLIT A4 PAGE GENERATOR (PRESERVES EXISTING PATTERN)
+// Zone 1/3: Header + Customer Address + Subject (No Article Details)
+// Zone 2/3: Account/Balance Table + Intimation Body + Signature
+// Zone 3/3: Reply / Acknowledgement Form (No Article Details)
+// =========================================================================
+function buildSb46Split33PageHtml(opts) {
+  const {
+    headerHtml,
+    referenceNo,
+    noticeDateFormatted,
+    depositorNames,
+    address,
+    mobileNo,
+    accountNo,
+    scheme,
+    balanceFormatted,
+    lastTxnDate,
+    senderDesignation,
+    senderDivision,
+    senderAddress,
+    sigHtml,
+    officeName
+  } = opts;
+
+  return `
+    <div class="page-sheet page-split-3-3">
+      <div class="zone-1-3">
+        ${headerHtml}
+        <div class="ref-bar" style="margin-top:4px;font-size:10.5px;">
+          <div><b>Ref. No: ${referenceNo}</b></div>
+          <div><b>Date: ${noticeDateFormatted}</b></div>
+        </div>
+        <div class="to-address" style="margin-top:4px;font-size:11px;line-height:1.35;">
+          <b>To:</b> <b>${depositorNames}</b><br>
+          ${address || 'Address on record'}${mobileNo ? ` &nbsp;|&nbsp; <b>Contact:</b> ${mobileNo}` : ''}
+        </div>
+        <div style="margin-top:4px;font-size:11px;font-weight:bold;">
+          Sub: Intimation to the depositor of the balance at credit of the account and acknowledgement (SB-46).
+        </div>
+      </div>
+
+      <div class="zone-2-3">
+        <p style="font-size:10.5px;margin:0 0 4px 0;">
+          Sir/Madam, Please verify the balance at credit in your account as per the details below and return the acknowledgement slip in the lower 1/3rd section.
+        </p>
+        <table class="sb46-table" style="width:100%;border-collapse:collapse;font-size:10.5px;">
+          <thead>
+            <tr>
+              <th style="border:1px solid #333;padding:3px;">Office</th>
+              <th style="border:1px solid #333;padding:3px;">Account No</th>
+              <th style="border:1px solid #333;padding:3px;">Scheme</th>
+              <th style="border:1px solid #333;padding:3px;text-align:right;">Balance (₹)</th>
+              <th style="border:1px solid #333;padding:3px;">Last Txn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="border:1px solid #333;padding:3px;">${officeName || '-'}</td>
+              <td style="border:1px solid #333;padding:3px;font-family:Consolas,monospace;">${accountNo || '-'}</td>
+              <td style="border:1px solid #333;padding:3px;">${scheme || '-'}</td>
+              <td style="border:1px solid #333;padding:3px;text-align:right;font-weight:bold;">${balanceFormatted}</td>
+              <td style="border:1px solid #333;padding:3px;">${lastTxnDate || '-'}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;font-size:10.5px;">
+          <div><b>Office:</b> ${officeName || '-'}<br>${senderDivision || ''}, ${senderAddress || ''}</div>
+          <div style="text-align:center;min-width:190px;">
+            ${sigHtml}
+            <div style="font-weight:bold;margin-top:2px;">${senderDesignation || 'Authorized Signatory'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="zone-3-3" style="font-size:10.5px;line-height:1.35;">
+        <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">REPLY / ACKNOWLEDGEMENT FORM (SB-46)</div>
+        <div>I confirm that the balance of <b>₹${balanceFormatted}</b> in Account No. <span style="font-family:Consolas,monospace;"><b>${accountNo || '-'}</b></span> (${scheme || '-'}) as on <b>${lastTxnDate || '-'}</b> is correct / incorrect (strike out whichever is inapplicable).</div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px;">
+          <div>Date: _______________</div>
+          <div>Signature of Depositor(s): _______________________</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Non-destructive hook for executeSb46Print when sb46LayoutStyle === 'split_3_3'
+// Keeps the EXACT pre-designed SB-46 intimation slip and reply/ack form wordings & structure,
+// only applying an imaginary 3/3 A4 split (3 equal bands with dashed cut guides & compact fit)
+// plus controls to print a single 1/3 part alone.
+if (typeof executeSb46Print === 'function' && !window._sb46Split33Hooked) {
+  window._sb46Split33Hooked = true;
+  const _origExecSb46 = executeSb46Print;
+
+  function applySplit33ToDoc(doc, zoneMode = 'all') {
+    const styleEl = doc.createElement('style');
+    styleEl.id = 'sb46Split33Style';
+    styleEl.textContent = `
+      @page { size: A4 portrait; margin: 0; }
+      .split33-toolbar { background:#fef3c7; border-bottom:1px solid #f59e0b; padding:6px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:11px; font-weight:700; color:#78350f; }
+      .split33-toolbar select { padding:3px 8px; border-radius:4px; border:1px solid #d97706; background:#fff; color:#1e293b; font-weight:700; }
+      .page-sheet.page-notice.split-3-3 { width:210mm; height:297mm; max-height:297mm; padding:0 !important; display:grid !important; grid-template-rows:99mm 99mm 99mm; gap:0; overflow:hidden !important; position:relative; }
+      .split33-zone { box-sizing:border-box; min-height:0; height:99mm; padding:4mm 10mm; overflow:hidden; font-family:Arial,sans-serif; color:#000; }
+      .split33-zone-1, .split33-zone-2 { border-bottom:1.5px dashed #64748b; }
+      .split33-zone .header-banner { margin-bottom:3px !important; padding-bottom:2px !important; }
+      .split33-zone .header-logo-block img { height:44px !important; width:60px !important; }
+      .split33-zone .ref-bar, .split33-zone .to-address, .split33-zone .subject-line, .split33-zone .body-content, .split33-zone .sign-block { font-size:9.5px !important; line-height:1.25 !important; margin-top:2px !important; margin-bottom:2px !important; }
+      .split33-zone .data-table th, .split33-zone .data-table td { padding:2px 5px !important; font-size:9.5px !important; }
+      .split33-zone .reply-slip { height:100%; padding:4px 8px !important; font-size:9px !important; line-height:1.2 !important; overflow:hidden !important; }
+      .split33-zone .reply-slip div, .split33-zone .reply-slip p { font-size:9px !important; line-height:1.2 !important; margin-top:2px !important; margin-bottom:2px !important; }
+      body[data-split-zone="zone1"] .page-sheet.page-notice.split-3-3,
+      body[data-split-zone="zone2"] .page-sheet.page-notice.split-3-3,
+      body[data-split-zone="zone3"] .page-sheet.page-notice.split-3-3 { grid-template-rows:297mm; }
+      body[data-split-zone="zone1"] .split33-zone:not(.split33-zone-1),
+      body[data-split-zone="zone2"] .split33-zone:not(.split33-zone-2),
+      body[data-split-zone="zone3"] .split33-zone:not(.split33-zone-3) { display:none !important; }
+      body[data-split-zone="zone1"] .split33-zone-1,
+      body[data-split-zone="zone2"] .split33-zone-2,
+      body[data-split-zone="zone3"] .split33-zone-3 { height:297mm; border:0; padding:12mm; }
+      @media print { .split33-toolbar { display:none !important; } }
+    `;
+    doc.head.appendChild(styleEl);
+
+    const sheets = [...doc.querySelectorAll('.page-sheet.page-notice')];
+    sheets.forEach(sheet => {
+      const top = sheet.querySelector('.notice-top-container');
+      const bottom = sheet.querySelector('.notice-bottom-container');
+      if (!top || !bottom) return;
+
+      const zone1 = doc.createElement('div');
+      zone1.className = 'split33-zone split33-zone-1';
+      const zone2 = doc.createElement('div');
+      zone2.className = 'split33-zone split33-zone-2';
+      const zone3 = doc.createElement('div');
+      zone3.className = 'split33-zone split33-zone-3';
+
+      const addressAndSubject = new Set([
+        top.querySelector('.header-banner'),
+        ...top.querySelectorAll('.ref-bar'),
+        top.querySelector('.to-address'),
+        top.querySelector('.subject-line')
+      ].filter(Boolean));
+      [...top.children].forEach(child => {
+        (addressAndSubject.has(child) ? zone1 : zone2).appendChild(child);
+      });
+
+      const replySlip = bottom.querySelector('.reply-slip');
+      if (replySlip) zone3.appendChild(replySlip);
+      sheet.replaceChildren(zone1, zone2, zone3);
+      bottom.remove();
+      sheet.classList.add('split-3-3');
+    });
+
+    if (doc.body && !doc.querySelector('.split33-toolbar')) {
+      const bar = doc.createElement('div');
+      bar.className = 'split33-toolbar no-print';
+      bar.innerHTML = `
+        <span>3/3 Split A4:</span>
+        <label>Print Part:
+          <select id="split33ZoneSelect">
+            <option value="all" ${zoneMode === 'all' ? 'selected' : ''}>Full 3/3 page</option>
+            <option value="zone1" ${zoneMode === 'zone1' ? 'selected' : ''}>Part 1/3: Header, address &amp; subject</option>
+            <option value="zone2" ${zoneMode === 'zone2' ? 'selected' : ''}>Part 2/3: Balance, body &amp; signature</option>
+            <option value="zone3" ${zoneMode === 'zone3' ? 'selected' : ''}>Part 3/3: Reply form</option>
+          </select>
+        </label>
+      `;
+      const nav = [...doc.querySelectorAll('.no-print')].find(el => !el.closest('.page-sheet'));
+      if (nav?.parentNode) nav.insertAdjacentElement('afterend', bar);
+      else doc.body.prepend(bar);
+      const sel = bar.querySelector('#split33ZoneSelect');
+      if (sel) {
+        doc.body.setAttribute('data-split-zone', sel.value);
+        sel.addEventListener('change', () => doc.body.setAttribute('data-split-zone', sel.value));
+      }
+    }
+  }
+
+  executeSb46Print = async function() {
+    const layoutStyle = document.getElementById('sb46LayoutStyle')?.value || 'standard';
+    if (layoutStyle !== 'split_3_3') {
+      return _origExecSb46.apply(this, arguments);
+    }
+    const origOpen = window.open;
+    let capturedHtml = '';
+    window.open = function() {
+      const docChunks = [];
+      return {
+        document: {
+          open() { docChunks.length = 0; },
+          write(chunk) { docChunks.push(chunk); },
+          writeln(chunk) { docChunks.push(String(chunk ?? '') + '\n'); },
+          close() { capturedHtml = docChunks.join(''); },
+          getElementById() { return null; },
+          querySelector() { return null; },
+          querySelectorAll() { return []; }
+        },
+        focus() {},
+        print() {}
+      };
+    };
+    try {
+      await _origExecSb46.apply(this, arguments);
+    } finally {
+      window.open = origOpen;
+    }
+    if (!capturedHtml) {
+      alert('No SB-46 HTML was captured for 3/3 Split layout. Please check your filters and try again.');
+      return;
+    }
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(capturedHtml, 'text/html');
+    const sheets = [...doc.querySelectorAll('.page-sheet.page-notice')];
+    if (!sheets.length) {
+      const fallbackWin = origOpen('', '_blank', 'width=950,height=850');
+      if (fallbackWin && fallbackWin.document) {
+        fallbackWin.document.open();
+        fallbackWin.document.write(capturedHtml);
+        fallbackWin.document.close();
+        fallbackWin.focus();
+      } else {
+        alert('Could not locate SB-46 notice pages for 3/3 Split layout.');
+      }
+      return;
+    }
+
+    applySplit33ToDoc(doc, 'all');
+    const finalHtml = '<!DOCTYPE html>' + doc.documentElement.outerHTML;
+
+    let openedPopup = false;
+    try {
+      const w = origOpen('', '_blank', 'width=950,height=850');
+      if (w && w.document) {
+        w.document.open();
+        w.document.write(finalHtml);
+        w.document.close();
+        w.focus();
+        openedPopup = true;
+        setTimeout(() => { try { w.print(); } catch (_) {} }, 250);
+      }
+    } catch (_) {
+      openedPopup = false;
+    }
+    if (!openedPopup) {
+      let modal = document.getElementById('sb46Split33FallbackModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'sb46Split33FallbackModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:12px;width:92vw;max-width:980px;height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.4);">
+            <div style="padding:10px 14px;background:#8a0c21;color:#fff;display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:13px;">
+              <span>SB-46 3/3 Split A4 Print Preview (Original Layout Preserved)</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="sb46Split33PrintBtn" style="background:#f8b133;color:#6e081a;border:none;padding:4px 10px;border-radius:6px;font-weight:bold;cursor:pointer;">Print</button>
+                <button type="button" id="sb46Split33CloseBtn" style="background:#fff;color:#0f172a;border:none;padding:4px 10px;border-radius:6px;font-weight:bold;cursor:pointer;">Close</button>
+              </div>
+            </div>
+            <iframe id="sb46Split33Frame" style="flex:1;width:100%;border:none;background:#f1f5f9;"></iframe>
+          </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('#sb46Split33CloseBtn').onclick = () => { modal.style.display = 'none'; };
+        modal.querySelector('#sb46Split33PrintBtn').onclick = () => {
+          const frame = modal.querySelector('#sb46Split33Frame');
+          if (frame && frame.contentWindow) { frame.contentWindow.focus(); frame.contentWindow.print(); }
+        };
+      }
+      const frame = modal.querySelector('#sb46Split33Frame');
+      frame.srcdoc = finalHtml;
+      modal.style.display = 'flex';
+    }
+  };
 }
 
 </script>
