@@ -4495,6 +4495,7 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
         <details class="mt-1 text-[10px] text-amber-900">
           <summary class="font-bold cursor-pointer">One-time database migration for customer CIF fields</summary>
           <pre class="mt-1 whitespace-pre-wrap break-words rounded bg-amber-50 border border-amber-200 p-2">alter table public.cent_percent_verification
+  add column if not exists office_id text,
   add column if not exists cust1_cif_id text,
   add column if not exists cust2_name text,
   add column if not exists cust2_cif_id text,
@@ -15914,9 +15915,7 @@ async function loadCentVfnData(page = 1) {
 
     // 2. Server-side text search across account number, customer name, and barcodes
     if (rawSearch) {
-      // Restrict search input to plain account/barcode characters so PostgREST's
-      // filter grammar cannot be broken by quotes, commas, or parentheses.
-      const safeSearch = rawSearch.replace(/[^a-zA-Z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim();
+      const safeSearch = rawSearch.replace(/[,()]/g, ' ').replace(/%/g, '').trim();
       if (safeSearch) {
         query = query.or(
           `account_no.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,outward_article_no.ilike.%${safeSearch}%,reply_article_no.ilike.%${safeSearch}%,article_no.ilike.%${safeSearch}%`
@@ -17151,7 +17150,7 @@ async function loadCentVfnKpiScorecards() {
         .from('cent_percent_verification')
         .select('status');
 
-      if (office) query = query.eq('office_name', office);
+      query = applyCentVfnOfficeFilterToQuery(query, resolvedPinOffice);
       if (scheme) query = query.eq('scheme', scheme);
 
       const { data: rows, error: qErr } = await query;
@@ -18639,7 +18638,8 @@ async function loadSb46PincodeOptions(forceRefresh = false) {
   list.innerHTML = '<p class="text-[10px] text-slate-500">Loading pincodes from customer addresses...</p>';
   try {
     let countQuery = supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true }).in('status', ['imported', 'printed']);
-    if (office) countQuery = countQuery.eq('office_name', office);
+    const resolvedPinOffice = office ? await resolveOfficeFilterForCentVfn(office) : { mode: 'none' };
+    countQuery = applyCentVfnOfficeFilterToQuery(countQuery, resolvedPinOffice);
     if (scheme && scheme !== 'ALL') countQuery = countQuery.eq('scheme', scheme);
     const { count, error: countError } = await countQuery;
     if (countError) throw countError;
@@ -18702,8 +18702,14 @@ async function updateSb46EligibleCount() {
       const fromSl = parseInt($('sb46SchemeFromSl')?.value, 10);
       const toSl = parseInt($('sb46SchemeToSl')?.value, 10);
       const printStatus = $('sb46SchemePrintStatus')?.value || 'all';
+      const resolvedSchemeOffice = office ? await resolveOfficeFilterForCentVfn(office) : { mode: 'none' };
+      const schemeAliases = new Set((resolvedSchemeOffice.aliases || []).map(a => String(a).toLowerCase().trim()));
+      const schemeNorm = normalizeCentVfnOfficeKey(office);
       let records = sb46PincodeRecords.filter(record =>
-        (!office || record.office_name === office) &&
+        (!office ||
+          (resolvedSchemeOffice.office_id && String(record.office_id || '').trim() === String(resolvedSchemeOffice.office_id).trim()) ||
+          schemeAliases.has(String(record.office_name || '').toLowerCase().trim()) ||
+          (schemeNorm && normalizeCentVfnOfficeKey(record.office_name) === schemeNorm)) &&
         (!scheme || scheme === 'ALL' || record.scheme === scheme) &&
         (!Number.isFinite(fromSl) || Number(record.sl_no) >= fromSl) &&
         (!Number.isFinite(toSl) || Number(record.sl_no) <= toSl) &&
@@ -18719,8 +18725,9 @@ async function updateSb46EligibleCount() {
       return;
     }
 
+    const resolvedOffice = office ? await resolveOfficeFilterForCentVfn(office) : { mode: 'none' };
     let query = supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true });
-    if (office) query = query.eq('office_name', office);
+    query = applyCentVfnOfficeFilterToQuery(query, resolvedOffice);
     if (mode === 'individual') {
       const accountNo = ($('sb46TargetAccNo')?.value || '').trim().replace(/[^0-9]/g, '');
       if (!accountNo) {
@@ -18735,8 +18742,24 @@ async function updateSb46EligibleCount() {
       query = query.gte('sl_no', fromSl).lte('sl_no', toSl);
       if (scheme && scheme !== 'ALL') query = query.eq('scheme', scheme);
     }
-    const { count, error } = await query;
+    let { count, error } = await query;
     if (error) throw error;
+    if ((count || 0) === 0 && office && mode !== 'individual') {
+      const firstToken = normalizeCentVfnOfficeKey(office).split(' ')[0];
+      if (firstToken && firstToken.length >= 3) {
+        let fbQuery = supabaseClient
+          .from('cent_percent_verification')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['imported', 'printed'])
+          .ilike('office_name', `%${firstToken}%`);
+        const fromSl = parseInt($('sb46FromSl')?.value, 10) || 1;
+        const toSl = parseInt($('sb46ToSl')?.value, 10) || 999999;
+        fbQuery = fbQuery.gte('sl_no', fromSl).lte('sl_no', toSl);
+        if (scheme && scheme !== 'ALL') fbQuery = fbQuery.eq('scheme', scheme);
+        const fbRes = await fbQuery;
+        if (!fbRes.error && (fbRes.count || 0) > 0) count = fbRes.count;
+      }
+    }
     if (requestId === sb46CountRequestId) countEl.innerText = `Matching eligible accounts: ${(count || 0).toLocaleString('en-IN')}`;
   } catch (error) {
     if (requestId === sb46CountRequestId) countEl.innerText = `Could not load account count: ${error.message}`;
@@ -19000,6 +19023,124 @@ async function handlePrintConfirmationResponse(confirmed) {
   }
 }
 window.handlePrintConfirmationResponse = handlePrintConfirmationResponse;
+
+
+// =========================================================================
+// OFFICE_ID RESOLUTION & MISQUOTE-SAFE MATCHING FOR CENT_PERCENT_VERIFICATION
+// =========================================================================
+function normalizeCentVfnOfficeKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, ' ')
+    .replace(/(ho|h\.o|so|s\.o|bo|b\.o|po|p\.o|hpo|sdo|sub\s*office|head\s*office|branch\s*office)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildCentVfnOfficeLookupMaps() {
+  const byNameExact = new Map();
+  const byNameNorm = new Map();
+  const byId = new Map();
+  const masterRows = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  for (const row of masterRows) {
+    const oid = String(row.office_id || '').trim();
+    const oname = String(row.office_name || '').trim();
+    if (oid) byId.set(oid, row);
+    if (oname) {
+      byNameExact.set(oname.toLowerCase(), row);
+      const norm = normalizeCentVfnOfficeKey(oname);
+      if (norm && !byNameNorm.has(norm)) byNameNorm.set(norm, row);
+    }
+  }
+  const cachedVfn = Array.isArray(window.cachedCentVfnRecords) ? window.cachedCentVfnRecords : [];
+  for (const r of cachedVfn) {
+    const oid = String(r.office_id || '').trim();
+    const oname = String(r.office_name || '').trim();
+    if (oid && oname && !byNameExact.has(oname.toLowerCase())) {
+      byNameExact.set(oname.toLowerCase(), { office_id: oid, office_name: oname });
+    }
+  }
+  return { byNameExact, byNameNorm, byId };
+}
+
+function resolveCentVfnOfficeMapping(officeName, explicitOfficeId = '') {
+  const maps = buildCentVfnOfficeLookupMaps();
+  const cleanId = String(explicitOfficeId || '').trim();
+  if (cleanId && maps.byId.has(cleanId)) {
+    const m = maps.byId.get(cleanId);
+    return { office_id: cleanId, office_name: m.office_name || String(officeName || '').trim() };
+  }
+  const cleanName = String(officeName || '').trim();
+  const lower = cleanName.toLowerCase();
+  if (lower && maps.byNameExact.has(lower)) {
+    const m = maps.byNameExact.get(lower);
+    return { office_id: String(m.office_id || cleanId || '').trim(), office_name: m.office_name || cleanName };
+  }
+  const norm = normalizeCentVfnOfficeKey(cleanName);
+  if (norm && maps.byNameNorm.has(norm)) {
+    const m = maps.byNameNorm.get(norm);
+    return { office_id: String(m.office_id || cleanId || '').trim(), office_name: m.office_name || cleanName };
+  }
+  return { office_id: cleanId, office_name: cleanName };
+}
+
+async function resolveOfficeFilterForCentVfn(selectedOfficeValue) {
+  const raw = String(selectedOfficeValue || '').trim();
+  if (!raw) return { mode: 'none', office_id: '', office_name: '', aliases: [] };
+  const mapped = resolveCentVfnOfficeMapping(raw);
+  const aliases = new Set([raw]);
+  if (mapped.office_name) aliases.add(mapped.office_name);
+  const oid = mapped.office_id;
+
+  // Also check DB officemaster & cent_percent_verification for any matching office_id / aliases
+  try {
+    if (oid && typeof supabaseClient !== 'undefined' && supabaseClient) {
+      const { data: vfnRows } = await supabaseClient
+        .from('cent_percent_verification')
+        .select('office_id, office_name')
+        .eq('office_id', oid)
+        .limit(200);
+      (vfnRows || []).forEach(r => { if (r.office_name) aliases.add(String(r.office_name).trim()); });
+      return { mode: 'office_id', office_id: oid, office_name: mapped.office_name || raw, aliases: [...aliases] };
+    }
+    const norm = normalizeCentVfnOfficeKey(raw);
+    if (norm && typeof supabaseClient !== 'undefined' && supabaseClient) {
+      const { data: masterMatches } = await supabaseClient
+        .from('officemaster')
+        .select('office_id, office_name')
+        .ilike('office_name', `%${norm.split(' ')[0]}%`)
+        .limit(50);
+      const foundId = (masterMatches || []).find(m => normalizeCentVfnOfficeKey(m.office_name) === norm && m.office_id)?.office_id || '';
+      if (foundId) {
+        return { mode: 'office_id', office_id: String(foundId).trim(), office_name: raw, aliases: [...aliases] };
+      }
+    }
+  } catch (_) {}
+
+  return { mode: 'office_name', office_id: oid, office_name: mapped.office_name || raw, aliases: [...aliases] };
+}
+
+function applyCentVfnOfficeFilterToQuery(query, resolved) {
+  if (!query || !resolved || resolved.mode === 'none') return query;
+  const aliases = Array.isArray(resolved.aliases) ? resolved.aliases.map(a => String(a).trim()).filter(Boolean) : [];
+  if (resolved.office_name && !aliases.includes(resolved.office_name)) aliases.push(resolved.office_name);
+  // PostgREST .or() fails if any value contains commas/parentheses/colons; strip those and quote safely
+  const safeAliases = aliases.map(a => a.replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const quoted = safeAliases.map(a => `"${a.replace(/"/g, '')}"`).join(',');
+
+  if (resolved.mode === 'office_id' && resolved.office_id) {
+    const safeOid = String(resolved.office_id).replace(/[(),]/g, '').trim();
+    if (quoted && safeOid) {
+      return query.or(`office_id.eq.${safeOid},office_name.in.(${quoted})`);
+    }
+    if (safeOid) return query.eq('office_id', safeOid);
+  }
+  if (safeAliases.length > 1) {
+    return query.in('office_name', safeAliases);
+  }
+  const single = safeAliases[0] || String(resolved.office_name || '').trim();
+  return single ? query.ilike('office_name', single) : query;
+}
 
 function renderSb46PrintWindow(accounts) {
   const printWindow = window.open('', '_blank', 'width=950,height=850');
@@ -28800,7 +28941,7 @@ function handleSb46OfficePincodeInput(el) {
   }
 }
 
-// Accurate eligible count using exact DB count (no 1,000-row cap / no reply_received exclusion mismatch)
+// Accurate eligible count using exact DB count + office_id/alias misquote-safe fallback
 updateSb46EligibleCount = async function() {
   const countEl = $('sb46EligibleCount');
   if (!countEl) return;
@@ -28811,8 +28952,16 @@ updateSb46EligibleCount = async function() {
 
   countEl.innerText = 'Matching eligible accounts: checking…';
   try {
+    const resolvedOffice = office && typeof resolveOfficeFilterForCentVfn === 'function'
+      ? await resolveOfficeFilterForCentVfn(office)
+      : { mode: office ? 'office_name' : 'none', office_name: office, aliases: office ? [office] : [] };
+
     let q = supabaseClient.from('cent_percent_verification').select('id', { count: 'exact', head: true });
-    if (office) q = q.eq('office_name', office);
+    if (office) {
+      q = typeof applyCentVfnOfficeFilterToQuery === 'function'
+        ? applyCentVfnOfficeFilterToQuery(q, resolvedOffice)
+        : q.eq('office_name', office);
+    }
     if (mode === 'range') {
       const fromSl = parseInt($('sb46FromSl')?.value, 10) || 1;
       const toSl = parseInt($('sb46ToSl')?.value, 10) || 999999;
@@ -28824,15 +28973,42 @@ updateSb46EligibleCount = async function() {
       if (Number.isFinite(fromSl)) q = q.gte('sl_no', fromSl);
       if (Number.isFinite(toSl)) q = q.lte('sl_no', toSl);
     } else if (mode === 'individual') {
-      const acc = ($('sb46TargetAccNo')?.value || '').trim();
+      const acc = ($('sb46TargetAccNo')?.value || '').trim().replace(/[^0-9]/g, '');
       if (!acc) {
         if (reqId === sb46CountRequestId) countEl.innerText = 'Matching eligible accounts: 0 (enter account no)';
         return;
       }
       q = q.eq('account_no', acc);
     }
-    const { count, error } = await q;
+    let { count, error } = await q;
     if (error) throw error;
+
+    // Fallback for misquoted office_name when office_id is not yet populated on rows
+    if ((count || 0) === 0 && office && mode !== 'individual') {
+      const firstToken = (typeof normalizeCentVfnOfficeKey === 'function'
+        ? normalizeCentVfnOfficeKey(office).split(' ')[0]
+        : office.split(/\s+/)[0]) || '';
+      if (firstToken.length >= 3) {
+        let fb = supabaseClient
+          .from('cent_percent_verification')
+          .select('id', { count: 'exact', head: true })
+          .ilike('office_name', `%${firstToken}%`);
+        if (mode === 'range') {
+          const fromSl = parseInt($('sb46FromSl')?.value, 10) || 1;
+          const toSl = parseInt($('sb46ToSl')?.value, 10) || 999999;
+          fb = fb.gte('sl_no', fromSl).lte('sl_no', toSl);
+        } else if (mode === 'scheme') {
+          if (scheme && scheme !== 'ALL') fb = fb.eq('scheme', scheme);
+          const fromSl = parseInt($('sb46SchemeFromSl')?.value, 10);
+          const toSl = parseInt($('sb46SchemeToSl')?.value, 10);
+          if (Number.isFinite(fromSl)) fb = fb.gte('sl_no', fromSl);
+          if (Number.isFinite(toSl)) fb = fb.lte('sl_no', toSl);
+        }
+        const fbRes = await fb;
+        if (!fbRes.error && (fbRes.count || 0) > 0) count = fbRes.count;
+      }
+    }
+
     if (reqId === sb46CountRequestId) {
       countEl.innerText = `Matching eligible accounts: ${(count || 0).toLocaleString('en-IN')}`;
     }
@@ -36738,9 +36914,8 @@ if (typeof loadCentVfnSchemeBreakdown === 'function') {
 if (typeof loadCentVfnData === 'function') {
   const _origLoadV19 = loadCentVfnData;
   loadCentVfnData = async function() {
-    // The existing v16 loader already applies the selected office and allowed
-    // office scope. Avoid wrapping it a second time with another .in() filter.
-    const res = await _origLoadV19.apply(this, arguments);
+    const off = String($('vfnFilterOffice')?.value || '').trim();
+    const res = await runWithCentVfnOfficeScope(off, _origLoadV19, this, arguments);
     if (typeof loadCentVfnDatewiseReport === 'function') loadCentVfnDatewiseReport();
     if (typeof loadCentVfnSchemeBreakdown === 'function') loadCentVfnSchemeBreakdown();
     return res;
@@ -37000,81 +37175,153 @@ if (typeof executeSb46Print === 'function' && !window._sb46Split33Hooked) {
     styleEl.id = 'sb46Split33Style';
     styleEl.textContent = `
       @page { size: A4 portrait; margin: 0; }
-      .split33-toolbar { background:#fef3c7; border-bottom:1px solid #f59e0b; padding:6px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:11px; font-weight:700; color:#78350f; }
-      .split33-toolbar select { padding:3px 8px; border-radius:4px; border:1px solid #d97706; background:#fff; color:#1e293b; font-weight:700; }
-      .page-sheet.page-notice.split-3-3 { width:210mm; height:297mm; max-height:297mm; padding:0 !important; display:grid !important; grid-template-rows:99mm 99mm 99mm; gap:0; overflow:hidden !important; position:relative; }
-      .split33-zone { box-sizing:border-box; min-height:0; height:99mm; padding:4mm 10mm; overflow:hidden; font-family:Arial,sans-serif; color:#000; }
-      .split33-zone-1, .split33-zone-2 { border-bottom:1.5px dashed #64748b; }
-      .split33-zone .header-banner { margin-bottom:3px !important; padding-bottom:2px !important; }
-      .split33-zone .header-logo-block img { height:44px !important; width:60px !important; }
-      .split33-zone .ref-bar, .split33-zone .to-address, .split33-zone .subject-line, .split33-zone .body-content, .split33-zone .sign-block { font-size:9.5px !important; line-height:1.25 !important; margin-top:2px !important; margin-bottom:2px !important; }
-      .split33-zone .data-table th, .split33-zone .data-table td { padding:2px 5px !important; font-size:9.5px !important; }
-      .split33-zone .reply-slip { height:100%; padding:4px 8px !important; font-size:9px !important; line-height:1.2 !important; overflow:hidden !important; }
-      .split33-zone .reply-slip div, .split33-zone .reply-slip p { font-size:9px !important; line-height:1.2 !important; margin-top:2px !important; margin-bottom:2px !important; }
-      body[data-split-zone="zone1"] .page-sheet.page-notice.split-3-3,
-      body[data-split-zone="zone2"] .page-sheet.page-notice.split-3-3,
-      body[data-split-zone="zone3"] .page-sheet.page-notice.split-3-3 { grid-template-rows:297mm; }
-      body[data-split-zone="zone1"] .split33-zone:not(.split33-zone-1),
-      body[data-split-zone="zone2"] .split33-zone:not(.split33-zone-2),
-      body[data-split-zone="zone3"] .split33-zone:not(.split33-zone-3) { display:none !important; }
-      body[data-split-zone="zone1"] .split33-zone-1,
-      body[data-split-zone="zone2"] .split33-zone-2,
-      body[data-split-zone="zone3"] .split33-zone-3 { height:297mm; border:0; padding:12mm; }
-      @media print { .split33-toolbar { display:none !important; } }
+      .split33-toolbar {
+        background: #fef3c7;
+        border-bottom: 1px solid #f59e0b;
+        padding: 6px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: #78350f;
+      }
+      .split33-toolbar select {
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid #d97706;
+        background: #fff;
+        color: #1e293b;
+        font-weight: 700;
+      }
+      .page-sheet.page-notice.split-3-3 {
+        width: 210mm;
+        height: 297mm;
+        max-height: 297mm;
+        padding: 6mm 10mm !important;
+        display: grid !important;
+        grid-template-rows: 99mm 99mm 99mm !important;
+        gap: 0 !important;
+        overflow: hidden !important;
+        position: relative;
+      }
+      .page-sheet.page-notice.split-3-3::before,
+      .page-sheet.page-notice.split-3-3::after {
+        content: '';
+        position: absolute;
+        left: 6mm;
+        right: 6mm;
+        border-top: 1.5px dashed #64748b;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .page-sheet.page-notice.split-3-3::before { top: 99mm; }
+      .page-sheet.page-notice.split-3-3::after { top: 198mm; }
+      .page-sheet.page-notice.split-3-3 .notice-top-container {
+        height: auto !important;
+        max-height: 196mm !important;
+        overflow: hidden !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+      .page-sheet.page-notice.split-3-3 .header-banner {
+        margin-bottom: 3px !important;
+        padding-bottom: 2px !important;
+      }
+      .page-sheet.page-notice.split-3-3 .header-logo-block img {
+        height: 44px !important;
+        width: 60px !important;
+      }
+      .page-sheet.page-notice.split-3-3 .ref-bar,
+      .page-sheet.page-notice.split-3-3 .to-address,
+      .page-sheet.page-notice.split-3-3 .subject-line,
+      .page-sheet.page-notice.split-3-3 .body-content,
+      .page-sheet.page-notice.split-3-3 .sign-block {
+        font-size: 9.5px !important;
+        line-height: 1.25 !important;
+        margin-top: 2px !important;
+        margin-bottom: 2px !important;
+      }
+      .page-sheet.page-notice.split-3-3 .data-table th,
+      .page-sheet.page-notice.split-3-3 .data-table td {
+        padding: 2px 5px !important;
+        font-size: 9.5px !important;
+      }
+      .page-sheet.page-notice.split-3-3 .notice-bottom-container {
+        grid-row: 3 !important;
+        width: 100% !important;
+        height: 97mm !important;
+        max-height: 97mm !important;
+        padding: 2mm 0 0 0 !important;
+        margin: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: flex-start !important;
+      }
+      .page-sheet.page-notice.split-3-3 .reply-slip {
+        height: 100% !important;
+        padding: 4px 8px !important;
+        font-size: 9px !important;
+        line-height: 1.2 !important;
+        overflow: hidden !important;
+      }
+      .page-sheet.page-notice.split-3-3 .reply-slip div,
+      .page-sheet.page-notice.split-3-3 .reply-slip p {
+        font-size: 9px !important;
+        line-height: 1.2 !important;
+        margin-top: 2px !important;
+        margin-bottom: 2px !important;
+      }
+      body[data-split-zone="zone1"] .page-sheet.page-notice.split-3-3 .notice-bottom-container,
+      body[data-split-zone="zone1"] .page-sheet.page-notice.split-3-3 .body-content,
+      body[data-split-zone="zone1"] .page-sheet.page-notice.split-3-3 .sign-block {
+        visibility: hidden;
+      }
+      body[data-split-zone="zone2"] .page-sheet.page-notice.split-3-3 .header-banner,
+      body[data-split-zone="zone2"] .page-sheet.page-notice.split-3-3 .to-address,
+      body[data-split-zone="zone2"] .page-sheet.page-notice.split-3-3 .notice-bottom-container {
+        visibility: hidden;
+      }
+      body[data-split-zone="zone3"] .page-sheet.page-notice.split-3-3 .notice-top-container {
+        visibility: hidden;
+      }
+      @media print {
+        .split33-toolbar { display: none !important; }
+      }
     `;
     doc.head.appendChild(styleEl);
 
     const sheets = [...doc.querySelectorAll('.page-sheet.page-notice')];
-    sheets.forEach(sheet => {
-      const top = sheet.querySelector('.notice-top-container');
-      const bottom = sheet.querySelector('.notice-bottom-container');
-      if (!top || !bottom) return;
-
-      const zone1 = doc.createElement('div');
-      zone1.className = 'split33-zone split33-zone-1';
-      const zone2 = doc.createElement('div');
-      zone2.className = 'split33-zone split33-zone-2';
-      const zone3 = doc.createElement('div');
-      zone3.className = 'split33-zone split33-zone-3';
-
-      const addressAndSubject = new Set([
-        top.querySelector('.header-banner'),
-        ...top.querySelectorAll('.ref-bar'),
-        top.querySelector('.to-address'),
-        top.querySelector('.subject-line')
-      ].filter(Boolean));
-      [...top.children].forEach(child => {
-        (addressAndSubject.has(child) ? zone1 : zone2).appendChild(child);
-      });
-
-      const replySlip = bottom.querySelector('.reply-slip');
-      if (replySlip) zone3.appendChild(replySlip);
-      sheet.replaceChildren(zone1, zone2, zone3);
-      bottom.remove();
-      sheet.classList.add('split-3-3');
-    });
+    sheets.forEach(sheet => sheet.classList.add('split-3-3'));
 
     if (doc.body && !doc.querySelector('.split33-toolbar')) {
       const bar = doc.createElement('div');
       bar.className = 'split33-toolbar no-print';
       bar.innerHTML = `
-        <span>3/3 Split A4:</span>
+        <span>3/3 Split A4 Guide (Original SB-46 Preserved):</span>
         <label>Print Part:
           <select id="split33ZoneSelect">
-            <option value="all" ${zoneMode === 'all' ? 'selected' : ''}>Full 3/3 page</option>
-            <option value="zone1" ${zoneMode === 'zone1' ? 'selected' : ''}>Part 1/3: Header, address &amp; subject</option>
-            <option value="zone2" ${zoneMode === 'zone2' ? 'selected' : ''}>Part 2/3: Balance, body &amp; signature</option>
-            <option value="zone3" ${zoneMode === 'zone3' ? 'selected' : ''}>Part 3/3: Reply form</option>
+            <option value="all" ${zoneMode === 'all' ? 'selected' : ''}>Full 3/3 Page (With Cut Guides)</option>
+            <option value="zone1" ${zoneMode === 'zone1' ? 'selected' : ''}>Part 1/3 Alone (Header &amp; Address)</option>
+            <option value="zone2" ${zoneMode === 'zone2' ? 'selected' : ''}>Part 2/3 Alone (Intimation Slip)</option>
+            <option value="zone3" ${zoneMode === 'zone3' ? 'selected' : ''}>Part 3/3 Alone (Reply / Ack Form)</option>
           </select>
         </label>
       `;
-      const nav = [...doc.querySelectorAll('.no-print')].find(el => !el.closest('.page-sheet'));
-      if (nav?.parentNode) nav.insertAdjacentElement('afterend', bar);
-      else doc.body.prepend(bar);
+      const nav = doc.querySelector('.no-print');
+      if (nav && nav.parentNode) {
+        nav.insertAdjacentElement('afterend', bar);
+      } else {
+        doc.body.prepend(bar);
+      }
       const sel = bar.querySelector('#split33ZoneSelect');
       if (sel) {
         doc.body.setAttribute('data-split-zone', sel.value);
-        sel.addEventListener('change', () => doc.body.setAttribute('data-split-zone', sel.value));
+        sel.addEventListener('change', () => {
+          doc.body.setAttribute('data-split-zone', sel.value);
+        });
       }
     }
   }
@@ -37086,18 +37333,50 @@ if (typeof executeSb46Print === 'function' && !window._sb46Split33Hooked) {
     }
     const origOpen = window.open;
     let capturedHtml = '';
+    let mockDoc = null;
+    const mockNodes = new Map();
+    function makeMockNode(htmlInit = '') {
+      const node = {
+        _html: htmlInit,
+        innerHTML: htmlInit,
+        insertAdjacentHTML(pos, htmlStr) {
+          if (pos === 'beforeend') this._html += String(htmlStr || '');
+          else if (pos === 'afterbegin') this._html = String(htmlStr || '') + this._html;
+          else this._html = String(htmlStr || '');
+          this.innerHTML = this._html;
+        },
+        setAttribute() {},
+        getAttribute() { return null; }
+      };
+      return node;
+    }
     window.open = function() {
       const docChunks = [];
-      return {
-        document: {
-          open() { docChunks.length = 0; },
-          write(chunk) { docChunks.push(chunk); },
-          writeln(chunk) { docChunks.push(String(chunk ?? '') + '\n'); },
-          close() { capturedHtml = docChunks.join(''); },
-          getElementById() { return null; },
-          querySelector() { return null; },
-          querySelectorAll() { return []; }
+      mockNodes.clear();
+      const pagesRoot = makeMockNode('');
+      mockNodes.set('sb46PagesRoot', pagesRoot);
+      mockDoc = {
+        open() { docChunks.length = 0; pagesRoot._html = ''; pagesRoot.innerHTML = ''; },
+        write(chunk) { docChunks.push(String(chunk ?? '')); },
+        writeln(chunk) { docChunks.push(String(chunk ?? '') + '\n'); },
+        close() {
+          const shell = docChunks.join('');
+          const hydrated = pagesRoot._html || '';
+          if (shell.includes('id="sb46PagesRoot"></div>')) {
+            capturedHtml = shell.replace('id="sb46PagesRoot"></div>', `id="sb46PagesRoot">${hydrated}</div>`);
+          } else if (shell.includes('</body>')) {
+            capturedHtml = shell.replace('</body>', `${hydrated}</body>`);
+          } else {
+            capturedHtml = shell + hydrated;
+          }
         },
+        getElementById(id) { return mockNodes.get(id) || null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; }
+      };
+      return {
+        document: mockDoc,
+        closed: false,
         focus() {},
         print() {}
       };
