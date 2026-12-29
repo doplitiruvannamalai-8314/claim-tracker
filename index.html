@@ -3630,6 +3630,9 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
       </button>
       
       <!-- 5. Verification Report & Export Dialog Trigger -->
+      <button type="button" onclick="toggleCentVfnReportsSection()" class="bg-purple-700 hover:bg-purple-800 text-white px-3 py-1.5 rounded font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1 transition">
+        📊 Verification Reports
+      </button>
       <button type="button" onclick="openCentVfnExportModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1 transition">
         📊 Report & Export Modal
       </button>
@@ -4120,6 +4123,141 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
     </div>
   </div>
 
+  <!-- Date-wise & Scheme-wise reports moved to dedicated Reports section below -->
+
+  
+  <!-- FILTER & SEARCH CONTROL BAR (CASCADING PRODUCT GROUP & SCHEME) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 text-xs items-end">
+  <div>
+    <label class="block font-bold text-slate-700 mb-0.5">Search Account / Name</label>
+    <input type="text" id="vfnSearchQuery" oninput="debounceCentVfnSearch()" placeholder="Search accounts, names, barcodes..." class="w-full border border-slate-300 p-1.5 rounded bg-white font-medium outline-none focus:border-postRed-600">
+  </div>
+
+  <div>
+    <label class="block font-bold text-slate-700 mb-0.5">Filter by Office</label>
+    <select id="vfnFilterOffice" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
+      <option value="">-- All Offices --</option>
+    </select>
+  </div>
+
+  <!-- 1. PRODUCT GROUP FILTER -->
+  <div>
+    <label class="block font-bold text-slate-700 mb-0.5">Product Group</label>
+    <select id="vfnFilterProductGroup" onchange="onProductGroupFilterChange(true)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
+      <option value="">-- All Product Groups --</option>
+    </select>
+  </div>
+
+  <!-- 2. SCHEME IDENTIFIER FILTER -->
+  <div>
+    <label class="block font-bold text-slate-700 mb-0.5">Scheme Identifier</label>
+    <select id="vfnFilterScheme" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
+      <option value="">-- All Schemes --</option>
+    </select>
+  </div>
+
+  <!-- 3. STATUS FILTER -->
+  <div>
+    <label class="block font-bold text-slate-700 mb-0.5">Status</label>
+    <select id="vfnFilterStatus" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
+      <option value="">-- All Statuses --</option>
+      <option value="imported">Imported (Notice Pending)</option>
+      <option value="printed">Notice Printed</option>
+      <option value="dispatched">Notice Dispatched</option>
+      <option value="reply_received">Reply Received</option>
+    </select>
+  </div>
+
+  <!-- 4. ACTION BUTTONS: FILTER & RESET -->
+  <div class="flex gap-1.5">
+    <button type="button" onclick="loadCentVfnData(1)" class="flex-1 bg-postRed-600 hover:bg-postRed-700 text-white p-1.5 rounded font-bold text-xs cursor-pointer transition shadow-2xs">
+      🔍 Filter
+    </button>
+    <button type="button" onclick="resetCentVfnFilters()" title="Clear all filters" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold text-xs cursor-pointer transition flex items-center justify-center gap-1">
+      🔄 Reset
+    </button>
+  </div>
+</div>
+
+  <!-- TABLE CONTROLS BAR: EXPORT, PAGE SIZE & PAGINATION -->
+  <div class="flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-2 text-xs">
+    <div class="flex items-center gap-2">
+      <span id="vfnTableRecordCount" class="font-bold text-slate-700">Showing 0 accounts</span>
+      <span class="text-slate-300">|</span>
+      <label class="font-semibold text-slate-600">Rows per page:</label>
+      <select id="vfnPageSizeSelect" onchange="changeVfnPageSize(this.value)" class="border border-slate-300 rounded px-2 py-1 bg-white font-bold text-slate-800 outline-none">
+        <option value="10" selected>10 (Token View)</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+        <option value="500">500</option>
+        <option value="all">Show All</option>
+      </select>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="exportCentVfnToExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded cursor-pointer transition flex items-center gap-1 shadow-2xs">
+        📊 Export Filtered (Excel)
+      </button>
+      <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-0.5 shadow-2xs">
+        <button type="button" id="btnVfnPrevPage" onclick="changeVfnPage(-1)" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed font-bold">
+          ◀ Prev
+        </button>
+        <span id="vfnPageIndicator" class="px-2 font-mono font-bold text-slate-700">Page 1 / 1</span>
+        <button type="button" id="btnVfnNextPage" onclick="changeVfnPage(1)" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed font-bold">
+          Next ▶
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEDICATED CENTVFN VERIFICATION REPORTS SECTION (DATE-WISE & SCHEME-WISE) -->
+  <section id="centVfnReportsSection" class="hidden bg-amber-50/40 border-2 border-purple-300 rounded-2xl p-4 space-y-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-purple-200 pb-2.5">
+      <div>
+        <h4 class="font-extrabold text-sm text-purple-900 uppercase">📊 CentVfn Verification Reports — Date-Wise &amp; Scheme-Wise</h4>
+        <p class="text-[11px] text-slate-600">Select one or more allotted offices. Superadmin/Admin can also filter by Circle &rarr; Region &rarr; Division &rarr; Sub-Division &rarr; HO &rarr; SO &rarr; BO.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="refreshCentVfnReports()" class="bg-purple-700 hover:bg-purple-800 text-white px-3 py-1.5 rounded font-bold text-xs cursor-pointer">🔄 Generate Report</button>
+        <button type="button" onclick="toggleCentVfnReportsSection(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold text-xs cursor-pointer">✕ Hide</button>
+      </div>
+    </div>
+
+    <!-- HIERARCHY-WISE DEPENDENT FILTERS (SUPERADMIN / ADMIN ONLY) -->
+    <div id="vfnReportHierarchyBar" class="hidden bg-white border border-purple-200 rounded-xl p-3 space-y-2 text-xs">
+      <div class="flex items-center justify-between flex-wrap gap-1">
+        <span class="font-bold text-purple-900 uppercase text-[11px]">🏛️ Hierarchy-Wise Dependent Filters (Circle &rarr; Region &rarr; Division &rarr; Sub-Division &rarr; HO &rarr; SO &rarr; BO)</span>
+        <button type="button" onclick="resetVfnReportHierarchyFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2.5 py-0.5 rounded font-bold text-[11px] cursor-pointer">Reset Hierarchy</button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]">
+        <div><label class="block font-bold text-slate-700 mb-0.5">Circle</label><select id="vfnRepCircle" onchange="onVfnReportHierarchyChange('circle')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Circles --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">Region</label><select id="vfnRepRegion" onchange="onVfnReportHierarchyChange('region')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Regions --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">Division</label><select id="vfnRepDivision" onchange="onVfnReportHierarchyChange('division')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Divisions --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">Sub-Division</label><select id="vfnRepSubDivision" onchange="onVfnReportHierarchyChange('subDivision')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All Sub-Divisions --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">HO</label><select id="vfnRepHo" onchange="onVfnReportHierarchyChange('ho')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All HOs --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">SO</label><select id="vfnRepSo" onchange="onVfnReportHierarchyChange('so')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All SOs --</option></select></div>
+        <div><label class="block font-bold text-slate-700 mb-0.5">BO</label><select id="vfnRepBo" onchange="onVfnReportHierarchyChange('bo')" class="w-full border border-slate-300 p-1 rounded bg-white"><option value="">-- All BOs --</option></select></div>
+      </div>
+    </div>
+
+    <!-- MULTI-OFFICE SELECTION FOR ALLOTTED OFFICES -->
+    <div class="bg-white border border-purple-200 rounded-xl p-3 text-xs space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="font-bold text-purple-950">🏢 Allotted Offices (Select 1 or more)</label>
+        <div class="flex items-center gap-2 text-[11px]">
+          <input type="search" id="vfnRepOfficeSearch" oninput="filterVfnReportOfficeChecklist()" placeholder="Search office..." class="border border-slate-300 rounded px-2 py-0.5 bg-white">
+          <button type="button" onclick="setAllVfnReportOffices(true)" class="text-blue-700 font-bold hover:underline cursor-pointer">Select All</button>
+          <button type="button" onclick="setAllVfnReportOffices(false)" class="text-slate-600 font-bold hover:underline cursor-pointer">Clear</button>
+        </div>
+      </div>
+      <div id="vfnRepOfficeChecklist" class="max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 bg-slate-50/50">
+        <p class="text-[11px] text-slate-400">Loading allotted offices...</p>
+      </div>
+      <div id="vfnRepSelectedSummary" class="text-[11px] font-mono text-purple-900">Scope: All allotted offices</div>
+    </div>
+
+    <!-- MOVED DUAL REPORT PANELS: DATE-WISE & SCHEME-WISE -->
   <!-- DUAL METRIC PANELS: DATE-WISE MONITORING (LEFT) & SCHEME-WISE BREAKDOWN (RIGHT) -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
   
@@ -4249,90 +4387,7 @@ CREATE POLICY "Allow authenticated delete officemaster" ON public.officemaster F
 
 </div>
 
-  <!-- FILTER & SEARCH CONTROL BAR (CASCADING PRODUCT GROUP & SCHEME) -->
-<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 bg-amber-50/60 p-3 rounded-xl border border-amber-200 text-xs items-end">
-  <div>
-    <label class="block font-bold text-slate-700 mb-0.5">Search Account / Name</label>
-    <input type="text" id="vfnSearchQuery" oninput="debounceCentVfnSearch()" placeholder="Search accounts, names, barcodes..." class="w-full border border-slate-300 p-1.5 rounded bg-white font-medium outline-none focus:border-postRed-600">
-  </div>
-
-  <div>
-    <label class="block font-bold text-slate-700 mb-0.5">Filter by Office</label>
-    <select id="vfnFilterOffice" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
-      <option value="">-- All Offices --</option>
-    </select>
-  </div>
-
-  <!-- 1. PRODUCT GROUP FILTER -->
-  <div>
-    <label class="block font-bold text-slate-700 mb-0.5">Product Group</label>
-    <select id="vfnFilterProductGroup" onchange="onProductGroupFilterChange(true)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
-      <option value="">-- All Product Groups --</option>
-    </select>
-  </div>
-
-  <!-- 2. SCHEME IDENTIFIER FILTER -->
-  <div>
-    <label class="block font-bold text-slate-700 mb-0.5">Scheme Identifier</label>
-    <select id="vfnFilterScheme" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
-      <option value="">-- All Schemes --</option>
-    </select>
-  </div>
-
-  <!-- 3. STATUS FILTER -->
-  <div>
-    <label class="block font-bold text-slate-700 mb-0.5">Status</label>
-    <select id="vfnFilterStatus" onchange="loadCentVfnData(1)" class="w-full border border-slate-300 p-1.5 rounded bg-white font-semibold outline-none">
-      <option value="">-- All Statuses --</option>
-      <option value="imported">Imported (Notice Pending)</option>
-      <option value="printed">Notice Printed</option>
-      <option value="dispatched">Notice Dispatched</option>
-      <option value="reply_received">Reply Received</option>
-    </select>
-  </div>
-
-  <!-- 4. ACTION BUTTONS: FILTER & RESET -->
-  <div class="flex gap-1.5">
-    <button type="button" onclick="loadCentVfnData(1)" class="flex-1 bg-postRed-600 hover:bg-postRed-700 text-white p-1.5 rounded font-bold text-xs cursor-pointer transition shadow-2xs">
-      🔍 Filter
-    </button>
-    <button type="button" onclick="resetCentVfnFilters()" title="Clear all filters" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded font-bold text-xs cursor-pointer transition flex items-center justify-center gap-1">
-      🔄 Reset
-    </button>
-  </div>
-</div>
-
-  <!-- TABLE CONTROLS BAR: EXPORT, PAGE SIZE & PAGINATION -->
-  <div class="flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-2 text-xs">
-    <div class="flex items-center gap-2">
-      <span id="vfnTableRecordCount" class="font-bold text-slate-700">Showing 0 accounts</span>
-      <span class="text-slate-300">|</span>
-      <label class="font-semibold text-slate-600">Rows per page:</label>
-      <select id="vfnPageSizeSelect" onchange="changeVfnPageSize(this.value)" class="border border-slate-300 rounded px-2 py-1 bg-white font-bold text-slate-800 outline-none">
-        <option value="10" selected>10 (Token View)</option>
-        <option value="25">25</option>
-        <option value="50">50</option>
-        <option value="100">100</option>
-        <option value="500">500</option>
-        <option value="all">Show All</option>
-      </select>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <button type="button" onclick="exportCentVfnToExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded cursor-pointer transition flex items-center gap-1 shadow-2xs">
-        📊 Export Filtered (Excel)
-      </button>
-      <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-0.5 shadow-2xs">
-        <button type="button" id="btnVfnPrevPage" onclick="changeVfnPage(-1)" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed font-bold">
-          ◀ Prev
-        </button>
-        <span id="vfnPageIndicator" class="px-2 font-mono font-bold text-slate-700">Page 1 / 1</span>
-        <button type="button" id="btnVfnNextPage" onclick="changeVfnPage(1)" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed font-bold">
-          Next ▶
-        </button>
-      </div>
-    </div>
-  </div>
+  </section>
 
   <!-- ACCOUNTS DATA TABLE (10 COLUMNS) -->
   <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
@@ -19140,6 +19195,378 @@ function applyCentVfnOfficeFilterToQuery(query, resolved) {
   }
   const single = safeAliases[0] || String(resolved.office_name || '').trim();
   return single ? query.ilike('office_name', single) : query;
+}
+
+
+// =========================================================================
+// CENTVFN DEDICATED REPORTS: MULTI-OFFICE ALLOTMENT & HIERARCHY FILTERS
+// =========================================================================
+function isCentVfnAdminOrSuperadmin() {
+  const role = String(userProfile?.role || '').trim().toLowerCase();
+  return role === 'superadmin' || role === 'admin';
+}
+
+function getAllottedOfficesForCurrentUser() {
+  const master = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  if (isCentVfnAdminOrSuperadmin()) {
+    return master.slice();
+  }
+  const userOffice = String(userProfile?.office_name || '').trim();
+  const userOfficeId = String(userProfile?.office_id || '').trim();
+  const allotted = Array.isArray(userProfile?.allotted_offices) ? userProfile.allotted_offices : [];
+  const allowedNames = new Set([userOffice, ...allotted].map(s => String(s || '').trim().toLowerCase()).filter(Boolean));
+  const matched = master.filter(o =>
+    (userOfficeId && String(o.office_id || '').trim() === userOfficeId) ||
+    allowedNames.has(String(o.office_name || '').trim().toLowerCase())
+  );
+  if (matched.length) return matched;
+  return userOffice ? [{ office_name: userOffice, office_id: userOfficeId }] : [];
+}
+
+const VFN_REP_HIERARCHY_LEVELS = [
+  { id: 'vfnRepCircle', field: 'circle_name', label: 'Circles' },
+  { id: 'vfnRepRegion', field: 'region_name', label: 'Regions' },
+  { id: 'vfnRepDivision', field: 'division_name', label: 'Divisions' },
+  { id: 'vfnRepSubDivision', field: 'sub_division_name', label: 'Sub-Divisions' },
+  { id: 'vfnRepHo', field: 'ho_name', label: 'HOs' },
+  { id: 'vfnRepSo', field: 'so_name', label: 'SOs' },
+  { id: 'vfnRepBo', field: 'bo_name', label: 'BOs' },
+];
+
+let _vfnRepOfficeMasterLoaded = false;
+
+async function ensureOfficeMasterForReports(force = false) {
+  if (!force && _vfnRepOfficeMasterLoaded && Array.isArray(officeMasterRecords) && officeMasterRecords.length) {
+    return officeMasterRecords;
+  }
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+    return Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+  }
+  try {
+    const allRows = [];
+    const pageSize = 1000;
+    for (let from = 0; from < 20000; from += pageSize) {
+      const { data, error } = await supabaseClient
+        .from('officemaster')
+        .select('office_id,office_name,circle_name,region_name,division_name,sub_division_name,ho_name,so_name,bo_name')
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      if (!Array.isArray(data) || !data.length) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+    }
+    if (allRows.length) {
+      officeMasterRecords = allRows;
+      _vfnRepOfficeMasterLoaded = true;
+    }
+  } catch (err) {
+    console.warn('ensureOfficeMasterForReports fallback:', err);
+  }
+  return Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+}
+
+function populateVfnReportHierarchyOptions(changedLevel) {
+  const bar = $('vfnReportHierarchyBar');
+  if (!bar) return;
+  if (!isCentVfnAdminOrSuperadmin()) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  const master = Array.isArray(officeMasterRecords) ? officeMasterRecords : [];
+
+  const changedIdx = changedLevel
+    ? VFN_REP_HIERARCHY_LEVELS.findIndex(l => l.id === changedLevel || l.field === changedLevel)
+    : -1;
+
+  if (changedIdx >= 0) {
+    for (let i = changedIdx + 1; i < VFN_REP_HIERARCHY_LEVELS.length; i++) {
+      const el = $(VFN_REP_HIERARCHY_LEVELS[i].id);
+      if (el) el.value = '';
+    }
+  }
+
+  for (let i = 0; i < VFN_REP_HIERARCHY_LEVELS.length; i++) {
+    const lvl = VFN_REP_HIERARCHY_LEVELS[i];
+    const sel = $(lvl.id);
+    if (!sel) continue;
+    const prev = sel.value;
+
+    let pool = master;
+    for (let j = 0; j < i; j++) {
+      const anc = VFN_REP_HIERARCHY_LEVELS[j];
+      const ancVal = String($(anc.id)?.value || '').trim();
+      if (ancVal) pool = pool.filter(r => String(r[anc.field] || '').trim() === ancVal);
+    }
+
+    const vals = [...new Set(pool.map(r => String(r[lvl.field] || '').trim()).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">-- All ${lvl.label} --</option>` +
+      vals.map(v => `<option value="${v.replace(/"/g, '&quot;')}">${v}</option>`).join('');
+    sel.value = prev && vals.includes(prev) ? prev : '';
+  }
+}
+
+function getFilteredReportOffices() {
+  let offices = getAllottedOfficesForCurrentUser();
+  if (isCentVfnAdminOrSuperadmin()) {
+    for (const lvl of VFN_REP_HIERARCHY_LEVELS) {
+      const val = String($(lvl.id)?.value || '').trim();
+      if (val) offices = offices.filter(o => String(o[lvl.field] || '').trim() === val);
+    }
+  }
+  return offices;
+}
+
+function populateVfnReportOfficeChecklist() {
+  const host = $('vfnRepOfficeChecklist');
+  if (!host) return;
+  const offices = getFilteredReportOffices();
+  const prevChecked = new Set([...host.querySelectorAll('input[name="vfnRepOfficeChk"]:checked')].map(i => i.value.toLowerCase()));
+  const unique = [...new Map(offices.map(o => [String(o.office_name || '').trim().toLowerCase(), o])).values()]
+    .filter(o => o.office_name)
+    .sort((a, b) => String(a.office_name).localeCompare(String(b.office_name)));
+
+  if (!unique.length) {
+    host.innerHTML = '<p class="text-[11px] text-slate-400">No offices match the selected hierarchy.</p>';
+    return;
+  }
+  host.innerHTML = unique.map(o => {
+    const name = String(o.office_name || '').trim();
+    const oid = String(o.office_id || '').trim();
+    const checked = prevChecked.has(name.toLowerCase()) ? 'checked' : '';
+    return `<label class="flex items-center gap-1.5 text-[11px] cursor-pointer truncate" title="${name}${oid ? ' (' + oid + ')' : ''}">
+      <input type="checkbox" name="vfnRepOfficeChk" value="${name.replace(/"/g, '&quot;')}" data-office-id="${oid.replace(/"/g, '&quot;')}" ${checked} onchange="refreshCentVfnReports()" class="accent-purple-700 rounded">
+      <span class="truncate">${name}</span>
+    </label>`;
+  }).join('');
+  filterVfnReportOfficeChecklist();
+}
+
+function filterVfnReportOfficeChecklist() {
+  const q = String($('vfnRepOfficeSearch')?.value || '').trim().toLowerCase();
+  $('vfnRepOfficeChecklist')?.querySelectorAll('label').forEach(lbl => {
+    lbl.classList.toggle('hidden', Boolean(q) && !lbl.textContent.toLowerCase().includes(q));
+  });
+}
+
+function setAllVfnReportOffices(checked) {
+  $('vfnRepOfficeChecklist')?.querySelectorAll('input[name="vfnRepOfficeChk"]').forEach(chk => {
+    if (!chk.closest('label')?.classList.contains('hidden')) chk.checked = Boolean(checked);
+  });
+  refreshCentVfnReports();
+}
+
+function resetVfnReportHierarchyFilters() {
+  VFN_REP_HIERARCHY_LEVELS.forEach(lvl => {
+    const el = $(lvl.id);
+    if (el) el.value = '';
+  });
+  populateVfnReportHierarchyOptions();
+  populateVfnReportOfficeChecklist();
+  refreshCentVfnReports();
+}
+
+async function onVfnReportHierarchyChange(levelKey) {
+  const mapKey = {
+    circle: 'vfnRepCircle',
+    region: 'vfnRepRegion',
+    division: 'vfnRepDivision',
+    subDivision: 'vfnRepSubDivision',
+    ho: 'vfnRepHo',
+    so: 'vfnRepSo',
+    bo: 'vfnRepBo',
+  };
+  const host = $('vfnRepOfficeChecklist');
+  if (host) host.innerHTML = '<p class="text-[11px] text-slate-500">Loading offices...</p>';
+  await ensureOfficeMasterForReports();
+  populateVfnReportHierarchyOptions(mapKey[levelKey] || levelKey);
+  populateVfnReportOfficeChecklist();
+  await refreshCentVfnReports();
+}
+
+function getSelectedVfnReportOffices() {
+  const checked = [...($('vfnRepOfficeChecklist')?.querySelectorAll('input[name="vfnRepOfficeChk"]:checked') || [])];
+  if (checked.length) {
+    return checked.map(c => ({
+      office_name: c.value,
+      office_id: c.getAttribute('data-office-id') || ''
+    }));
+  }
+  return getFilteredReportOffices().map(o => ({
+    office_name: o.office_name,
+    office_id: o.office_id || ''
+  }));
+}
+
+function syncReportOfficeFilterDropdowns(selectedOffices) {
+  const names = selectedOffices.map(o => o.office_name).filter(Boolean);
+  const summary = $('vfnRepSelectedSummary');
+  if (summary) {
+    summary.textContent = names.length
+      ? `Scope: ${names.length} office(s) — ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' ...' : ''}`
+      : 'Scope: All allotted offices';
+  }
+  ['vfnDatewiseOfficeFilter', 'vfnSchemeOfficeFilter'].forEach(id => {
+    const sel = $(id);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">All Selected Offices</option>' +
+      names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+    if (prev && names.includes(prev)) sel.value = prev;
+  });
+}
+
+function renderReportRowsFromRecords(records, selectedOfficeNames) {
+  const dateTbody = $('vfnDatewiseReportBody');
+  const schemeTbody = $('vfnSchemeBreakdownBody');
+  const schemeTfoot = $('vfnSchemeBreakdownFoot');
+
+  const events = new Map();
+  const addEvent = (date, field) => {
+    if (!date) return;
+    const key = String(date).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+    if (!events.has(key)) events.set(key, { report_date: key, total_imported: 0, printed_count: 0, dispatched_count: 0, reply_count: 0 });
+    events.get(key)[field]++;
+  };
+
+  const schemeMap = new Map();
+  records.forEach(r => {
+    addEvent(r.created_at, 'total_imported');
+    addEvent(r.printed_date, 'printed_count');
+    addEvent(r.dispatched_date, 'dispatched_count');
+    addEvent(r.reply_rxd_date, 'reply_count');
+
+    const sc = String(r.scheme || 'UNASSIGNED').trim().toUpperCase();
+    if (!schemeMap.has(sc)) {
+      schemeMap.set(sc, { scheme: sc, total_count: 0, printed_count: 0, despatched_count: 0, reply_count: 0, pending_count: 0 });
+    }
+    const s = schemeMap.get(sc);
+    s.total_count++;
+    const st = String(r.status || 'imported').toLowerCase();
+    if (st === 'printed') s.printed_count++;
+    else if (st === 'dispatched') s.despatched_count++;
+    else if (st === 'reply_received') s.reply_count++;
+    else s.pending_count++;
+  });
+
+  if (dateTbody) {
+    let pending = 0;
+    const rows = [...events.values()].sort((a, b) => a.report_date.localeCompare(b.report_date)).map(row => {
+      pending += row.total_imported - row.reply_count;
+      return { ...row, pending_count: Math.max(0, pending) };
+    });
+    dateTbody.innerHTML = rows.length
+      ? rows.map(r => `<tr>
+          <td class="p-2 font-mono">${r.report_date}</td>
+          <td class="p-2 text-right font-mono">${r.total_imported}</td>
+          <td class="p-2 text-right font-mono text-purple-700">${r.printed_count}</td>
+          <td class="p-2 text-right font-mono text-blue-700">${r.dispatched_count}</td>
+          <td class="p-2 text-right font-mono text-emerald-700">${r.reply_count}</td>
+          <td class="p-2 text-right font-mono text-amber-700 font-bold">${r.pending_count}</td>
+        </tr>`).join('')
+      : `<tr><td colspan="6" class="p-4 text-center text-slate-400">No date-wise records for ${selectedOfficeNames.length} selected office(s).</td></tr>`;
+  }
+
+  if (schemeTbody) {
+    const rows = [...schemeMap.values()].sort((a, b) => b.total_count - a.total_count);
+    let tot = 0, pr = 0, ds = 0, rp = 0, pn = 0;
+    schemeTbody.innerHTML = rows.length
+      ? rows.map(r => {
+          tot += r.total_count; pr += r.printed_count; ds += r.despatched_count; rp += r.reply_count; pn += r.pending_count;
+          const pct = r.total_count ? ((r.pending_count / r.total_count) * 100).toFixed(1) : '0.0';
+          return `<tr>
+            <td class="p-2 font-bold">${r.scheme}</td>
+            <td class="p-2 text-right font-mono">${r.total_count}</td>
+            <td class="p-2 text-right font-mono text-purple-700">${r.printed_count}</td>
+            <td class="p-2 text-right font-mono text-blue-700">${r.despatched_count}</td>
+            <td class="p-2 text-right font-mono text-emerald-700">${r.reply_count}</td>
+            <td class="p-2 text-right font-mono text-amber-700">${r.pending_count}</td>
+            <td class="p-2 text-right font-mono text-rose-700">${pct}%</td>
+          </tr>`;
+        }).join('')
+      : `<tr><td colspan="7" class="p-4 text-center text-slate-400">No scheme records for ${selectedOfficeNames.length} selected office(s).</td></tr>`;
+    if (schemeTfoot) {
+      const totPct = tot ? ((pn / tot) * 100).toFixed(1) : '0.0';
+      schemeTfoot.innerHTML = `<tr>
+        <td class="p-2">Total</td>
+        <td class="p-2 text-right font-mono">${tot}</td>
+        <td class="p-2 text-right font-mono">${pr}</td>
+        <td class="p-2 text-right font-mono">${ds}</td>
+        <td class="p-2 text-right font-mono">${rp}</td>
+        <td class="p-2 text-right font-mono">${pn}</td>
+        <td class="p-2 text-right font-mono">${totPct}%</td>
+      </tr>`;
+    }
+  }
+}
+
+async function refreshCentVfnReports() {
+  const host = $('vfnRepOfficeChecklist');
+  if (host && !host.querySelector('input[name="vfnRepOfficeChk"]')) {
+    host.innerHTML = '<p class="text-[11px] text-slate-500">Loading offices...</p>';
+  }
+  await ensureOfficeMasterForReports();
+  populateVfnReportHierarchyOptions();
+  populateVfnReportOfficeChecklist();
+  const selected = getSelectedVfnReportOffices();
+  syncReportOfficeFilterDropdowns(selected);
+
+  const dateFilter = String($('vfnDatewiseOfficeFilter')?.value || '').trim();
+  const schemeFilter = String($('vfnSchemeOfficeFilter')?.value || '').trim();
+  const activeNames = (dateFilter || schemeFilter)
+    ? [dateFilter || schemeFilter]
+    : selected.map(o => o.office_name).filter(Boolean);
+
+  const dateTbody = $('vfnDatewiseReportBody');
+  const schemeTbody = $('vfnSchemeBreakdownBody');
+  if (dateTbody) dateTbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Loading date-wise report...</td></tr>';
+  if (schemeTbody) schemeTbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Loading scheme report...</td></tr>';
+
+  try {
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+      if (dateTbody) dateTbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-rose-700">Supabase client not initialized.</td></tr>';
+      return;
+    }
+    const allRows = [];
+    const pageSize = 1000;
+    for (let from = 0; from < 50000; from += pageSize) {
+      let q = supabaseClient
+        .from('cent_percent_verification')
+        .select('office_name,office_id,scheme,status,created_at,printed_date,dispatched_date,reply_rxd_date')
+        .range(from, from + pageSize - 1);
+      if (activeNames.length === 1) {
+        q = q.ilike('office_name', `%${activeNames[0].split(/\s+/)[0]}%`);
+      } else if (activeNames.length > 1 && activeNames.length <= 80) {
+        q = q.in('office_name', activeNames);
+      }
+      const { data, error } = await q;
+      if (error) throw error;
+      if (!Array.isArray(data) || !data.length) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+    }
+
+    const nameSet = new Set(activeNames.map(n => n.toLowerCase()));
+    const filtered = activeNames.length
+      ? allRows.filter(r => nameSet.has(String(r.office_name || '').trim().toLowerCase()) ||
+          [...nameSet].some(n => String(r.office_name || '').toLowerCase().includes(n.split(/\s+/)[0])))
+      : allRows;
+    renderReportRowsFromRecords(filtered, activeNames);
+  } catch (err) {
+    if (dateTbody) dateTbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-700">Error: ${err.message}</td></tr>`;
+    if (schemeTbody) schemeTbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-rose-700">Error: ${err.message}</td></tr>`;
+  }
+}
+
+function toggleCentVfnReportsSection(forceState) {
+  const sec = $('centVfnReportsSection');
+  if (!sec) return;
+  const shouldShow = typeof forceState === 'boolean' ? forceState : sec.classList.contains('hidden');
+  sec.classList.toggle('hidden', !shouldShow);
+  if (shouldShow) {
+    refreshCentVfnReports();
+  }
 }
 
 function renderSb46PrintWindow(accounts) {
